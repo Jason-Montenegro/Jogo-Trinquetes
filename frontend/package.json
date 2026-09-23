@@ -10,14 +10,11 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "drizzle-orm": "^0.45.2",
     "nuxt": "^4.5.2",
-    "postgres": "^3.4.9",
     "vue": "^3.5.42",
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
-    "@types/node": "^26.5.1",
-    "drizzle-kit": "^0.31.10"
+    "@types/node": "^26.5.1"
   }
 }
