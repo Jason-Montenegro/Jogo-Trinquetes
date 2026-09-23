@@ -1,15 +1,31 @@
 <script lang="ts" setup>
 const links = [
-  { href: '/admin', label: 'Inicio', iconClass: 'fa-solid fa-house' },
-  { href: '/admin/products', label: 'Productos', iconClass: 'fa-solid fa-box' },
-  { href: '/admin/inventory', label: 'Inventario', iconClass: 'fa-solid fa-warehouse' },
-  { href: '/admin/orders', label: 'Órdenes Activas', iconClass: 'fa-solid fa-list' },
-  { href: '/admin/clients', label: 'Clientes', iconClass: 'fa-solid fa-users' },
-  { href: '/admin/analytics', label: 'Reportes y Analíticas', iconClass: 'fa-solid fa-chart-bar' },
-  { href: '/admin/product-promotions', label: 'Promociones', iconClass: 'fa-solid fa-tags' },
+  { href: "/admin", label: "Inicio", iconClass: "fa-solid fa-house" },
+  { href: "/admin/products", label: "Productos", iconClass: "fa-solid fa-box" },
+  {
+    href: "/admin/inventory",
+    label: "Inventario",
+    iconClass: "fa-solid fa-warehouse",
+  },
+  {
+    href: "/admin/orders",
+    label: "Órdenes Activas",
+    iconClass: "fa-solid fa-list",
+  },
+  { href: "/admin/clients", label: "Clientes", iconClass: "fa-solid fa-users" },
+  {
+    href: "/admin/analytics",
+    label: "Reportes y Analíticas",
+    iconClass: "fa-solid fa-chart-bar",
+  },
+  {
+    href: "/admin/product-promotions",
+    label: "Promociones",
+    iconClass: "fa-solid fa-tags",
+  },
 ];
 
-const mainSiteURL = '/';
+const mainSiteURL = "/";
 
 const isNavOpen = ref(false);
 function toggleNavbar() {
@@ -28,7 +44,7 @@ function toggleNavbar() {
         aria-label="Alternar menú de administración"
         @click="toggleNavbar"
       >
-        <i class="fa-solid" :class="isNavOpen ? 'fa-xmark' : 'fa-bars'"></i>
+        <i class="fa-solid" :class="isNavOpen ? 'fa-xmark' : 'fa-bars'" />
       </button>
     </div>
     <nav class="admin-nav" :class="{ 'admin-nav--open': isNavOpen }">
@@ -42,8 +58,7 @@ function toggleNavbar() {
         />
       </div>
       <div class="admin-nav__exit-container">
-        <AdminSidebarExitLink :href="mainSiteURL"
-        :label="'Volver al Sitio'" />
+        <AdminSidebarExitLink :href="mainSiteURL" :label="'Volver al Sitio'" />
       </div>
     </nav>
   </aside>

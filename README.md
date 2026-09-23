@@ -8,8 +8,6 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 [![Vue.js](https://img.shields.io/badge/Vue-3-green?style=for-the-badge&logo=vue.js)](https://vuejs.org/)
 
-[**Live App**](https://industria-proyecto-ecommerce.vercel.app/)
-
 </div>
 
 ## What is the Ecommerce Project?
@@ -21,10 +19,9 @@ cart, and complete purchases.
 ## Tech stack
 
 - **Frontend:** Nuxt (Vue 3)
-- **Backend:** Nuxt server API routes (Nitro)
+- **Backend:** Express (Node.js)
 - **Database:** PostgreSQL via [Neon](https://neon.tech)
 - **ORM:** [Drizzle ORM](https://orm.drizzle.team)
-- **Hosting:** [Vercel](https://vercel.com)
 
 ## Getting Started
 
@@ -45,8 +42,8 @@ npm install
 ```
 
 1. Get the environment variables. Ask Jason for the `.env` file, this is because
-the vercel project is on the free plan and it doesn't allow to invite
-collaborators to the deployed project.
+   the vercel project is on the free plan and it doesn't allow to invite
+   collaborators to the deployed project.
 
 2. Run the dev server:
 
@@ -57,7 +54,7 @@ npm run dev
 ## Branching workflow
 
 - `main` - production. Reflects what's live. **Only Jason merges into `main`
-and pushes it.**
+  and pushes it.**
 - `develop` - integration branch. All feature work gets merged here first.
 - `feature/<name>` - one branch per feature, always branched off `develop`.
 

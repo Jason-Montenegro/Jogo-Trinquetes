@@ -1,9 +1,8 @@
 <script lang="ts" setup>
 definePageMeta({
-  layout: 'admin',
-  name: 'Admin',
+  layout: "admin",
+  name: "Admin",
 });
-
 </script>
 
 <template>

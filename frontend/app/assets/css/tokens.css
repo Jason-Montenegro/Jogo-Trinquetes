@@ -70,14 +70,14 @@
   --color-surface: var(--white);
   --color-surface-alt: var(--slate-100);
   --color-surface-inverse: var(--slate-900);
-  --color-border: var(--slate-200);          /* decorative: cards, dividers */
-  --color-border-strong: var(--slate-500);   /* inputs, selects, checkboxes */
-  --color-focus: var(--cobalt-600);          /* focus ring */
+  --color-border: var(--slate-200); /* decorative: cards, dividers */
+  --color-border-strong: var(--slate-500); /* inputs, selects, checkboxes */
+  --color-focus: var(--cobalt-600); /* focus ring */
 
   --color-text: var(--slate-900);
   --color-text-muted: var(--slate-700);
-  --color-text-subtle: var(--slate-500);     /* placeholders, captions */
-  --color-text-disabled: var(--slate-400);   /* disabled controls only */
+  --color-text-subtle: var(--slate-500); /* placeholders, captions */
+  --color-text-disabled: var(--slate-400); /* disabled controls only */
   --color-text-on-brand: var(--white);
 
   /* ---------- Semantic: brand & interactive ---------- */
@@ -126,7 +126,8 @@
   --admin-color-sidebar-indicator: var(--cobalt-100);
 
   /* ---------- Typography ---------- */
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:
+    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;

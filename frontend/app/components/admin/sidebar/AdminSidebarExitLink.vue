@@ -7,7 +7,7 @@ defineProps<{
 
 <template>
   <NuxtLink class="sidebar__exit-link" :to="href">
-    <i class="sidebar__icon fa-solid fa-arrow-up-right-from-square"></i>
+    <i class="sidebar__icon fa-solid fa-arrow-up-right-from-square" />
     <span class="sidebar__label">{{ label }}</span>
   </NuxtLink>
 </template>
