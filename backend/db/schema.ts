@@ -1,0 +1,292 @@
+// Los nombres en TypeScript usan camelCase; en PostgreSQL se mantiene snake_case.
+// numeric se maneja como string para conservar la precisión decimal.
+// date se maneja como string YYYY-MM-DD, sin conversión a zonas horarias.
+
+import { sql } from 'drizzle-orm'
+import { pgTable, varchar, integer, smallint, numeric, boolean, date, primaryKey, foreignKey, check } from 'drizzle-orm/pg-core'
+
+export const usuario = pgTable('usuario', {
+  nombreUsuario: varchar('nombre_usuario', { length: 30 }).primaryKey(),
+  correo: varchar('correo', { length: 254 }).notNull().unique('usuario_correo_key'),
+  contrasena: varchar('contrasena', { length: 255 }).notNull(),
+}, (table) => [
+  check('rvw_usuario_nombre', sql`${table.nombreUsuario} <> ''`),
+  check('rvw_usuario_correo', sql`${table.correo} <> ''`),
+  check('rvw_usuario_contrasenia', sql`${table.contrasena} <> ''`),
+])
+
+export const categoriaCliente = pgTable('categoria_cliente', {
+  nombreCategoriaCliente: varchar('nombre_categoria_cliente', { length: 20 }).primaryKey(),
+}, (table) => [
+  check('rvw_categoria_cliente_nombre', sql`${table.nombreCategoriaCliente} <> ''`),
+])
+
+export const cliente = pgTable('cliente', {
+  nombreUsuario: varchar('nombre_usuario', { length: 30 }).primaryKey(),
+  identificacion: varchar('identificacion', { length: 30 }).notNull().unique('cliente_identificacion_key'),
+  nombreCompleto: varchar('nombre_completo', { length: 150 }).notNull(),
+  telefono: varchar('telefono', { length: 20 }),
+  nombreCategoriaCliente: varchar('nombre_categoria_cliente', { length: 20 }).notNull(),
+}, (table) => [
+  foreignKey({
+    name: 'fk_cliente_usuario',
+    columns: [table.nombreUsuario],
+    foreignColumns: [usuario.nombreUsuario],
+  }).onUpdate('cascade').onDelete('cascade'),
+  foreignKey({
+    name: 'fk_cliente_categoria',
+    columns: [table.nombreCategoriaCliente],
+    foreignColumns: [categoriaCliente.nombreCategoriaCliente],
+  }).onUpdate('cascade').onDelete('restrict'),
+  check('rvw_cliente_identificacion', sql`${table.identificacion} <> ''`),
+  check('rvw_cliente_nombre', sql`${table.nombreCompleto} <> ''`),
+  check('rvw_cliente_telefono', sql`${table.telefono} IS NULL OR ${table.telefono} <> ''`),
+])
+
+export const administrador = pgTable('administrador', {
+  nombreUsuario: varchar('nombre_usuario', { length: 30 }).primaryKey(),
+}, (table) => [
+  foreignKey({
+    name: 'fk_administrador_usuario',
+    columns: [table.nombreUsuario],
+    foreignColumns: [usuario.nombreUsuario],
+  }).onUpdate('cascade').onDelete('cascade'),
+])
+
+export const provincia = pgTable('provincia', {
+  nombreProvincia: varchar('nombre_provincia', { length: 15 }).primaryKey(),
+}, (table) => [
+  check('rvw_provincia_nombre', sql`${table.nombreProvincia} <> ''`),
+])
+
+export const canton = pgTable('canton', {
+  nombreCanton: varchar('nombre_canton', { length: 30 }).primaryKey(),
+  nombreProvincia: varchar('nombre_provincia', { length: 15 }).notNull(),
+}, (table) => [
+  foreignKey({
+    name: 'fk_canton_provincia',
+    columns: [table.nombreProvincia],
+    foreignColumns: [provincia.nombreProvincia],
+  }).onUpdate('cascade').onDelete('restrict'),
+  check('rvw_canton_nombre', sql`${table.nombreCanton} <> ''`),
+])
+
+export const distrito = pgTable('distrito', {
+  nombreCanton: varchar('nombre_canton', { length: 30 }).notNull(),
+  nombreDistrito: varchar('nombre_distrito', { length: 40 }).notNull(),
+}, (table) => [
+  primaryKey({ name: 'distrito_pkey', columns: [table.nombreCanton, table.nombreDistrito] }),
+  foreignKey({
+    name: 'fk_distrito_canton',
+    columns: [table.nombreCanton],
+    foreignColumns: [canton.nombreCanton],
+  }).onUpdate('cascade').onDelete('restrict'),
+  check('rvw_distrito_nombre', sql`${table.nombreDistrito} <> ''`),
+])
+
+export const categoria = pgTable('categoria', {
+  nombreCategoria: varchar('nombre_categoria', { length: 50 }).primaryKey(),
+}, (table) => [
+  check('rvw_categoria_nombre', sql`${table.nombreCategoria} <> ''`),
+])
+
+export const subcategoria = pgTable('subcategoria', {
+  nombreCategoria: varchar('nombre_categoria', { length: 50 }).notNull(),
+  nombreSubcategoria: varchar('nombre_subcategoria', { length: 50 }).notNull(),
+}, (table) => [
+  primaryKey({ name: 'subcategoria_pkey', columns: [table.nombreCategoria, table.nombreSubcategoria] }),
+  foreignKey({
+    name: 'fk_subcategoria_categoria',
+    columns: [table.nombreCategoria],
+    foreignColumns: [categoria.nombreCategoria],
+  }).onUpdate('cascade').onDelete('restrict'),
+  check('rvw_subcategoria_nombre', sql`${table.nombreSubcategoria} <> ''`),
+])
+
+export const producto = pgTable('producto', {
+  codigoInterno: varchar('codigo_interno', { length: 50 }).primaryKey(),
+  codigoExterno: varchar('codigo_externo', { length: 50 }),
+  nombre: varchar('nombre', { length: 150 }).notNull(),
+  marca: varchar('marca', { length: 60 }),
+  precioVenta: numeric('precio_venta', { precision: 12, scale: 2 }).notNull(),
+  costoImportacion: numeric('costo_importacion', { precision: 12, scale: 2 }),
+  costoItem: numeric('costo_item', { precision: 12, scale: 2 }).notNull(),
+  cantidadDisponible: integer('cantidad_disponible').notNull().default(0),
+  umbralStock: integer('umbral_stock').notNull().default(0),
+  edadMinima: smallint('edad_minima'),
+  edadMaxima: smallint('edad_maxima'),
+  permiteContraPedido: boolean('permite_contra_pedido').notNull().default(false),
+}, (table) => [
+  check('rvw_producto_codigo_interno', sql`${table.codigoInterno} <> ''`),
+  check('rvw_producto_codigo_externo', sql`${table.codigoExterno} IS NULL OR ${table.codigoExterno} <> ''`),
+  check('rvw_producto_nombre', sql`${table.nombre} <> ''`),
+  check('rvw_producto_marca', sql`${table.marca} IS NULL OR ${table.marca} <> ''`),
+  check('rvw_precio_venta', sql`${table.precioVenta} >= 0`),
+  check('rvw_costo_importacion', sql`${table.costoImportacion} >= 0`),
+  check('rvw_costo_item', sql`${table.costoItem} >= 0`),
+  check('rvw_cantidad_disponible', sql`${table.cantidadDisponible} >= 0`),
+  check('rvw_umbral_stock', sql`${table.umbralStock} >= 0`),
+  check('rvw_edad_minima', sql`${table.edadMinima} >= 0`),
+  check('rvw_edad_maxima', sql`${table.edadMaxima} >= 0`),
+  check('rvw_rango_edad', sql`${table.edadMinima} <= ${table.edadMaxima}`),
+])
+
+export const promocion = pgTable('promocion', {
+  idPromocion: integer('id_promocion').generatedAlwaysAsIdentity().primaryKey(),
+  codigoPromocional: varchar('codigo_promocional', { length: 30 }).unique('promocion_codigo_promocional_key'),
+  porcentajeDescuento: numeric('porcentaje_descuento', { precision: 5, scale: 2 }).notNull(),
+  limiteDescuento: numeric('limite_descuento', { precision: 12, scale: 2 }),
+  nombreCategoriaClienteElegible: varchar('nombre_categoria_cliente_elegible', { length: 20 }),
+  fechaInicio: date('fecha_inicio', { mode: 'string' }).notNull(),
+  fechaFin: date('fecha_fin', { mode: 'string' }).notNull(),
+}, (table) => [
+  foreignKey({
+    name: 'fk_promocion_categoria_cliente',
+    columns: [table.nombreCategoriaClienteElegible],
+    foreignColumns: [categoriaCliente.nombreCategoriaCliente],
+  }).onUpdate('cascade').onDelete('restrict'),
+  check('rvw_promocion_codigo', sql`${table.codigoPromocional} <> ''`),
+  check('rvw_porcentaje_descuento', sql`${table.porcentajeDescuento} BETWEEN 0 AND 100`),
+  check('rvw_limite_descuento', sql`${table.limiteDescuento} >= 0`),
+  check('rvw_vigencia_promocion', sql`${table.fechaFin} >= ${table.fechaInicio}`),
+])
+
+export const carrito = pgTable('carrito', {
+  nombreUsuario: varchar('nombre_usuario', { length: 30 }).primaryKey(),
+}, (table) => [
+  foreignKey({
+    name: 'fk_carrito_cliente',
+    columns: [table.nombreUsuario],
+    foreignColumns: [cliente.nombreUsuario],
+  }).onUpdate('cascade').onDelete('cascade'),
+])
+
+export const pedido = pgTable('pedido', {
+  numeroGuia: varchar('numero_guia', { length: 50 }).primaryKey(),
+  nombreUsuario: varchar('nombre_usuario', { length: 30 }).notNull(),
+  fechaSolicitud: date('fecha_solicitud', { mode: 'string' }).notNull().default(sql`CURRENT_DATE`),
+  fechaEntrega: date('fecha_entrega', { mode: 'string' }),
+  estado: varchar('estado', { length: 15, enum: ['Pendiente', 'En proceso', 'Enviado', 'Entregado', 'Cancelado'] }).notNull().default('Pendiente'),
+  metodoPago: varchar('metodo_pago', { length: 15, enum: ['Tarjeta', 'Transferencia', 'SINPE', 'Efectivo'] }).notNull(),
+  nombreCanton: varchar('nombre_canton', { length: 30 }).notNull(),
+  nombreDistrito: varchar('nombre_distrito', { length: 40 }).notNull(),
+  senias: varchar('senias', { length: 255 }).notNull(),
+}, (table) => [
+  foreignKey({
+    name: 'fk_pedido_cliente',
+    columns: [table.nombreUsuario],
+    foreignColumns: [cliente.nombreUsuario],
+  }).onUpdate('cascade').onDelete('restrict'),
+  foreignKey({
+    name: 'fk_pedido_distrito',
+    columns: [table.nombreCanton, table.nombreDistrito],
+    foreignColumns: [distrito.nombreCanton, distrito.nombreDistrito],
+  }).onUpdate('cascade').onDelete('restrict'),
+  check('rvw_pedido_guia', sql`${table.numeroGuia} <> ''`),
+  check('rvw_pedido_senas', sql`${table.senias} <> ''`),
+  check('rvw_estado', sql`${table.estado} IN ('Pendiente', 'En proceso', 'Enviado', 'Entregado', 'Cancelado')`),
+  check('rvw_metodo_pago', sql`${table.metodoPago} IN ('Tarjeta', 'Transferencia', 'SINPE', 'Efectivo')`),
+  check('rvw_fecha_entrega', sql`${table.fechaEntrega} >= ${table.fechaSolicitud}`),
+])
+
+export const detalleCarrito = pgTable('detalle_carrito', {
+  nombreUsuario: varchar('nombre_usuario', { length: 30 }).notNull(),
+  codigoInterno: varchar('codigo_interno', { length: 50 }).notNull(),
+  cantidad: integer('cantidad').notNull(),
+}, (table) => [
+  check('detalle_carrito_cantidad_check', sql`${table.cantidad} > 0`),
+  primaryKey({ name: 'detalle_carrito_pkey', columns: [table.nombreUsuario, table.codigoInterno] }),
+  foreignKey({
+    name: 'fk_detalle_carrito_carrito',
+    columns: [table.nombreUsuario],
+    foreignColumns: [carrito.nombreUsuario],
+  }).onUpdate('cascade').onDelete('cascade'),
+  foreignKey({
+    name: 'fk_detalle_carrito_producto',
+    columns: [table.codigoInterno],
+    foreignColumns: [producto.codigoInterno],
+  }).onUpdate('cascade').onDelete('cascade'),
+])
+
+export const detallePedido = pgTable('detalle_pedido', {
+  numeroGuia: varchar('numero_guia', { length: 50 }).notNull(),
+  codigoInterno: varchar('codigo_interno', { length: 50 }).notNull(),
+  cantidad: integer('cantidad').notNull(),
+  precioUnitario: numeric('precio_unitario', { precision: 12, scale: 2 }).notNull(),
+  contraPedido: boolean('contra_pedido').notNull().default(false),
+}, (table) => [
+  check('detalle_pedido_cantidad_check', sql`${table.cantidad} > 0`),
+  primaryKey({ name: 'detalle_pedido_pkey', columns: [table.numeroGuia, table.codigoInterno] }),
+  foreignKey({
+    name: 'fk_detalle_pedido_pedido',
+    columns: [table.numeroGuia],
+    foreignColumns: [pedido.numeroGuia],
+  }).onUpdate('cascade').onDelete('restrict'),
+  foreignKey({
+    name: 'fk_detalle_pedido_producto',
+    columns: [table.codigoInterno],
+    foreignColumns: [producto.codigoInterno],
+  }).onUpdate('cascade').onDelete('restrict'),
+  check('rvw_precio_unitario', sql`${table.precioUnitario} >= 0`),
+])
+
+export const clasifica = pgTable('clasifica', {
+  codigoInterno: varchar('codigo_interno', { length: 50 }).notNull(),
+  nombreCategoria: varchar('nombre_categoria', { length: 50 }).notNull(),
+  nombreSubcategoria: varchar('nombre_subcategoria', { length: 50 }).notNull(),
+}, (table) => [
+  primaryKey({ name: 'clasifica_pkey', columns: [table.codigoInterno, table.nombreCategoria, table.nombreSubcategoria] }),
+  foreignKey({
+    name: 'fk_clasifica_producto',
+    columns: [table.codigoInterno],
+    foreignColumns: [producto.codigoInterno],
+  }).onUpdate('cascade').onDelete('cascade'),
+  foreignKey({
+    name: 'fk_clasifica_subcategoria',
+    columns: [table.nombreCategoria, table.nombreSubcategoria],
+    foreignColumns: [subcategoria.nombreCategoria, subcategoria.nombreSubcategoria],
+  }).onUpdate('cascade').onDelete('restrict'),
+])
+
+export const aplicaA = pgTable('aplica_a', {
+  idPromocion: integer('id_promocion').notNull(),
+  codigoInterno: varchar('codigo_interno', { length: 50 }).notNull(),
+}, (table) => [
+  primaryKey({ name: 'aplica_a_pkey', columns: [table.idPromocion, table.codigoInterno] }),
+  foreignKey({
+    name: 'fk_aplica_a_promocion',
+    columns: [table.idPromocion],
+    foreignColumns: [promocion.idPromocion],
+  }).onUpdate('cascade').onDelete('cascade'),
+  foreignKey({
+    name: 'fk_aplica_a_producto',
+    columns: [table.codigoInterno],
+    foreignColumns: [producto.codigoInterno],
+  }).onUpdate('cascade').onDelete('cascade'),
+])
+
+export const imagenProducto = pgTable('imagen_producto', {
+  codigoInterno: varchar('codigo_interno', { length: 50 }).notNull(),
+  imagen: varchar('imagen', { length: 500 }).notNull(),
+}, (table) => [
+  primaryKey({ name: 'imagen_producto_pkey', columns: [table.codigoInterno, table.imagen] }),
+  foreignKey({
+    name: 'fk_imagen_producto',
+    columns: [table.codigoInterno],
+    foreignColumns: [producto.codigoInterno],
+  }).onUpdate('cascade').onDelete('cascade'),
+  check('rvw_imagen', sql`${table.imagen} <> ''`),
+])
+
+export const condicionPromocion = pgTable('condicion_promocion', {
+  idPromocion: integer('id_promocion').notNull(),
+  condicion: varchar('condicion', { length: 255 }).notNull(),
+}, (table) => [
+  primaryKey({ name: 'condicion_promocion_pkey', columns: [table.idPromocion, table.condicion] }),
+  foreignKey({
+    name: 'fk_condicion_promocion',
+    columns: [table.idPromocion],
+    foreignColumns: [promocion.idPromocion],
+  }).onUpdate('cascade').onDelete('cascade'),
+  check('rvw_condicion', sql`${table.condicion} <> ''`),
+])
