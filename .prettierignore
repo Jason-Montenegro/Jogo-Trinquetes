@@ -2,6 +2,5 @@ node_modules
 frontend/.nuxt
 frontend/.output
 frontend/public
-backend/db
 package-lock.json
 drizzle
