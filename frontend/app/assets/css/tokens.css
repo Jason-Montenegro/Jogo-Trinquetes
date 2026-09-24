@@ -1,0 +1,163 @@
+/*
+  Design tokens
+  Here lies a bunch of colors and sizes with names for uniformity and
+  consistency across the app. These are used in the CSS.
+
+  They are already included in all components, so you can use them directly
+  in your CSS. For example:
+  ```
+  .my-component {
+    background-color: var(--color-primary);
+    color: var(--color-text-on-brand);
+  }
+  ```
+
+  Rule of thumb: components use the semantic tokens (--color-*, --admin-*).
+  Primitives (--slate-*, --cobalt-*, etc.) only exist to feed the semantic
+  tokens, so avoid using them directly in component CSS.
+
+  Colors match COLORS.md (the Figma color reference). Every text pairing
+  passes WCAG AA (4.5:1).
+*/
+
+:root {
+  /* ---------- Primitives: neutrals (cool slate) ---------- */
+  --white: #ffffff;
+  --slate-50: #f7f8fa;
+  --slate-100: #eef0f4;
+  --slate-200: #dfe2e8;
+  --slate-400: #9aa1ae;
+  --slate-500: #636b7a;
+  --slate-700: #394150;
+  --slate-900: #141821;
+
+  /* ---------- Primitives: brand ---------- */
+  /* Cobalt — primary brand color. Navigation and general actions. */
+  --cobalt-50: #eef1fe;
+  --cobalt-100: #dde3fd;
+  --cobalt-600: #2a44d4;
+  --cobalt-700: #2036ab;
+  --cobalt-900: #16236e;
+
+  /* Magenta — accent. Reserved for buy buttons and sale/promo. */
+  --magenta-50: #fdeef4;
+  --magenta-600: #c81e6a;
+  --magenta-700: #a3154f;
+
+  /* ---------- Primitives: status ---------- */
+  --green-700: #16733f;
+  --green-50: #e3f6ea;
+
+  --red-700: #c4281c;
+  --red-50: #fdecea;
+
+  --amber-700: #a15c00;
+  --amber-50: #fff3dc;
+
+  /* Teal for info, so info never looks like a cobalt link */
+  --teal-700: #0f6e7a;
+  --teal-50: #e0f4f6;
+
+  /* ---------- Primitives: collectibles ---------- */
+  --purple-700: #6b2fc4;
+  --purple-50: #f1eafd;
+
+  --gold-800: #7a5200;
+  --gold-50: #fdf3d0;
+
+  /* ---------- Semantic: surfaces & text ---------- */
+  --color-bg: var(--slate-50);
+  --color-surface: var(--white);
+  --color-surface-alt: var(--slate-100);
+  --color-surface-inverse: var(--slate-900);
+  --color-border: var(--slate-200); /* decorative: cards, dividers */
+  --color-border-strong: var(--slate-500); /* inputs, selects, checkboxes */
+  --color-focus: var(--cobalt-600); /* focus ring */
+
+  --color-text: var(--slate-900);
+  --color-text-muted: var(--slate-700);
+  --color-text-subtle: var(--slate-500); /* placeholders, captions */
+  --color-text-disabled: var(--slate-400); /* disabled controls only */
+  --color-text-on-brand: var(--white);
+
+  /* ---------- Semantic: brand & interactive ---------- */
+  --color-primary: var(--cobalt-600);
+  --color-primary-hover: var(--cobalt-700);
+  --color-primary-active: var(--cobalt-900);
+  --color-primary-subtle: var(--cobalt-50);
+  --color-primary-subtle-hover: var(--cobalt-100);
+
+  /* Accent: "Add to cart", "Pre-order", "Place order", sale prices.
+     One accent button per screen region. */
+  --color-accent: var(--magenta-600);
+  --color-accent-hover: var(--magenta-700);
+  --color-accent-subtle: var(--magenta-50);
+
+  /* ---------- Semantic: feedback ---------- */
+  --color-success: var(--green-700);
+  --color-success-subtle: var(--green-50);
+  --color-danger: var(--red-700);
+  --color-danger-subtle: var(--red-50);
+  --color-warning: var(--amber-700);
+  --color-warning-subtle: var(--amber-50);
+  --color-info: var(--teal-700);
+  --color-info-subtle: var(--teal-50);
+
+  /* ---------- Semantic: card rarity ---------- */
+  --color-rarity-common: var(--slate-700);
+  --color-rarity-common-subtle: var(--slate-100);
+  --color-rarity-uncommon: var(--green-700);
+  --color-rarity-uncommon-subtle: var(--green-50);
+  --color-rarity-rare: var(--cobalt-700);
+  --color-rarity-rare-subtle: var(--cobalt-50);
+  --color-rarity-ultra: var(--purple-700);
+  --color-rarity-ultra-subtle: var(--purple-50);
+  --color-rarity-secret: var(--gold-800);
+  --color-rarity-secret-subtle: var(--gold-50);
+
+  /* ---------- Semantic: admin panel ---------- */
+  --admin-color-bg: var(--slate-100);
+  --admin-color-surface: var(--white);
+  --admin-color-sidebar-bg: var(--slate-900);
+  --admin-color-sidebar-text: var(--slate-400);
+  --admin-color-sidebar-text-hover: var(--slate-200);
+  --admin-color-sidebar-text-active: var(--white);
+  --admin-color-sidebar-item-active-bg: rgb(255 255 255 / 0.08);
+  --admin-color-sidebar-indicator: var(--cobalt-100);
+
+  /* ---------- Typography ---------- */
+  --font-sans:
+    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.5rem;
+  --font-size-2xl: 2rem;
+  --font-size-3xl: 2.5rem;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.2;
+  --line-height-normal: 1.5;
+
+  /* ---------- Spacing scale ---------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --space-10: 4rem;
+
+  /* ---------- Radii ---------- */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+}

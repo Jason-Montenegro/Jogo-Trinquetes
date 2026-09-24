@@ -1,23 +1,18 @@
 {
-  "name": "ecommerce-industria",
+  "name": "ecommerce-industria-root",
+  "version": "1.0.0",
   "type": "module",
-  "private": true,
   "scripts": {
-    "build": "nuxt build",
-    "dev": "nuxt dev",
-    "generate": "nuxt generate",
-    "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
-  },
-  "dependencies": {
-    "drizzle-orm": "^0.45.2",
-    "nuxt": "^4.5.2",
-    "postgres": "^3.4.9",
-    "vue": "^3.5.42",
-    "vue-router": "^5.3.1"
+    "prepare": "husky",
+    "check": "npm run lint && npm run format:check",
+    "lint": "npm run lint:frontend && npm run lint:backend",
+    "lint:frontend": "npm run lint --prefix frontend",
+    "lint:backend": "npm run lint --prefix backend",
+    "format:check": "prettier --check .",
+    "format": "prettier --write ."
   },
   "devDependencies": {
-    "@types/node": "^26.5.1",
-    "drizzle-kit": "^0.31.10"
+    "husky": "^9.1.7",
+    "prettier": "^3.4.2"
   }
 }
