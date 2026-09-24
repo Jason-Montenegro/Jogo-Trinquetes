@@ -4,3 +4,4 @@ frontend/.output
 frontend/public
 backend/db
 package-lock.json
+drizzle
