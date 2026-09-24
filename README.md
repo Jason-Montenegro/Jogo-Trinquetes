@@ -5,8 +5,9 @@
 **Ecommerce site selling videogames, lego sets, and card collectibles.**
 
 [![Node.js](https://img.shields.io/badge/Node.js-26%2B-339933?style=for-the-badge&logo=node.js)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.x-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 [![Vue.js](https://img.shields.io/badge/Vue-3-green?style=for-the-badge&logo=vue.js)](https://vuejs.org/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 
 </div>
 
@@ -20,50 +21,118 @@ cart, and complete purchases.
 
 - **Frontend:** Nuxt (Vue 3)
 - **Backend:** Express (Node.js)
-- **Database:** PostgreSQL via [Neon](https://neon.tech)
+- **Database:** PostgreSQL (runs in a Docker container for development)
 - **ORM:** [Drizzle ORM](https://orm.drizzle.team)
+- **Environment:** Docker Compose
 
 ## Getting Started
 
-**Requirements:** Node.js 26+, npm
+**Requirements:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+
+You don't need Postgres installed, Docker runs the app and the database. You do
+need Node 26+ on your machine for the linter, formatter and pre-commit hook (see
+[Linting and formatting](#linting-and-formatting)).
 
 1. Clone the repo and check out `develop`:
 
+   ```
+   git clone https://github.com/Jason-Montenegro/ecommerce-industria.git
+   cd ecommerce-industria
+   git checkout develop
+   ```
+
+2. Create your env files from the examples:
+
+   ```
+   cp .env.example .env
+   cp backend/.env.example backend/.env
+   cp frontend/.env.example frontend/.env
+   ```
+
+3. Open the root `.env` and change `POSTGRES_PASSWORD` to whatever you want. The
+   other values work as they are.
+
+4. Start everything:
+
+   ```
+   docker compose up --build
+   ```
+
+5. In a second terminal, create the database tables:
+
+   ```
+   docker compose exec backend npm run db:migrate
+   ```
+
+Now you have:
+
+- Frontend: <http://localhost:3000>
+- Backend: <http://localhost:8000>
+
+### Useful commands
+
+These commands are for development purposes only. The database data is persisted in a Docker volume, so you can stop and start the containers without losing your data.
+You'd already have run `docker compose up --build` to start everything.
+
 ```
-git clone https://github.com/Jason-Montenegro/ecommerce-industria.git
-cd ecommerce-industria
-git checkout develop
+docker compose up -d --build   # start in the background
+docker compose logs -f backend # follow the logs of one service
+docker compose down            # stop everything, keeps the database data
+docker compose down -v         # stop everything and delete the database data
+docker volume prune            # delete all unused volumes
 ```
 
-1. Install dependencies:
+### Things to know
+
+- The code is mounted into the containers, so changes you make show up right
+  away without rebuilding.
+- The database user and password are set the first time the database is
+  created. If you change them in `.env` later, nothing happens until you reset
+  the data with `docker compose down -v`.
+- Inside Docker the services talk to each other by name (`backend`,
+  `postgresdb`), not `localhost`. `localhost` only works from the browser.
+- This setup is for development only.
+
+## Linting and formatting
+
+The project uses ESLint for linting and Prettier for formatting. A
+[Husky](https://typicode.github.io/husky/) pre-commit hook runs both before
+every commit, and the commit is blocked if something fails.
+
+The hook runs on your machine, not in Docker, so install the dependencies
+locally once (this also sets up the hook):
 
 ```
 npm install
+npm install --prefix frontend
+npm install --prefix backend
 ```
 
-1. Get the environment variables. Ask Jason for the `.env` file, this is because
-   the vercel project is on the free plan and it doesn't allow to invite
-   collaborators to the deployed project.
-
-2. Run the dev server:
+Then from the project root:
 
 ```
-npm run dev
+npm run check         # lint and format check (what the pre-commit hook runs)
+npm run lint          # lint frontend and backend
+npm run lint:frontend # lint only the frontend
+npm run lint:backend  # lint only the backend
+npm run format        # format everything with Prettier
+npm run format:check  # check formatting without changing files
 ```
+
+Each project also has its own `lint` and `lint:fix` scripts in `frontend/` and
+`backend/`. If the hook fails on formatting, run `npm run format` and commit
+again.
 
 ## Branching workflow
 
-- `main` - production. Reflects what's live. **Only Jason merges into `main`
-  and pushes it.**
+- `main` - production. Reflects what's live.
 - `develop` - integration branch. All feature work gets merged here first.
 - `feature/<name>` - one branch per feature, always branched off `develop`.
 
 ### Working on a feature
 
 ```
-git checkout develop
-git pull
-git checkout -b feature/<name>
+git switch -c feature/<name>
 ```
 
 Make your changes, then:
@@ -81,40 +150,50 @@ branch.
 ## Project structure
 
 ```
-├── app/
-│   ├── pages/          # routes (file-based routing)
-│   └── components/     # reusable Vue components
-├── server
-│   ├── api/            # backend endpoints
-│   └── db/
-│       ├── index.ts    # Drizzle client instance
-│       └── schema.ts   # database table definitions
-├── drizzle/            # generated migration files
-├── drizzle.config.ts   # Drizzle Kit config (schema location + DB connection)
-├── nuxt.config.ts      # Nuxt project configuration
-└── tsconfig.json       # TypeScript configuration
+├── docker-compose.yml      # frontend, backend and database for development
+├── .env.example            # database credentials format (copy to .env)
+├── .husky/                 # pre-commit hook (runs lint + format check)
+├── package.json            # root scripts: lint, format, check
+├── frontend/               # Nuxt app
+│   ├── app/
+│   │   ├── pages/          # routes
+│   │   └── components/     # reusable Vue components
+│   ├── nuxt.config.ts      # Nuxt project configuration
+│   ├── Dockerfile
+│   └── .env.example        # API urls (copy to .env)
+└── backend/                # Express API
+    ├── index.ts            # server entry point
+    ├── db/
+    │   ├── index.ts        # Drizzle client instance
+    │   └── schema.ts       # database table definitions
+    ├── drizzle/            # generated migration files
+    ├── drizzle.config.ts   # Drizzle Kit config (schema location + DB connection)
+    ├── Dockerfile
+    └── .env.example        # backend port (copy to .env)
 ```
 
 ## Database changes
 
-Whenever `server/db/schema.ts` changes, generate a migration file and apply it:
+Whenever `backend/db/schema.ts` changes, generate a migration file and apply it.
+Run these inside the backend container:
 
 ```
-npx drizzle-kit generate
-npx drizzle-kit migrate
+docker compose exec backend npm run db:generate
+docker compose exec backend npm run db:migrate
 ```
 
 `generate` compares your schema to the last known state and writes a new SQL
-migration file into `./drizzle`. `migrate` applies any pending migration files
-to the database defined by `DATABASE_URL` in your local `.env`.
+migration file into `backend/drizzle`. `migrate` applies any pending migration
+files to the database in the Postgres container. The `DATABASE_URL` is built by
+`docker-compose.yml` from the values in your root `.env`.
 
-Commit the generated migration files in `./drizzle` to git. Never edit a
+Commit the generated migration files in `backend/drizzle` to git. Never edit a
 migration file after it's been committed and applied; if you need to change
 something, create a new migration on top of it.
 
-If you pull changes from `develop` and see new files in `./drizzle`,
-run `npx drizzle-kit migrate` locally to bring your own database up to date
-before continuing work.
+If you pull changes from `develop` and see new files in `backend/drizzle`,
+run `docker compose exec backend npm run db:migrate` to bring your own database
+up to date before continuing work.
 
 ## Contributors
 

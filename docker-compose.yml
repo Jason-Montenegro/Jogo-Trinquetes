@@ -14,7 +14,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgresdb:5432/${POSTGRES_DB}
     volumes:
       - ./backend:/app
-      - /app/node_modules
+      - backend-node-modules:/app/node_modules
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -32,7 +32,8 @@ services:
       - ./frontend/.env
     volumes:
       - ./frontend:/app
-      - /app/node_modules
+      - frontend-node-modules:/app/node_modules
+      - frontend-nuxt:/app/.nuxt
     depends_on:
       - backend
 
@@ -53,3 +54,6 @@ services:
 
 volumes:
   postgresdb-data:
+  backend-node-modules:
+  frontend-node-modules:
+  frontend-nuxt:
