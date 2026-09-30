@@ -3,11 +3,6 @@ const links = [
   { href: "/admin", label: "Inicio", iconClass: "fa-solid fa-house" },
   { href: "/admin/products", label: "Productos", iconClass: "fa-solid fa-box" },
   {
-    href: "/admin/inventory",
-    label: "Inventario",
-    iconClass: "fa-solid fa-warehouse",
-  },
-  {
     href: "/admin/orders",
     label: "Órdenes Activas",
     iconClass: "fa-solid fa-list",
