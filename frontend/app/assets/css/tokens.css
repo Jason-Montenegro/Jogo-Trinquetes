@@ -161,4 +161,15 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-full: 9999px;
+
+  /* ---------- Public storefront ---------- */
+  --jogo-white: #ffffff;
+  --jogo-text: #292330;
+  --jogo-muted: #716a79;
+  --jogo-surface: #f7f5fa;
+  --jogo-border: #ded7e8;
+  --jogo-purple: #56289a;
+  --jogo-lavender: #ede5f6;
+  --jogo-ink-purple: #24123d;
+  --jogo-footer-muted: #d1c5df;
 }
