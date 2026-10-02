@@ -6,7 +6,7 @@
           <div class="public-footer__brand-name">
             <span class="public-footer__logo">
               <img
-                src="/images/landing/logo-jogo-trinquetes.png"
+                src="/images/general/logo-jogo-trinquetes.png"
                 alt="Jogo Trinquetes"
               />
             </span>
@@ -22,26 +22,18 @@
           <nav aria-labelledby="footer-explorar">
             <h2 id="footer-explorar">Explorar</h2>
             <ul>
-              <li><NuxtLink to="/">Inicio</NuxtLink></li>
-              <li><NuxtLink to="/catalogo">Catálogo</NuxtLink></li>
-              <li><NuxtLink to="/sobre-nosotros">Sobre nosotros</NuxtLink></li>
+              <li v-for="link in storeLinks" :key="link.href">
+                <NuxtLink :to="link.href">{{ link.label }}</NuxtLink>
+              </li>
             </ul>
           </nav>
           <nav aria-labelledby="footer-categorias">
             <h2 id="footer-categorias">Categorías</h2>
             <ul>
-              <li>
-                <NuxtLink to="/catalogo?categoria=videojuegos"
-                  >Videojuegos</NuxtLink
-                >
-              </li>
-              <li>
-                <NuxtLink to="/catalogo?categoria=legos">Legos</NuxtLink>
-              </li>
-              <li>
-                <NuxtLink to="/catalogo?categoria=trading-cards"
-                  >Trading Cards</NuxtLink
-                >
+              <li v-for="category in storeCategories" :key="category.slug">
+                <NuxtLink :to="catalogCategoryRoute(category.slug)">
+                  {{ category.label }}
+                </NuxtLink>
               </li>
             </ul>
           </nav>
@@ -78,9 +70,9 @@
   display: flex;
   flex-direction: column;
   gap: 32px;
-  max-width: 1440px;
+  width: min(100% - 2 * var(--space-5), 1120px);
   margin: 0 auto;
-  padding: 48px 160px 32px;
+  padding: 48px 0 32px;
 }
 
 .public-footer__columns {
@@ -175,5 +167,27 @@
 .public-footer__legal {
   font-size: 13px;
   line-height: 1.4;
+}
+
+@media (max-width: 768px) {
+  .public-footer__columns {
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  .public-footer__brand,
+  .public-footer__contact {
+    width: 100%;
+  }
+
+  .public-footer__nav {
+    gap: var(--space-5);
+    width: 100%;
+  }
+
+  .public-footer__nav nav {
+    flex: 1;
+    width: auto;
+  }
 }
 </style>
