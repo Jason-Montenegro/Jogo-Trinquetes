@@ -1,0 +1,127 @@
+<script lang="ts" setup>
+withDefaults(
+  defineProps<{
+    name: string;
+    price: string;
+    to: string;
+    image?: string;
+    available?: boolean;
+  }>(),
+  { image: undefined, available: true },
+);
+</script>
+
+<template>
+  <NuxtLink :to="to" class="product-card">
+    <img v-if="image" :src="image" alt="" />
+    <span v-else class="product-card__placeholder" aria-hidden="true">
+      <span class="product-card__frame product-card__frame--back"></span>
+      <span class="product-card__frame product-card__frame--front">
+        <span class="product-card__frame-inner"></span>
+      </span>
+    </span>
+    <span class="product-card__name">{{ name }}</span>
+    <span class="product-card__price">{{ price }}</span>
+    <span class="product-card__stock">
+      {{ available ? "Disponible" : "Agotado" }}
+    </span>
+    <span class="product-card__tax">IVA incluido</span>
+  </NuxtLink>
+</template>
+
+<style scoped>
+.product-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 305px;
+  padding: 13px 15px 15px;
+  border: 1px solid #d9d9d9;
+  border-radius: 9px;
+  background-color: var(--jogo-white);
+  color: inherit;
+  text-decoration: none;
+}
+
+.product-card:hover {
+  border-color: var(--jogo-purple);
+}
+
+.product-card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.product-card img,
+.product-card__placeholder {
+  width: calc(100% + 4px);
+  height: 147px;
+  margin: 0 -2px 8px;
+  border-radius: 5px;
+}
+
+.product-card img {
+  object-fit: contain;
+}
+
+.product-card__placeholder {
+  position: relative;
+  background-color: var(--jogo-surface);
+}
+
+.product-card__frame {
+  position: absolute;
+  border-radius: 2px;
+}
+
+.product-card__frame--back {
+  top: 37px;
+  left: 64px;
+  width: 94px;
+  height: 66px;
+  background-color: #d6d6d6;
+}
+
+.product-card__frame--front {
+  top: 52px;
+  left: 82px;
+  width: 100px;
+  height: 70px;
+  background-color: #e0e0e0;
+}
+
+.product-card__frame-inner {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 82px;
+  height: 53px;
+  border-radius: 1px;
+  background-color: #f7f7f7;
+}
+
+.product-card__name {
+  min-height: 45px;
+  color: #212121;
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.product-card__price {
+  margin-top: 6px;
+  color: var(--jogo-purple);
+  font-size: 15px;
+}
+
+.product-card__stock {
+  margin-top: 8px;
+  color: #636363;
+  font-size: 13px;
+}
+
+.product-card__tax {
+  margin-top: 8px;
+  color: var(--jogo-muted);
+  font-size: 11px;
+}
+</style>
