@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-withDefaults(
+const props = withDefaults(
   defineProps<{
     name: string;
     price: string;
@@ -9,11 +9,36 @@ withDefaults(
   }>(),
   { image: undefined, available: true },
 );
+
+// Broken image links fall back to the placeholder below
+const imageEl = ref<HTMLImageElement | null>(null);
+const imageFailed = ref(false);
+
+watch(
+  () => props.image,
+  () => {
+    imageFailed.value = false;
+  },
+);
+
+// With SSR the image can fail before @error is attached on hydration
+onMounted(() => {
+  const img = imageEl.value;
+  if (img?.complete && img.naturalWidth === 0) {
+    imageFailed.value = true;
+  }
+});
 </script>
 
 <template>
   <NuxtLink :to="to" class="product-card">
-    <img v-if="image" :src="image" alt="" />
+    <img
+      v-if="image && !imageFailed"
+      ref="imageEl"
+      :src="image"
+      alt=""
+      @error="imageFailed = true"
+    />
     <span v-else class="product-card__placeholder" aria-hidden="true">
       <span class="product-card__frame product-card__frame--back"></span>
       <span class="product-card__frame product-card__frame--front">
