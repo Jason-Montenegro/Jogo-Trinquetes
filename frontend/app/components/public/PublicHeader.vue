@@ -1,25 +1,65 @@
+<script lang="ts" setup>
+const mobileMenuId = "public-mobile-menu";
+
+const isMenuOpen = ref(false);
+const menuButton = ref<HTMLButtonElement | null>(null);
+
+function openMenu() {
+  isMenuOpen.value = true;
+}
+
+function closeMenu() {
+  isMenuOpen.value = false;
+  menuButton.value?.focus();
+}
+</script>
+
 <template>
   <header class="public-header">
-    <nav class="public-header__nav" aria-label="Navegación principal">
+    <div class="public-header__bar">
       <NuxtLink to="/" class="public-header__logo">
         <img
-          src="/images/landing/logo-jogo-trinquetes.png"
+          src="/images/general/logo-jogo-trinquetes.png"
           alt="Jogo Trinquetes"
         />
       </NuxtLink>
-      <ul class="public-header__links">
-        <li><NuxtLink to="/">Inicio</NuxtLink></li>
-        <li><NuxtLink to="/catalogo">Catálogo</NuxtLink></li>
-        <li><NuxtLink to="/sobre-nosotros">Sobre nosotros</NuxtLink></li>
-      </ul>
-      <form class="public-header__search" role="search" @submit.prevent>
-        <input
-          type="search"
-          placeholder="Buscar videojuegos, Legos o Trading Cards…"
-          aria-label="Buscar productos"
-        />
-      </form>
-    </nav>
+
+      <nav class="public-header__nav" aria-label="Navegación principal">
+        <ul class="public-header__links">
+          <li v-for="link in storeLinks" :key="link.href">
+            <NuxtLink :to="link.href">{{ link.label }}</NuxtLink>
+          </li>
+        </ul>
+      </nav>
+
+      <PublicHeaderSearch
+        class="public-header__search public-header__search--desktop"
+        placeholder="Buscar videojuegos, Legos o Trading Cards…"
+      />
+
+      <button
+        ref="menuButton"
+        type="button"
+        class="public-header__menu-button"
+        aria-label="Abrir menú"
+        :aria-expanded="isMenuOpen"
+        :aria-controls="mobileMenuId"
+        @click="openMenu"
+      >
+        <i class="fa-solid fa-bars" />
+      </button>
+    </div>
+
+    <PublicHeaderSearch
+      class="public-header__search public-header__search--mobile"
+      placeholder="Buscar productos…"
+    />
+
+    <PublicMobileMenu
+      :id="mobileMenuId"
+      :open="isMenuOpen"
+      @close="closeMenu"
+    />
   </header>
 </template>
 
@@ -29,13 +69,17 @@
   border-bottom: 1px solid var(--jogo-border);
 }
 
-.public-header__nav {
+.public-header__bar {
   display: flex;
   align-items: center;
   gap: 40px;
-  max-width: 1440px;
+  width: min(100% - 2 * var(--space-5), 1120px);
   margin: 0 auto;
-  padding: 12px 160px;
+  padding-block: var(--space-3);
+}
+
+.public-header__logo {
+  flex-shrink: 0;
 }
 
 .public-header__logo img {
@@ -47,7 +91,7 @@
 
 .public-header__links {
   display: flex;
-  gap: 24px;
+  gap: var(--space-5);
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
@@ -55,6 +99,7 @@
 .public-header__links a {
   color: var(--jogo-text);
   text-decoration: none;
+  transition: color 0.2s ease;
 }
 
 .public-header__links a:hover,
@@ -62,27 +107,54 @@
   color: var(--jogo-purple);
 }
 
-.public-header__search {
+.public-header__search--desktop {
   flex: 1;
-  max-width: 600px;
 }
 
-.public-header__search input {
-  width: 100%;
-  padding: 12px;
+.public-header__search--mobile,
+.public-header__menu-button {
+  display: none;
+}
+
+.public-header__menu-button {
+  margin-left: auto;
+  padding: var(--space-1);
   border: 0;
-  border-radius: var(--radius-md);
-  background-color: var(--jogo-surface);
-  color: var(--jogo-text);
-  font: inherit;
-  font-size: var(--font-size-sm);
+  background: none;
+  color: var(--jogo-purple);
+  font-size: var(--font-size-2xl);
+  line-height: 1;
+  cursor: pointer;
 }
 
-.public-header__search input::placeholder {
-  color: var(--jogo-muted);
-}
+@media (max-width: 768px) {
+  .public-header {
+    padding-bottom: var(--space-3);
+  }
 
-.public-header__search input:focus-visible {
-  outline: 2px solid var(--color-focus);
+  .public-header__bar {
+    gap: var(--space-4);
+    width: auto;
+    padding: var(--space-2) 18px;
+  }
+
+  .public-header__logo img {
+    width: 88px;
+    height: 66px;
+  }
+
+  .public-header__nav,
+  .public-header__search--desktop {
+    display: none;
+  }
+
+  .public-header__menu-button,
+  .public-header__search--mobile {
+    display: block;
+  }
+
+  .public-header__search--mobile {
+    margin-inline: 18px;
+  }
 }
 </style>
