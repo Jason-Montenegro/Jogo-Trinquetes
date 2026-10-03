@@ -14,7 +14,7 @@ function toggleNavbar() {
 <template>
   <aside class="admin-sidebar">
     <div class="admin-sidebar__header">
-      <h1 class="admin-sidebar__title">Panel Administrativo</h1>
+      <h1 class="admin-sidebar__title">Panel administrativo</h1>
       <button
         type="button"
         class="admin-sidebar__toggle-button"
@@ -36,7 +36,10 @@ function toggleNavbar() {
         />
       </div>
       <div class="admin-nav__exit-container">
-        <AdminSidebarExitLink :href="mainSiteURL" :label="'Volver al Sitio'" />
+        <AdminSidebarExitLink
+          :href="mainSiteURL"
+          :label="'Volver a la tienda'"
+        />
       </div>
     </nav>
   </aside>
