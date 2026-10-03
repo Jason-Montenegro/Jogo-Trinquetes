@@ -1,23 +1,6 @@
 <script lang="ts" setup>
 const links = [
-  { href: "/admin", label: "Inicio", iconClass: "fa-solid fa-house" },
   { href: "/admin/products", label: "Productos", iconClass: "fa-solid fa-box" },
-  {
-    href: "/admin/orders",
-    label: "Órdenes Activas",
-    iconClass: "fa-solid fa-list",
-  },
-  { href: "/admin/clients", label: "Clientes", iconClass: "fa-solid fa-users" },
-  {
-    href: "/admin/analytics",
-    label: "Reportes y Analíticas",
-    iconClass: "fa-solid fa-chart-bar",
-  },
-  {
-    href: "/admin/product-promotions",
-    label: "Promociones",
-    iconClass: "fa-solid fa-tags",
-  },
 ];
 
 const mainSiteURL = "/";
@@ -61,48 +44,41 @@ function toggleNavbar() {
 
 <style scoped>
 .admin-sidebar__title {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  padding: var(--space-2) var(--space-4);
+  font-size: 17px;
+  font-weight: var(--font-weight-semibold);
+  padding: var(--space-2) 8px var(--space-4);
 }
 
 .admin-sidebar {
   width: 100%;
-  height: 100%;
-  background-color: var(--admin-color-sidebar-bg);
-  color: var(--admin-color-sidebar-text);
-  padding: var(--space-4);
+  min-height: 100%;
+  background-color: var(--jogo-purple);
+  color: var(--jogo-white);
+  padding: 20px 12px;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  border-right: 1px solid var(--admin-color-sidebar-text);
 }
 
 .admin-nav {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 100%;
+  flex: 1;
 }
 
 .admin-sidebar__toggle-button {
   display: none;
   background: none;
   border: none;
-  color: var(--admin-color-sidebar-text);
+  color: var(--jogo-white);
   font-size: var(--font-size-lg);
   cursor: pointer;
 }
 
 @media (max-width: 768px) {
   .admin-sidebar {
-    width: 100%;
-    height: auto;
-    overflow-y: visible;
-    justify-content: flex-start;
+    min-height: 0;
     padding: var(--space-2);
-    border-right: none;
-    border-bottom: 1px solid var(--admin-color-sidebar-text);
   }
 
   .admin-sidebar__header {
@@ -113,8 +89,6 @@ function toggleNavbar() {
 
   .admin-nav {
     display: none;
-    height: auto;
-    overflow: visible;
   }
 
   .admin-nav--open {

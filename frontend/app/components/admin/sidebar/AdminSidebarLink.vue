@@ -15,33 +15,31 @@ defineProps<{
 
 <style scoped>
 .sidebar__link {
-  display: block;
-  padding: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px;
+  margin-bottom: var(--space-1);
   text-decoration: none;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-radius: var(--radius-md);
   width: 100%;
-  color: var(--admin-color-sidebar-text);
-  background-color: var(--admin-color-sidebar-bg);
-  border-bottom: 1px solid var(--admin-color-sidebar-text);
-  transition: background-color 0.3s ease;
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-md);
+  color: var(--jogo-white);
+  transition: background-color 0.2s ease;
+  font-weight: var(--font-weight-medium);
+  font-size: 13px;
 }
 
 .sidebar__link:hover {
-  color: var(--admin-color-sidebar-bg);
-  background-color: var(--admin-color-sidebar-text-hover);
+  background-color: rgb(255 255 255 / 0.1);
 }
 
-.sidebar__link:active {
-  color: var(--admin-color-sidebar-bg);
-  background-color: var(--admin-color-sidebar-text-active);
+.sidebar__link.router-link-active:not([href="/admin"]),
+.sidebar__link.router-link-exact-active {
+  background-color: rgb(255 255 255 / 0.16);
 }
 
 .sidebar__icon {
-  max-width: var(--space-5);
-  width: 100%;
-  height: auto;
+  width: 18px;
+  text-align: center;
 }
 </style>
