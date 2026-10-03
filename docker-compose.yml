@@ -11,6 +11,26 @@ services:
     env_file:
       - ./backend/.env
     environment:
+      DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgresdb:5432/${POSTGRES_DB}
+    volumes:
+      - ./backend:/app
+      - backend-node-modules:/app/node_modules
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgresdb:
+        condition: service_healthy
+
+  migrate:
+    image: ecommerce-backend
+    pull_policy: never
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["npm", "run", "db:migrate"]
+    env_file:
+      - ./backend/.env
+    environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgresdb:5432/${POSTGRES_DB}
     volumes:
       - ./backend:/app
@@ -18,6 +38,7 @@ services:
     depends_on:
       postgresdb:
         condition: service_healthy
+    restart: "no"
 
   frontend:
     image: ecommerce-frontend
