@@ -1,5 +1,5 @@
 {
-  "id": "37024e97-807a-4b1f-b909-ba5f9691c3b7",
+  "id": "78a6c324-dcfc-477e-bfd2-dd899933d04c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -237,12 +237,6 @@
           "type": "varchar(50)",
           "primaryKey": false,
           "notNull": true
-        },
-        "nombre_subcategoria": {
-          "name": "nombre_subcategoria",
-          "type": "varchar(50)",
-          "primaryKey": false,
-          "notNull": true
         }
       },
       "indexes": {},
@@ -260,17 +254,15 @@
           "onDelete": "cascade",
           "onUpdate": "cascade"
         },
-        "fk_clasifica_subcategoria": {
-          "name": "fk_clasifica_subcategoria",
+        "fk_clasifica_categoria": {
+          "name": "fk_clasifica_categoria",
           "tableFrom": "clasifica",
-          "tableTo": "subcategoria",
+          "tableTo": "categoria",
           "columnsFrom": [
-            "nombre_categoria",
-            "nombre_subcategoria"
+            "nombre_categoria"
           ],
           "columnsTo": [
-            "nombre_categoria",
-            "nombre_subcategoria"
+            "nombre_categoria"
           ],
           "onDelete": "restrict",
           "onUpdate": "cascade"
@@ -281,8 +273,7 @@
           "name": "clasifica_pkey",
           "columns": [
             "codigo_interno",
-            "nombre_categoria",
-            "nombre_subcategoria"
+            "nombre_categoria"
           ]
         }
       },
@@ -655,14 +646,44 @@
           "primaryKey": false,
           "notNull": true
         },
-        "imagen": {
-          "name": "imagen",
+        "url": {
+          "name": "url",
           "type": "varchar(500)",
           "primaryKey": false,
           "notNull": true
+        },
+        "alt_text": {
+          "name": "alt_text",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "es_principal": {
+          "name": "es_principal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "imagen_producto_principal_key": {
+          "name": "imagen_producto_principal_key",
+          "columns": [
+            {
+              "expression": "codigo_interno",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"imagen_producto\".\"es_principal\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "fk_imagen_producto": {
           "name": "fk_imagen_producto",
@@ -683,16 +704,20 @@
           "name": "imagen_producto_pkey",
           "columns": [
             "codigo_interno",
-            "imagen"
+            "url"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "rvw_imagen": {
-          "name": "rvw_imagen",
-          "value": "\"imagen_producto\".\"imagen\" <> ''"
+        "rvw_imagen_url": {
+          "name": "rvw_imagen_url",
+          "value": "\"imagen_producto\".\"url\" <> ''"
+        },
+        "rvw_imagen_alt_text": {
+          "name": "rvw_imagen_alt_text",
+          "value": "\"imagen_producto\".\"alt_text\" <> ''"
         }
       },
       "isRLSEnabled": false
@@ -838,15 +863,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "marca": {
-          "name": "marca",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "precio_venta": {
-          "name": "precio_venta",
-          "type": "numeric(12, 2)",
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -859,6 +878,12 @@
         "costo_item": {
           "name": "costo_item",
           "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "margen_ganancia": {
+          "name": "margen_ganancia",
+          "type": "numeric(5, 2)",
           "primaryKey": false,
           "notNull": true
         },
@@ -876,24 +901,26 @@
           "notNull": true,
           "default": 0
         },
-        "edad_minima": {
-          "name": "edad_minima",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "edad_maxima": {
-          "name": "edad_maxima",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "permite_contra_pedido": {
           "name": "permite_contra_pedido",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "fecha_creacion": {
+          "name": "fecha_creacion",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -914,13 +941,9 @@
           "name": "rvw_producto_nombre",
           "value": "\"producto\".\"nombre\" <> ''"
         },
-        "rvw_producto_marca": {
-          "name": "rvw_producto_marca",
-          "value": "\"producto\".\"marca\" IS NULL OR \"producto\".\"marca\" <> ''"
-        },
-        "rvw_precio_venta": {
-          "name": "rvw_precio_venta",
-          "value": "\"producto\".\"precio_venta\" >= 0"
+        "rvw_producto_descripcion": {
+          "name": "rvw_producto_descripcion",
+          "value": "\"producto\".\"descripcion\" <> ''"
         },
         "rvw_costo_importacion": {
           "name": "rvw_costo_importacion",
@@ -930,6 +953,10 @@
           "name": "rvw_costo_item",
           "value": "\"producto\".\"costo_item\" >= 0"
         },
+        "rvw_margen_ganancia": {
+          "name": "rvw_margen_ganancia",
+          "value": "\"producto\".\"margen_ganancia\" >= 0"
+        },
         "rvw_cantidad_disponible": {
           "name": "rvw_cantidad_disponible",
           "value": "\"producto\".\"cantidad_disponible\" >= 0"
@@ -937,18 +964,6 @@
         "rvw_umbral_stock": {
           "name": "rvw_umbral_stock",
           "value": "\"producto\".\"umbral_stock\" >= 0"
-        },
-        "rvw_edad_minima": {
-          "name": "rvw_edad_minima",
-          "value": "\"producto\".\"edad_minima\" >= 0"
-        },
-        "rvw_edad_maxima": {
-          "name": "rvw_edad_maxima",
-          "value": "\"producto\".\"edad_maxima\" >= 0"
-        },
-        "rvw_rango_edad": {
-          "name": "rvw_rango_edad",
-          "value": "\"producto\".\"edad_minima\" <= \"producto\".\"edad_maxima\""
         }
       },
       "isRLSEnabled": false
@@ -1078,58 +1093,6 @@
         "rvw_provincia_nombre": {
           "name": "rvw_provincia_nombre",
           "value": "\"provincia\".\"nombre_provincia\" <> ''"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.subcategoria": {
-      "name": "subcategoria",
-      "schema": "",
-      "columns": {
-        "nombre_categoria": {
-          "name": "nombre_categoria",
-          "type": "varchar(50)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nombre_subcategoria": {
-          "name": "nombre_subcategoria",
-          "type": "varchar(50)",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "fk_subcategoria_categoria": {
-          "name": "fk_subcategoria_categoria",
-          "tableFrom": "subcategoria",
-          "tableTo": "categoria",
-          "columnsFrom": [
-            "nombre_categoria"
-          ],
-          "columnsTo": [
-            "nombre_categoria"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "subcategoria_pkey": {
-          "name": "subcategoria_pkey",
-          "columns": [
-            "nombre_categoria",
-            "nombre_subcategoria"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "rvw_subcategoria_nombre": {
-          "name": "rvw_subcategoria_nombre",
-          "value": "\"subcategoria\".\"nombre_subcategoria\" <> ''"
         }
       },
       "isRLSEnabled": false
