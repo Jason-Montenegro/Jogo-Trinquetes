@@ -243,9 +243,9 @@ const isCatalogEmpty = products.length === 0;
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: 1440px;
+  width: min(100% - 2 * var(--space-5), 1120px);
   margin: 0 auto;
-  padding: 40px 160px 48px;
+  padding: 40px 0 48px;
   line-height: 1.4;
 }
 
@@ -320,9 +320,13 @@ const isCatalogEmpty = products.length === 0;
 }
 
 /* ---------- Product grid ---------- */
+/* As many columns as fit (cards at least 140px wide), never more than 4 */
 .catalog__grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(140px, (100% - 3 * 18px) / 4), 1fr)
+  );
   gap: 24px 18px;
 }
 
@@ -379,6 +383,7 @@ const isCatalogEmpty = products.length === 0;
 
 .pagination__pages {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: center;
 }
@@ -418,5 +423,35 @@ a.page--current:hover {
 .pagination__label {
   color: var(--jogo-muted);
   font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .catalog {
+    width: auto;
+    margin-inline: 18px;
+    padding: var(--space-5) 0 var(--space-6);
+  }
+
+  .catalog__title {
+    font-size: 30px;
+  }
+
+  .catalog__summary {
+    flex-direction: column;
+  }
+
+  .selector--category,
+  .selector--sort,
+  .btn {
+    width: 100%;
+  }
+
+  .empty-state {
+    padding: 48px var(--space-5);
+  }
+
+  .empty-state h2 {
+    font-size: var(--font-size-2xl);
+  }
 }
 </style>

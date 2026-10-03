@@ -100,16 +100,16 @@ onMounted(() => {
 }
 
 .product-card__frame--back {
-  top: 37px;
-  left: 64px;
+  top: calc(50% - 42px);
+  left: calc(50% - 59px);
   width: 94px;
   height: 66px;
   background-color: #d6d6d6;
 }
 
 .product-card__frame--front {
-  top: 52px;
-  left: 82px;
+  top: calc(50% - 27px);
+  left: calc(50% - 41px);
   width: 100px;
   height: 70px;
   background-color: #e0e0e0;
@@ -148,5 +148,35 @@ onMounted(() => {
   margin-top: 8px;
   color: var(--jogo-muted);
   font-size: 11px;
+}
+
+/* Compact card for phones, as in the mobile catalog design */
+@media (max-width: 768px) {
+  .product-card {
+    min-height: 260px;
+    padding: 8px;
+    border-radius: var(--radius-md);
+  }
+
+  .product-card img,
+  .product-card__placeholder {
+    width: 100%;
+    height: 97px;
+    margin: 0 0 10px;
+  }
+
+  .product-card__name,
+  .product-card__price {
+    font-size: 12px;
+  }
+
+  .product-card__price {
+    margin-top: 8px;
+  }
+
+  .product-card__stock,
+  .product-card__tax {
+    font-size: 11px;
+  }
 }
 </style>
