@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { adminProducts } from "~/data/adminProducts";
+import { adminProducts, type AdminProduct } from "~/data/adminProducts";
 import type { AdminProductFilters } from "~/components/admin/products/AdminProductsFilterPanel.vue";
 
 definePageMeta({
@@ -11,6 +11,16 @@ const DESKTOP_PAGE_SIZE = 12;
 const MOBILE_PAGE_SIZE = 8;
 
 const pageSize = ref(DESKTOP_PAGE_SIZE);
+// Local copy so deactivating updates the list until the API exists.
+const products = ref<AdminProduct[]>(adminProducts.map((p) => ({ ...p })));
+const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
+  null,
+);
+const sortOptions = [
+  { value: "name-asc", label: "Ordenar: nombre A–Z" },
+  { value: "name-desc", label: "Ordenar: nombre Z–A" },
+];
+const sort = ref("name-asc");
 const search = ref("");
 const filters = ref<AdminProductFilters>({ category: null, status: null });
 const currentPage = ref(1);
@@ -35,7 +45,7 @@ const normalize = (text: string) =>
 
 const filteredProducts = computed(() => {
   const query = normalize(search.value.trim());
-  return adminProducts
+  return products.value
     .filter(
       (product) =>
         (!query ||
@@ -45,7 +55,11 @@ const filteredProducts = computed(() => {
           product.category === filters.value.category) &&
         (!filters.value.status || product.status === filters.value.status),
     )
-    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, "es") *
+        (sort.value === "name-desc" ? -1 : 1),
+    );
 });
 
 const totalProducts = computed(() => filteredProducts.value.length);
@@ -63,7 +77,7 @@ const visibleProducts = computed(() =>
 const hasActiveFilters = computed(
   () => !!filters.value.category || !!filters.value.status,
 );
-const isCatalogEmpty = computed(() => adminProducts.length === 0);
+const isCatalogEmpty = computed(() => products.value.length === 0);
 
 const activeFilterLabels = computed(() =>
   [filters.value.category, filters.value.status].filter(
@@ -80,6 +94,11 @@ function removeActiveFilter(index: number) {
   }
 }
 
+function deactivateProduct(productId: string) {
+  const product = products.value.find((p) => p.id === productId);
+  if (product) product.status = "Inactivo";
+}
+
 function clearFilters() {
   filters.value = { category: null, status: null };
 }
@@ -91,7 +110,7 @@ function clearSearchAndFilters() {
 
 // Any change to the results goes back to the first page; resizing between
 // mobile and desktop keeps the current page valid.
-watch([search, filters], () => {
+watch([search, filters, sort], () => {
   currentPage.value = 1;
 });
 watch(totalPages, (pages) => {
@@ -143,8 +162,9 @@ watch(totalPages, (pages) => {
           de {{ totalProducts }} productos
         </template>
       </p>
-      <AdminSelectField
-        label="Ordenar: nombre A–Z"
+      <AdminSortField
+        v-model="sort"
+        :options="sortOptions"
         class="admin-products__sort"
       />
     </div>
@@ -166,12 +186,19 @@ watch(totalPages, (pages) => {
     <template v-else>
       <ul class="admin-products__grid">
         <li v-for="product in visibleProducts" :key="product.id">
-          <AdminProductsCard :product="product" />
+          <AdminProductsCard
+            :product="product"
+            @deactivate="deactivateDialog?.open(product)"
+          />
         </li>
       </ul>
       <AdminPagination v-model="currentPage" :total-pages="totalPages" />
     </template>
 
+    <AdminProductsDeactivateDialog
+      ref="deactivateDialog"
+      @confirm="deactivateProduct"
+    />
     <AdminProductsFilterPanel
       ref="filterPanel"
       :filters="filters"

@@ -9,6 +9,7 @@ defineProps<{
   <NuxtLink class="sidebar__exit-link" :to="href">
     <i class="sidebar__icon fa-solid fa-arrow-up-right-from-square" />
     <span class="sidebar__label">{{ label }}</span>
+    <span class="sidebar__arrow" aria-hidden="true">→</span>
   </NuxtLink>
 </template>
 
@@ -34,5 +35,31 @@ defineProps<{
 .sidebar__icon {
   width: 18px;
   text-align: center;
+}
+
+.sidebar__arrow {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar__exit-link {
+    padding: var(--space-3);
+    font-size: 17px;
+    line-height: 1.4;
+    color: var(--jogo-purple);
+  }
+
+  .sidebar__exit-link:hover {
+    background-color: var(--jogo-surface);
+  }
+
+  .sidebar__icon {
+    display: none;
+  }
+
+  .sidebar__arrow {
+    display: inline;
+    margin-left: -6px;
+  }
 }
 </style>

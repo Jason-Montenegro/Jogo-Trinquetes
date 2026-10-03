@@ -42,4 +42,27 @@ defineProps<{
   width: 18px;
   text-align: center;
 }
+
+@media (max-width: 768px) {
+  .sidebar__link {
+    padding: var(--space-3);
+    margin-bottom: 0;
+    font-size: 17px;
+    line-height: 1.4;
+    color: var(--jogo-purple);
+  }
+
+  .sidebar__link:hover {
+    background-color: var(--jogo-surface);
+  }
+
+  .sidebar__link.router-link-active:not([href="/admin"]),
+  .sidebar__link.router-link-exact-active {
+    background-color: var(--jogo-lavender);
+  }
+
+  .sidebar__icon {
+    display: none;
+  }
+}
 </style>

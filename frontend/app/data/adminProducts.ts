@@ -12,6 +12,7 @@ export interface AdminProduct {
   id: string;
   name: string;
   sku: string;
+  platform?: string;
   category: AdminProductCategory;
   stock: number;
   price: number;
@@ -28,6 +29,7 @@ export const adminProducts: AdminProduct[] = [
     id: "ps5-007",
     name: "Demon's Souls",
     sku: "PS5-007",
+    platform: "PS5",
     category: "Videojuegos",
     stock: 13,
     price: 65.07,
@@ -38,6 +40,7 @@ export const adminProducts: AdminProduct[] = [
     id: "ps5-005",
     name: "Final Fantasy XVI",
     sku: "PS5-005",
+    platform: "PS5",
     category: "Videojuegos",
     stock: 11,
     price: 81.34,
@@ -48,6 +51,7 @@ export const adminProducts: AdminProduct[] = [
     id: "ps5-001",
     name: "God of War Ragnarök",
     sku: "PS5-001",
+    platform: "PS5",
     category: "Videojuegos",
     stock: 15,
     price: 81.34,
@@ -58,6 +62,7 @@ export const adminProducts: AdminProduct[] = [
     id: "ps5-003",
     name: "Horizon Forbidden West",
     sku: "PS5-003",
+    platform: "PS5",
     category: "Videojuegos",
     stock: 0,
     price: 65.07,
@@ -88,6 +93,7 @@ export const adminProducts: AdminProduct[] = [
     id: "ps5-002",
     name: "Marvel's Spider-Man 2",
     sku: "PS5-002",
+    platform: "PS5",
     category: "Videojuegos",
     stock: 9,
     price: 113.89,
@@ -108,6 +114,7 @@ export const adminProducts: AdminProduct[] = [
     id: "ps5-008",
     name: "Ratchet & Clank: Rift Apart",
     sku: "PS5-008",
+    platform: "PS5",
     category: "Videojuegos",
     stock: 14,
     price: 65.07,
@@ -118,6 +125,7 @@ export const adminProducts: AdminProduct[] = [
     id: "ps5-006",
     name: "Resident Evil 4 Remake",
     sku: "PS5-006",
+    platform: "PS5",
     category: "Videojuegos",
     stock: 12,
     price: 73.21,
@@ -128,6 +136,7 @@ export const adminProducts: AdminProduct[] = [
     id: "ps5-009",
     name: "The Last of Us Part I",
     sku: "PS5-009",
+    platform: "PS5",
     category: "Videojuegos",
     stock: 15,
     price: 81.34,

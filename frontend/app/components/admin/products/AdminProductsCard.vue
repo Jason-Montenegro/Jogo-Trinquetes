@@ -5,6 +5,10 @@ const props = defineProps<{
   product: AdminProduct;
 }>();
 
+defineEmits<{
+  deactivate: [];
+}>();
+
 const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
 </script>
 
@@ -44,6 +48,7 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
         type="button"
         class="product-card__action"
         :aria-label="`Desactivar ${product.name}`"
+        @click="$emit('deactivate')"
       >
         <img
           src="/images/admin/icons/deactivate.svg"

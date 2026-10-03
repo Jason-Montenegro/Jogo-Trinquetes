@@ -1,9 +1,13 @@
+<script lang="ts" setup>
+const isMenuOpen = ref(false);
+</script>
+
 <template>
   <div class="admin-layout">
-    <AdminHeader />
+    <AdminHeader :menu-open="isMenuOpen" @open-menu="isMenuOpen = true" />
     <div class="admin-body">
       <div class="admin-header">
-        <AdminSidebar />
+        <AdminSidebar v-model="isMenuOpen" />
       </div>
       <main class="admin-content">
         <slot />
@@ -49,10 +53,9 @@
     flex-direction: column;
   }
 
+  /* The sidebar is a fixed slide-in menu on mobile. */
   .admin-header {
-    width: 100%;
-    height: auto;
-    overflow: visible;
+    display: contents;
   }
 
   .admin-content {
