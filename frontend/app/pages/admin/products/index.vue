@@ -214,6 +214,7 @@ watch(totalPages, (pages) => {
   flex-direction: column;
   gap: var(--space-5);
   max-width: calc(1120px + 88px);
+  margin: 0 auto;
   padding: 40px 44px;
 }
 

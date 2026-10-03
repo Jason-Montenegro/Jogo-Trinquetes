@@ -30,9 +30,9 @@ const isMenuOpen = ref(false);
 }
 
 .admin-header {
+  display: flex;
   width: 225px;
   flex-shrink: 0;
-  height: 100%;
   overflow-y: auto;
 }
 

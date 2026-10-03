@@ -66,8 +66,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 <style scoped>
 .admin-sidebar {
+  display: flex;
   width: 100%;
-  min-height: 100%;
 }
 
 .admin-sidebar__backdrop,
@@ -77,8 +77,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 .admin-sidebar__panel {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: 100%;
   padding: 20px 12px;
   background-color: var(--jogo-purple);
   color: var(--jogo-white);
@@ -100,7 +100,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 @media (max-width: 768px) {
   .admin-sidebar {
     display: none;
-    min-height: 0;
   }
 
   .admin-sidebar--open {
