@@ -172,4 +172,5 @@
   --jogo-lavender: #ede5f6;
   --jogo-ink-purple: #24123d;
   --jogo-footer-muted: #d1c5df;
+  --jogo-overlay: rgb(20 10 33 / 0.48); /* behind the mobile menu */
 }
