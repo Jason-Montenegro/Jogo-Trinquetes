@@ -11,8 +11,10 @@ const DESKTOP_PAGE_SIZE = 12;
 const MOBILE_PAGE_SIZE = 8;
 
 const pageSize = ref(DESKTOP_PAGE_SIZE);
-// Local copy so deactivating updates the list until the API exists.
-const products = ref<AdminProduct[]>(adminProducts.map((p) => ({ ...p })));
+
+const products = useState<AdminProduct[]>("admin-products", () =>
+  adminProducts.map((p) => ({ ...p })),
+);
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,
 );

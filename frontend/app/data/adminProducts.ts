@@ -154,3 +154,83 @@ export const adminProducts: AdminProduct[] = [
     image: img("yugioh-legacy-of-destruction.png"),
   },
 ];
+
+// Detail-only fields. Temporary mock data, replace with the API.
+
+export const USD_TO_CRC = 460;
+export const VAT_PERCENT = 13;
+
+export interface AdminProductDetail extends AdminProduct {
+  externalSku: string;
+  description: string;
+  gallery: string[];
+  cost: number;
+  importPercent: number;
+  profitPercent: number;
+}
+
+export interface AdminProductPricing {
+  importCost: number;
+  totalCost: number;
+  salePrice: number;
+  finalPrice: number;
+  finalPriceCrc: number;
+}
+
+// Cents, so floating point noise never reaches the screen.
+const toCents = (value: number) => Math.round(value * 100) / 100;
+
+// Import and profit are both applied over the running cost, then VAT on top.
+// The final price is truncated (not rounded) to cents to match the wireframe.
+export function calculateAdminProductPricing(
+  product: Pick<AdminProductDetail, "cost" | "importPercent" | "profitPercent">,
+): AdminProductPricing {
+  const importCost = product.cost * (product.importPercent / 100);
+  const totalCost = product.cost + importCost;
+  const salePrice = totalCost * (1 + product.profitPercent / 100);
+  const finalPrice =
+    Math.floor(salePrice * (1 + VAT_PERCENT / 100) * 100 + 1e-6) / 100;
+  return {
+    importCost: toCents(importCost),
+    totalCost: toCents(totalCost),
+    salePrice: toCents(salePrice),
+    finalPrice,
+    finalPriceCrc: toCents(finalPrice * USD_TO_CRC),
+  };
+}
+
+const godOfWar = (file: string) => img(file);
+
+export function getAdminProductDetail(
+  products: AdminProduct[],
+  id: string,
+): AdminProductDetail | null {
+  const product = products.find((p) => p.id === id);
+  if (!product) return null;
+
+  const base = {
+    ...product,
+    importPercent: 20,
+    profitPercent: 20,
+    // Mock cost backed out of the listed price (1.2 * 1.2 * 1.13).
+    cost: toCents(product.price / 1.6272),
+    externalSku: `${product.sku}-WAJH-ZX6C`,
+    description: "",
+    gallery: product.image ? [product.image] : [],
+  };
+
+  if (product.id === "ps5-001") {
+    return {
+      ...base,
+      cost: 49.99,
+      description:
+        "Videojuego físico para PlayStation 5. Acción y aventura. Edición estándar con caja original.",
+      gallery: [
+        godOfWar("god-of-war-ragnarok.png"),
+        godOfWar("god-of-war-ragnarok-2.png"),
+        godOfWar("god-of-war-ragnarok-3.png"),
+      ],
+    };
+  }
+  return base;
+}
