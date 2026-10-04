@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import { ADMIN_PRODUCT_CATEGORIES } from "~/data/adminProducts";
+import {
+  ADMIN_PRODUCT_CATEGORIES,
+  type AdminProductCategory,
+} from "~/data/adminProducts";
+import type { AdminProductImage } from "~/components/admin/products/AdminProductsImageGallery.vue";
 
 definePageMeta({
   layout: "admin",
@@ -27,6 +31,40 @@ const pricing = computed(() => {
   });
 });
 
+const products = useAdminProducts();
+
+const images = ref<AdminProductImage[]>([]);
+const principalId = ref<string | null>(null);
+const fileInput = ref<HTMLInputElement | null>(null);
+let saved = false;
+
+function addImages(event: Event) {
+  const input = event.target as HTMLInputElement;
+  for (const file of Array.from(input.files ?? [])) {
+    if (!file.type.startsWith("image/")) continue;
+    const image = { id: crypto.randomUUID(), url: URL.createObjectURL(file) };
+    images.value.push(image);
+    principalId.value ??= image.id;
+  }
+  input.value = "";
+}
+
+function removeImage(id: string) {
+  const image = images.value.find((item) => item.id === id);
+  if (image) URL.revokeObjectURL(image.url);
+  images.value = images.value.filter((item) => item.id !== id);
+  if (principalId.value === id) principalId.value = images.value[0]?.id ?? null;
+}
+
+// Previews that were never saved would leak otherwise.
+onBeforeUnmount(() => {
+  images.value.forEach((image) => {
+    if (!saved || image.id !== principalId.value) {
+      URL.revokeObjectURL(image.url);
+    }
+  });
+});
+
 type FieldName = keyof typeof form;
 const errors = reactive<Partial<Record<FieldName, string>>>({});
 
@@ -35,7 +73,12 @@ const INVALID_NUMBER = "Ingresa un número válido, mayor o igual a 0.";
 
 function validate() {
   const found: Partial<Record<FieldName, string>> = {};
-  if (!form.sku.trim()) found.sku = REQUIRED;
+  const sku = form.sku.trim();
+  if (!sku) found.sku = REQUIRED;
+  else if (
+    products.value.some((p) => p.sku.toLowerCase() === sku.toLowerCase())
+  )
+    found.sku = "Ya existe un producto con este SKU.";
   if (!form.name.trim()) found.name = REQUIRED;
   if (!form.category) found.category = "Selecciona una categoría.";
   if (!/^\d+$/.test(form.stock.trim()))
@@ -70,7 +113,22 @@ async function onSubmit() {
       ?.focus();
     return;
   }
-  // Saving is added in the next step.
+
+  const principal = images.value.find(
+    (image) => image.id === principalId.value,
+  );
+  products.value.push({
+    id: crypto.randomUUID(),
+    name: form.name.trim(),
+    sku: form.sku.trim(),
+    category: form.category as AdminProductCategory,
+    stock: Number(form.stock),
+    price: pricing.value.priceWithVat,
+    status: "Activo",
+    image: principal?.url ?? null,
+  });
+  saved = true;
+  await navigateTo("/admin/products");
 }
 </script>
 
@@ -175,10 +233,30 @@ async function onSubmit() {
       <p class="product-form__section-hint">
         La imagen principal se mostrará en el catálogo.
       </p>
-      <p class="product-form__no-images">Todavía no has añadido imágenes.</p>
+      <p v-if="!images.length" class="product-form__no-images">
+        Todavía no has añadido imágenes.
+      </p>
+      <AdminProductsImageGallery
+        v-else
+        :images="images"
+        :principal-id="principalId"
+        @make-principal="principalId = $event"
+        @remove="removeImage"
+      />
+      <input
+        ref="fileInput"
+        class="product-form__file-input"
+        type="file"
+        accept="image/*"
+        multiple
+        tabindex="-1"
+        aria-hidden="true"
+        @change="addImages"
+      />
       <button
         type="button"
         class="product-form__button product-form__add-image"
+        @click="fileInput?.click()"
       >
         Añadir imagen
       </button>
@@ -279,6 +357,10 @@ async function onSubmit() {
   font-size: 15px;
   line-height: 1.4;
   color: var(--jogo-muted);
+}
+
+.product-form__file-input {
+  display: none;
 }
 
 .product-form__actions {

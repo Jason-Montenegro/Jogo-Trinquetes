@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { adminProducts, type AdminProduct } from "~/data/adminProducts";
+import type { AdminProduct } from "~/data/adminProducts";
 import type { AdminProductFilters } from "~/components/admin/products/AdminProductsFilterPanel.vue";
 
 definePageMeta({
@@ -11,8 +11,7 @@ const DESKTOP_PAGE_SIZE = 12;
 const MOBILE_PAGE_SIZE = 8;
 
 const pageSize = ref(DESKTOP_PAGE_SIZE);
-// Local copy so deactivating updates the list until the API exists.
-const products = ref<AdminProduct[]>(adminProducts.map((p) => ({ ...p })));
+const products = useAdminProducts();
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,
 );
