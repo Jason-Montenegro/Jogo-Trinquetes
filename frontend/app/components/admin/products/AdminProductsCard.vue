@@ -29,13 +29,13 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
     <p class="product-card__price">{{ formattedPrice }}</p>
     <p class="product-card__status">{{ product.status }}</p>
     <div class="product-card__actions">
-      <button
-        type="button"
+      <NuxtLink
+        :to="{ name: 'AdminProductDetail', params: { id: product.id } }"
         class="product-card__action"
         :aria-label="`Ver ${product.name}`"
       >
         <img src="/images/admin/icons/view.svg" alt="" width="19" height="19" />
-      </button>
+      </NuxtLink>
       <NuxtLink
         :to="`/admin/products/${product.id}/edit`"
         class="product-card__action"
