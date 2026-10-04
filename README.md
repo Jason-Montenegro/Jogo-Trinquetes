@@ -38,7 +38,7 @@ need Node 26+ on your machine for the linter, formatter and pre-commit hook (see
    ```
    git clone https://github.com/Jason-Montenegro/ecommerce-industria.git
    cd ecommerce-industria
-   git checkout develop
+   git switch develop
    ```
 
 2. Create your env files from the examples:
@@ -49,19 +49,13 @@ need Node 26+ on your machine for the linter, formatter and pre-commit hook (see
    cp frontend/.env.example frontend/.env
    ```
 
-3. Open the root `.env` and change `POSTGRES_PASSWORD` to whatever you want. The
+3. Open the root `.env` and change the variables to the values you want. The
    other values work as they are.
 
 4. Start everything:
 
    ```
    docker compose up --build
-   ```
-
-5. In a second terminal, create the database tables:
-
-   ```
-   docker compose exec backend npm run db:migrate
    ```
 
 Now you have:
@@ -138,6 +132,7 @@ git switch -c feature/<name>
 Make your changes, then:
 
 ```
+npm run format
 git add .
 git commit -m "describe what you did"
 git push -u origin feature/<name>
@@ -171,29 +166,6 @@ branch.
     ├── Dockerfile
     └── .env.example        # backend port (copy to .env)
 ```
-
-## Database changes
-
-Whenever `backend/db/schema.ts` changes, generate a migration file and apply it.
-Run these inside the backend container:
-
-```
-docker compose exec backend npm run db:generate
-docker compose exec backend npm run db:migrate
-```
-
-`generate` compares your schema to the last known state and writes a new SQL
-migration file into `backend/drizzle`. `migrate` applies any pending migration
-files to the database in the Postgres container. The `DATABASE_URL` is built by
-`docker-compose.yml` from the values in your root `.env`.
-
-Commit the generated migration files in `backend/drizzle` to git. Never edit a
-migration file after it's been committed and applied; if you need to change
-something, create a new migration on top of it.
-
-If you pull changes from `develop` and see new files in `backend/drizzle`,
-run `docker compose exec backend npm run db:migrate` to bring your own database
-up to date before continuing work.
 
 ## Contributors
 

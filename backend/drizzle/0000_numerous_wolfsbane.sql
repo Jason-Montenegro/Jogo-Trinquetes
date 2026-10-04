@@ -31,8 +31,7 @@ CREATE TABLE "categoria_cliente" (
 CREATE TABLE "clasifica" (
 	"codigo_interno" varchar(50) NOT NULL,
 	"nombre_categoria" varchar(50) NOT NULL,
-	"nombre_subcategoria" varchar(50) NOT NULL,
-	CONSTRAINT "clasifica_pkey" PRIMARY KEY("codigo_interno","nombre_categoria","nombre_subcategoria")
+	CONSTRAINT "clasifica_pkey" PRIMARY KEY("codigo_interno","nombre_categoria")
 );
 --> statement-breakpoint
 CREATE TABLE "cliente" (
@@ -82,9 +81,12 @@ CREATE TABLE "distrito" (
 --> statement-breakpoint
 CREATE TABLE "imagen_producto" (
 	"codigo_interno" varchar(50) NOT NULL,
-	"imagen" varchar(500) NOT NULL,
-	CONSTRAINT "imagen_producto_pkey" PRIMARY KEY("codigo_interno","imagen"),
-	CONSTRAINT "rvw_imagen" CHECK ("imagen_producto"."imagen" <> '')
+	"url" varchar(500) NOT NULL,
+	"alt_text" varchar(255) NOT NULL,
+	"es_principal" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "imagen_producto_pkey" PRIMARY KEY("codigo_interno","url"),
+	CONSTRAINT "rvw_imagen_url" CHECK ("imagen_producto"."url" <> ''),
+	CONSTRAINT "rvw_imagen_alt_text" CHECK ("imagen_producto"."alt_text" <> '')
 );
 --> statement-breakpoint
 CREATE TABLE "pedido" (
@@ -108,27 +110,24 @@ CREATE TABLE "producto" (
 	"codigo_interno" varchar(50) PRIMARY KEY NOT NULL,
 	"codigo_externo" varchar(50),
 	"nombre" varchar(150) NOT NULL,
-	"marca" varchar(60),
-	"precio_venta" numeric(12, 2) NOT NULL,
+	"descripcion" text NOT NULL,
 	"costo_importacion" numeric(12, 2),
 	"costo_item" numeric(12, 2) NOT NULL,
+	"margen_ganancia" numeric(5, 2) NOT NULL,
 	"cantidad_disponible" integer DEFAULT 0 NOT NULL,
 	"umbral_stock" integer DEFAULT 0 NOT NULL,
-	"edad_minima" smallint,
-	"edad_maxima" smallint,
 	"permite_contra_pedido" boolean DEFAULT false NOT NULL,
+	"activo" boolean DEFAULT true NOT NULL,
+	"fecha_creacion" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "rvw_producto_codigo_interno" CHECK ("producto"."codigo_interno" <> ''),
 	CONSTRAINT "rvw_producto_codigo_externo" CHECK ("producto"."codigo_externo" IS NULL OR "producto"."codigo_externo" <> ''),
 	CONSTRAINT "rvw_producto_nombre" CHECK ("producto"."nombre" <> ''),
-	CONSTRAINT "rvw_producto_marca" CHECK ("producto"."marca" IS NULL OR "producto"."marca" <> ''),
-	CONSTRAINT "rvw_precio_venta" CHECK ("producto"."precio_venta" >= 0),
+	CONSTRAINT "rvw_producto_descripcion" CHECK ("producto"."descripcion" <> ''),
 	CONSTRAINT "rvw_costo_importacion" CHECK ("producto"."costo_importacion" >= 0),
 	CONSTRAINT "rvw_costo_item" CHECK ("producto"."costo_item" >= 0),
+	CONSTRAINT "rvw_margen_ganancia" CHECK ("producto"."margen_ganancia" >= 0),
 	CONSTRAINT "rvw_cantidad_disponible" CHECK ("producto"."cantidad_disponible" >= 0),
-	CONSTRAINT "rvw_umbral_stock" CHECK ("producto"."umbral_stock" >= 0),
-	CONSTRAINT "rvw_edad_minima" CHECK ("producto"."edad_minima" >= 0),
-	CONSTRAINT "rvw_edad_maxima" CHECK ("producto"."edad_maxima" >= 0),
-	CONSTRAINT "rvw_rango_edad" CHECK ("producto"."edad_minima" <= "producto"."edad_maxima")
+	CONSTRAINT "rvw_umbral_stock" CHECK ("producto"."umbral_stock" >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE "promocion" (
@@ -151,13 +150,6 @@ CREATE TABLE "provincia" (
 	CONSTRAINT "rvw_provincia_nombre" CHECK ("provincia"."nombre_provincia" <> '')
 );
 --> statement-breakpoint
-CREATE TABLE "subcategoria" (
-	"nombre_categoria" varchar(50) NOT NULL,
-	"nombre_subcategoria" varchar(50) NOT NULL,
-	CONSTRAINT "subcategoria_pkey" PRIMARY KEY("nombre_categoria","nombre_subcategoria"),
-	CONSTRAINT "rvw_subcategoria_nombre" CHECK ("subcategoria"."nombre_subcategoria" <> '')
-);
---> statement-breakpoint
 CREATE TABLE "usuario" (
 	"nombre_usuario" varchar(30) PRIMARY KEY NOT NULL,
 	"correo" varchar(254) NOT NULL,
@@ -174,7 +166,7 @@ ALTER TABLE "aplica_a" ADD CONSTRAINT "fk_aplica_a_producto" FOREIGN KEY ("codig
 ALTER TABLE "canton" ADD CONSTRAINT "fk_canton_provincia" FOREIGN KEY ("nombre_provincia") REFERENCES "public"."provincia"("nombre_provincia") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "carrito" ADD CONSTRAINT "fk_carrito_cliente" FOREIGN KEY ("nombre_usuario") REFERENCES "public"."cliente"("nombre_usuario") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "clasifica" ADD CONSTRAINT "fk_clasifica_producto" FOREIGN KEY ("codigo_interno") REFERENCES "public"."producto"("codigo_interno") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
-ALTER TABLE "clasifica" ADD CONSTRAINT "fk_clasifica_subcategoria" FOREIGN KEY ("nombre_categoria","nombre_subcategoria") REFERENCES "public"."subcategoria"("nombre_categoria","nombre_subcategoria") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
+ALTER TABLE "clasifica" ADD CONSTRAINT "fk_clasifica_categoria" FOREIGN KEY ("nombre_categoria") REFERENCES "public"."categoria"("nombre_categoria") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "cliente" ADD CONSTRAINT "fk_cliente_usuario" FOREIGN KEY ("nombre_usuario") REFERENCES "public"."usuario"("nombre_usuario") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "cliente" ADD CONSTRAINT "fk_cliente_categoria" FOREIGN KEY ("nombre_categoria_cliente") REFERENCES "public"."categoria_cliente"("nombre_categoria_cliente") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "condicion_promocion" ADD CONSTRAINT "fk_condicion_promocion" FOREIGN KEY ("id_promocion") REFERENCES "public"."promocion"("id_promocion") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
@@ -187,4 +179,4 @@ ALTER TABLE "imagen_producto" ADD CONSTRAINT "fk_imagen_producto" FOREIGN KEY ("
 ALTER TABLE "pedido" ADD CONSTRAINT "fk_pedido_cliente" FOREIGN KEY ("nombre_usuario") REFERENCES "public"."cliente"("nombre_usuario") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "pedido" ADD CONSTRAINT "fk_pedido_distrito" FOREIGN KEY ("nombre_canton","nombre_distrito") REFERENCES "public"."distrito"("nombre_canton","nombre_distrito") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "promocion" ADD CONSTRAINT "fk_promocion_categoria_cliente" FOREIGN KEY ("nombre_categoria_cliente_elegible") REFERENCES "public"."categoria_cliente"("nombre_categoria_cliente") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
-ALTER TABLE "subcategoria" ADD CONSTRAINT "fk_subcategoria_categoria" FOREIGN KEY ("nombre_categoria") REFERENCES "public"."categoria"("nombre_categoria") ON DELETE restrict ON UPDATE cascade;
+CREATE UNIQUE INDEX "imagen_producto_principal_key" ON "imagen_producto" USING btree ("codigo_interno") WHERE "imagen_producto"."es_principal";

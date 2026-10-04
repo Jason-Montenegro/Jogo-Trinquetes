@@ -6,12 +6,14 @@ import { sql } from "drizzle-orm";
 import {
   pgTable,
   varchar,
+  text,
   integer,
-  smallint,
   numeric,
   boolean,
   date,
+  timestamp,
   primaryKey,
+  uniqueIndex,
   foreignKey,
   check,
 } from "drizzle-orm/pg-core";
@@ -160,47 +162,28 @@ export const categoria = pgTable(
   ],
 );
 
-export const subcategoria = pgTable(
-  "subcategoria",
-  {
-    nombreCategoria: varchar("nombre_categoria", { length: 50 }).notNull(),
-    nombreSubcategoria: varchar("nombre_subcategoria", {
-      length: 50,
-    }).notNull(),
-  },
-  (table) => [
-    primaryKey({
-      name: "subcategoria_pkey",
-      columns: [table.nombreCategoria, table.nombreSubcategoria],
-    }),
-    foreignKey({
-      name: "fk_subcategoria_categoria",
-      columns: [table.nombreCategoria],
-      foreignColumns: [categoria.nombreCategoria],
-    })
-      .onUpdate("cascade")
-      .onDelete("restrict"),
-    check("rvw_subcategoria_nombre", sql`${table.nombreSubcategoria} <> ''`),
-  ],
-);
-
 export const producto = pgTable(
   "producto",
   {
     codigoInterno: varchar("codigo_interno", { length: 50 }).primaryKey(),
     codigoExterno: varchar("codigo_externo", { length: 50 }),
     nombre: varchar("nombre", { length: 150 }).notNull(),
-    marca: varchar("marca", { length: 60 }),
-    precioVenta: numeric("precio_venta", { precision: 12, scale: 2 }).notNull(),
+    descripcion: text("descripcion").notNull(),
     costoImportacion: numeric("costo_importacion", { precision: 12, scale: 2 }),
     costoItem: numeric("costo_item", { precision: 12, scale: 2 }).notNull(),
+    margenGanancia: numeric("margen_ganancia", {
+      precision: 5,
+      scale: 2,
+    }).notNull(),
     cantidadDisponible: integer("cantidad_disponible").notNull().default(0),
     umbralStock: integer("umbral_stock").notNull().default(0),
-    edadMinima: smallint("edad_minima"),
-    edadMaxima: smallint("edad_maxima"),
     permiteContraPedido: boolean("permite_contra_pedido")
       .notNull()
       .default(false),
+    activo: boolean("activo").notNull().default(true),
+    fechaCreacion: timestamp("fecha_creacion", { mode: "string" })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     check("rvw_producto_codigo_interno", sql`${table.codigoInterno} <> ''`),
@@ -209,18 +192,12 @@ export const producto = pgTable(
       sql`${table.codigoExterno} IS NULL OR ${table.codigoExterno} <> ''`,
     ),
     check("rvw_producto_nombre", sql`${table.nombre} <> ''`),
-    check(
-      "rvw_producto_marca",
-      sql`${table.marca} IS NULL OR ${table.marca} <> ''`,
-    ),
-    check("rvw_precio_venta", sql`${table.precioVenta} >= 0`),
+    check("rvw_producto_descripcion", sql`${table.descripcion} <> ''`),
     check("rvw_costo_importacion", sql`${table.costoImportacion} >= 0`),
     check("rvw_costo_item", sql`${table.costoItem} >= 0`),
+    check("rvw_margen_ganancia", sql`${table.margenGanancia} >= 0`),
     check("rvw_cantidad_disponible", sql`${table.cantidadDisponible} >= 0`),
     check("rvw_umbral_stock", sql`${table.umbralStock} >= 0`),
-    check("rvw_edad_minima", sql`${table.edadMinima} >= 0`),
-    check("rvw_edad_maxima", sql`${table.edadMaxima} >= 0`),
-    check("rvw_rango_edad", sql`${table.edadMinima} <= ${table.edadMaxima}`),
   ],
 );
 
@@ -408,18 +385,11 @@ export const clasifica = pgTable(
   {
     codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
     nombreCategoria: varchar("nombre_categoria", { length: 50 }).notNull(),
-    nombreSubcategoria: varchar("nombre_subcategoria", {
-      length: 50,
-    }).notNull(),
   },
   (table) => [
     primaryKey({
       name: "clasifica_pkey",
-      columns: [
-        table.codigoInterno,
-        table.nombreCategoria,
-        table.nombreSubcategoria,
-      ],
+      columns: [table.codigoInterno, table.nombreCategoria],
     }),
     foreignKey({
       name: "fk_clasifica_producto",
@@ -429,12 +399,9 @@ export const clasifica = pgTable(
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      name: "fk_clasifica_subcategoria",
-      columns: [table.nombreCategoria, table.nombreSubcategoria],
-      foreignColumns: [
-        subcategoria.nombreCategoria,
-        subcategoria.nombreSubcategoria,
-      ],
+      name: "fk_clasifica_categoria",
+      columns: [table.nombreCategoria],
+      foreignColumns: [categoria.nombreCategoria],
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
@@ -473,13 +440,18 @@ export const imagenProducto = pgTable(
   "imagen_producto",
   {
     codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
-    imagen: varchar("imagen", { length: 500 }).notNull(),
+    url: varchar("url", { length: 500 }).notNull(),
+    altText: varchar("alt_text", { length: 255 }).notNull(),
+    esPrincipal: boolean("es_principal").notNull().default(false),
   },
   (table) => [
     primaryKey({
       name: "imagen_producto_pkey",
-      columns: [table.codigoInterno, table.imagen],
+      columns: [table.codigoInterno, table.url],
     }),
+    uniqueIndex("imagen_producto_principal_key")
+      .on(table.codigoInterno)
+      .where(sql`${table.esPrincipal}`),
     foreignKey({
       name: "fk_imagen_producto",
       columns: [table.codigoInterno],
@@ -487,7 +459,8 @@ export const imagenProducto = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    check("rvw_imagen", sql`${table.imagen} <> ''`),
+    check("rvw_imagen_url", sql`${table.url} <> ''`),
+    check("rvw_imagen_alt_text", sql`${table.altText} <> ''`),
   ],
 );
 
