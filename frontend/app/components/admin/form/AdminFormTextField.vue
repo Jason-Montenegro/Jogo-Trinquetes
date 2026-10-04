@@ -1,12 +1,14 @@
 <script lang="ts" setup>
 defineProps<{
   label: string;
+  error?: string;
   placeholder?: string;
   inputmode?: "text" | "decimal" | "numeric";
 }>();
 
 const model = defineModel<string>({ default: "" });
 const id = useId();
+const errorId = `${id}-error`;
 </script>
 
 <template>
@@ -14,12 +16,15 @@ const id = useId();
     <label class="form-field__label" :for="id">{{ label }}</label>
     <input
       :id="id"
+      :aria-invalid="!!error"
+      :aria-describedby="error ? errorId : undefined"
       v-model="model"
       class="form-field__input"
       type="text"
       :inputmode="inputmode"
       :placeholder="placeholder"
     />
+    <p v-if="error" :id="errorId" class="form-field__error">{{ error }}</p>
   </div>
 </template>
 
@@ -58,5 +63,15 @@ const id = useId();
 .form-field__input:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
+}
+
+.form-field__input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.form-field__error {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-danger);
 }
 </style>

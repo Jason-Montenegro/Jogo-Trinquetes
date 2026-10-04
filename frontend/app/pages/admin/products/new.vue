@@ -16,10 +16,66 @@ const form = reactive({
   importPercent: "0",
   profitPercent: "0",
 });
+
+// Invalid numbers count as 0 in the summary; the form shows the error on submit.
+const pricing = computed(() => {
+  const numberOrZero = (text: string) => parseDecimal(text) || 0;
+  return calculateProductPricing({
+    cost: numberOrZero(form.cost),
+    importPercent: numberOrZero(form.importPercent),
+    profitPercent: numberOrZero(form.profitPercent),
+  });
+});
+
+type FieldName = keyof typeof form;
+const errors = reactive<Partial<Record<FieldName, string>>>({});
+
+const REQUIRED = "Este campo es obligatorio.";
+const INVALID_NUMBER = "Ingresa un número válido, mayor o igual a 0.";
+
+function validate() {
+  const found: Partial<Record<FieldName, string>> = {};
+  if (!form.sku.trim()) found.sku = REQUIRED;
+  if (!form.name.trim()) found.name = REQUIRED;
+  if (!form.category) found.category = "Selecciona una categoría.";
+  if (!/^\d+$/.test(form.stock.trim()))
+    found.stock = "Ingresa un número entero, mayor o igual a 0.";
+  if (Number.isNaN(parseDecimal(form.cost))) found.cost = INVALID_NUMBER;
+  if (Number.isNaN(parseDecimal(form.importPercent)))
+    found.importPercent = INVALID_NUMBER;
+  if (Number.isNaN(parseDecimal(form.profitPercent)))
+    found.profitPercent = INVALID_NUMBER;
+
+  (Object.keys(form) as FieldName[]).forEach((field) => {
+    errors[field] = found[field];
+  });
+  return Object.keys(found).length === 0;
+}
+
+// Clear a field's error as soon as the user edits it.
+(Object.keys(form) as FieldName[]).forEach((field) => {
+  watch(
+    () => form[field],
+    () => {
+      errors[field] = undefined;
+    },
+  );
+});
+
+async function onSubmit() {
+  if (!validate()) {
+    await nextTick();
+    document
+      .querySelector<HTMLElement>('.product-form [aria-invalid="true"]')
+      ?.focus();
+    return;
+  }
+  // Saving is added in the next step.
+}
 </script>
 
 <template>
-  <form class="product-form" @submit.prevent>
+  <form class="product-form" novalidate @submit.prevent="onSubmit">
     <NuxtLink to="/admin/products" class="product-form__back">
       ← Volver a Productos
     </NuxtLink>
@@ -37,6 +93,7 @@ const form = reactive({
         />
         <AdminFormTextField
           v-model="form.sku"
+          :error="errors.sku"
           label="SKU / código externo"
           placeholder="Código del producto en origen"
         />
@@ -44,11 +101,13 @@ const form = reactive({
       <div class="product-form__row">
         <AdminFormTextField
           v-model="form.name"
+          :error="errors.name"
           label="Nombre del producto"
           placeholder="Nombre del producto"
         />
         <AdminFormSelect
           v-model="form.category"
+          :error="errors.category"
           label="Categoría"
           placeholder="Seleccionar categoría"
           :options="ADMIN_PRODUCT_CATEGORIES"
@@ -57,6 +116,7 @@ const form = reactive({
       <div class="product-form__row">
         <AdminFormTextField
           v-model="form.stock"
+          :error="errors.stock"
           label="Existencias"
           inputmode="numeric"
         />
@@ -81,16 +141,19 @@ const form = reactive({
       <div class="product-form__row product-form__row--thirds">
         <AdminFormTextField
           v-model="form.cost"
+          :error="errors.cost"
           label="Costo del producto (USD)"
           inputmode="decimal"
         />
         <AdminFormTextField
           v-model="form.importPercent"
+          :error="errors.importPercent"
           label="Importación (%)"
           inputmode="decimal"
         />
         <AdminFormTextField
           v-model="form.profitPercent"
+          :error="errors.profitPercent"
           label="Ganancia sobre el costo (%)"
           inputmode="decimal"
         />
@@ -98,13 +161,13 @@ const form = reactive({
     </section>
 
     <AdminProductsPriceSummary
-      import-cost="$0.00 USD"
-      total-cost="$0.00 USD"
-      price-without-vat="$0.00 USD"
-      vat-rate="13 %"
-      price-with-vat="$0.00 USD"
-      price-colones="₡0,00"
-      exchange-note="Conversión fija: $1 USD = ₡460."
+      :import-cost="formatUsd(pricing.importCost)"
+      :total-cost="formatUsd(pricing.totalCost)"
+      :price-without-vat="formatUsd(pricing.priceWithoutVat)"
+      :vat-rate="`${VAT_RATE * 100} %`"
+      :price-with-vat="formatUsd(pricing.priceWithVat)"
+      :price-colones="formatColones(pricing.priceColones)"
+      :exchange-note="`Conversión fija: $1 USD = ₡${USD_TO_CRC}.`"
     />
 
     <section class="product-form__section product-form__section--images">

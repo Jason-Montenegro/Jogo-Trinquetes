@@ -1,19 +1,27 @@
 <script lang="ts" setup>
 defineProps<{
   label: string;
+  error?: string;
   placeholder: string;
   options: readonly string[];
 }>();
 
 const model = defineModel<string>({ default: "" });
 const id = useId();
+const errorId = `${id}-error`;
 </script>
 
 <template>
   <div class="form-field">
     <label class="form-field__label" :for="id">{{ label }}</label>
     <div class="form-field__select">
-      <select :id="id" v-model="model" class="form-field__input">
+      <select
+        :id="id"
+        v-model="model"
+        class="form-field__input"
+        :aria-invalid="!!error"
+        :aria-describedby="error ? errorId : undefined"
+      >
         <option value="" disabled>{{ placeholder }}</option>
         <option v-for="option in options" :key="option" :value="option">
           {{ option }}
@@ -21,6 +29,7 @@ const id = useId();
       </select>
       <span class="form-field__chevron" aria-hidden="true">⌄</span>
     </div>
+    <p v-if="error" :id="errorId" class="form-field__error">{{ error }}</p>
   </div>
 </template>
 
@@ -76,5 +85,15 @@ const id = useId();
   text-align: center;
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+.form-field__input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.form-field__error {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-danger);
 }
 </style>
