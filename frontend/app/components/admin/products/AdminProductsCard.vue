@@ -36,13 +36,13 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
       >
         <img src="/images/admin/icons/view.svg" alt="" width="19" height="19" />
       </button>
-      <button
-        type="button"
+      <NuxtLink
+        :to="`/admin/products/${product.id}/edit`"
         class="product-card__action"
         :aria-label="`Editar ${product.name}`"
       >
         <img src="/images/admin/icons/edit.svg" alt="" width="19" height="19" />
-      </button>
+      </NuxtLink>
       <button
         v-if="product.status === 'Activo'"
         type="button"
