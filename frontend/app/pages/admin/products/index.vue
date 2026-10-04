@@ -122,9 +122,9 @@ watch(totalPages, (pages) => {
   <div class="admin-products">
     <div class="admin-products__title-row">
       <h2 class="admin-products__title">Productos</h2>
-      <button type="button" class="admin-products__add-button">
+      <NuxtLink to="/admin/products/new" class="admin-products__add-button">
         ＋ Agregar producto
-      </button>
+      </NuxtLink>
     </div>
     <p class="admin-products__subtitle">
       Administra tus productos y sus existencias.
@@ -174,6 +174,7 @@ watch(totalPages, (pages) => {
       title="Aún no hay productos registrados"
       description="Agrega el primer producto para comenzar."
       action-label="Agregar producto"
+      @action="navigateTo('/admin/products/new')"
     />
     <AdminProductsEmptyState
       v-else-if="totalProducts === 0"
@@ -233,7 +234,10 @@ watch(totalPages, (pages) => {
 }
 
 .admin-products__add-button {
+  display: block;
   flex-shrink: 0;
+  text-align: center;
+  text-decoration: none;
   width: 240px;
   padding: var(--space-3);
   background-color: var(--jogo-purple);
