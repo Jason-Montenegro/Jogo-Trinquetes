@@ -77,6 +77,24 @@ onBeforeUnmount(() => {
   if (!saved) newPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
 });
 
+// Unsaved changes: any difference from what the page loaded with.
+const snapshot = () =>
+  JSON.stringify([
+    { ...form },
+    images.value.map((image) => image.url),
+    images.value.find((image) => image.id === principalId.value)?.url ?? null,
+  ]);
+const initialSnapshot = snapshot();
+const isDirty = computed(() => snapshot() !== initialSnapshot);
+
+const discardDialog = ref<{ ask: () => Promise<boolean> } | null>(null);
+
+// Covers Cancelar, "Volver a Productos", the sidebar and the back button.
+onBeforeRouteLeave(async () => {
+  if (saved || !isDirty.value) return true;
+  return (await discardDialog.value?.ask()) ?? true;
+});
+
 type FieldName = keyof typeof form;
 const errors = reactive<Partial<Record<FieldName, string>>>({});
 
@@ -295,6 +313,7 @@ async function onSubmit() {
         Cancelar
       </NuxtLink>
     </div>
+    <AdminProductsDiscardDialog ref="discardDialog" />
   </form>
 </template>
 
