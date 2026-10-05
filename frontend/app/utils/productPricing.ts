@@ -17,6 +17,8 @@ export interface ProductPricing {
 
 const roundCents = (value: number) => Math.round(value * 100) / 100;
 
+const floorCents = (value: number) => Math.floor(value * 100 + 1e-6) / 100;
+
 export function calculateProductPricing({
   cost,
   importPercent,
@@ -25,7 +27,7 @@ export function calculateProductPricing({
   const importCost = roundCents(cost * (importPercent / 100));
   const totalCost = roundCents(cost + importCost);
   const priceWithoutVat = roundCents(totalCost * (1 + profitPercent / 100));
-  const priceWithVat = roundCents(priceWithoutVat * (1 + VAT_RATE));
+  const priceWithVat = floorCents(priceWithoutVat * (1 + VAT_RATE));
   const priceColones = roundCents(priceWithVat * USD_TO_CRC);
   return { importCost, totalCost, priceWithoutVat, priceWithVat, priceColones };
 }

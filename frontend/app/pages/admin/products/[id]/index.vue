@@ -1,11 +1,5 @@
 <script lang="ts" setup>
-import {
-  calculateAdminProductPricing,
-  getAdminProductDetail,
-  USD_TO_CRC,
-  VAT_PERCENT,
-  type AdminProduct,
-} from "~/data/adminProducts";
+import type { AdminProduct } from "~/data/adminProducts";
 
 definePageMeta({
   layout: "admin",
@@ -17,10 +11,21 @@ const route = useRoute();
 const products = useAdminProducts();
 
 const product = computed(() =>
-  getAdminProductDetail(products.value, String(route.params.id)),
+  products.value.find((p) => p.id === route.params.id),
+);
+const gallery = computed(
+  () =>
+    product.value?.images ??
+    (product.value?.image ? [product.value.image] : []),
 );
 const pricing = computed(() =>
-  product.value ? calculateAdminProductPricing(product.value) : null,
+  product.value
+    ? calculateProductPricing({
+        cost: product.value.cost ?? 0,
+        importPercent: product.value.importPercent ?? 0,
+        profitPercent: product.value.profitPercent ?? 0,
+      })
+    : null,
 );
 
 const selectedImage = ref(0);
@@ -40,21 +45,20 @@ const title = computed(() =>
     ? `${product.value.name} (${product.value.platform})`
     : (product.value?.name ?? ""),
 );
-const usd = (value: number) => `$${value.toFixed(2)} USD`;
-const crc = (value: number) =>
-  `₡${value.toLocaleString("de-DE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-
 const costs = computed(() =>
   product.value
     ? [
-        { label: "Costo del producto", value: usd(product.value.cost) },
-        { label: "Importación", value: `${product.value.importPercent} %` },
+        {
+          label: "Costo del producto",
+          value: formatUsd(product.value.cost ?? 0),
+        },
+        {
+          label: "Importación",
+          value: `${product.value.importPercent ?? 0} %`,
+        },
         {
           label: "Ganancia sobre el costo",
-          value: `${product.value.profitPercent} %`,
+          value: `${product.value.profitPercent ?? 0} %`,
         },
       ]
     : [],
@@ -63,20 +67,26 @@ const costs = computed(() =>
 const summary = computed(() =>
   pricing.value
     ? [
-        { label: "Costo de importación", value: usd(pricing.value.importCost) },
+        {
+          label: "Costo de importación",
+          value: formatUsd(pricing.value.importCost),
+        },
         {
           label: "Costo total del producto",
-          value: usd(pricing.value.totalCost),
+          value: formatUsd(pricing.value.totalCost),
         },
         {
           label: "Precio de venta sin IVA",
-          value: usd(pricing.value.salePrice),
+          value: formatUsd(pricing.value.priceWithoutVat),
         },
-        { label: "IVA fijo", value: `${VAT_PERCENT} %` },
-        { label: "Precio final con IVA", value: usd(pricing.value.finalPrice) },
+        { label: "IVA fijo", value: `${VAT_RATE * 100} %` },
+        {
+          label: "Precio final con IVA",
+          value: formatUsd(pricing.value.priceWithVat),
+        },
         {
           label: "Precio público en colones",
-          value: crc(pricing.value.finalPriceCrc),
+          value: formatColones(pricing.value.priceColones),
         },
       ]
     : [],
@@ -104,14 +114,14 @@ function deactivateProduct(productId: string) {
         <div class="gallery">
           <div class="gallery__image">
             <img
-              v-if="product.gallery[selectedImage]"
-              :src="product.gallery[selectedImage]"
+              v-if="gallery[selectedImage]"
+              :src="gallery[selectedImage]"
               :alt="product.name"
             />
           </div>
-          <template v-if="product.gallery.length > 1">
+          <template v-if="gallery.length > 1">
             <ul class="gallery__thumbs">
-              <li v-for="(src, index) in product.gallery" :key="src">
+              <li v-for="(src, index) in gallery" :key="src">
                 <button
                   type="button"
                   class="gallery__thumb"
@@ -125,7 +135,7 @@ function deactivateProduct(productId: string) {
               </li>
             </ul>
             <p class="gallery__counter">
-              {{ selectedImage + 1 }} / {{ product.gallery.length }}
+              {{ selectedImage + 1 }} / {{ gallery.length }}
             </p>
           </template>
         </div>
@@ -135,11 +145,11 @@ function deactivateProduct(productId: string) {
           <dl class="info__fields">
             <div class="info__field">
               <dt>Código interno</dt>
-              <dd>{{ product.sku }}</dd>
+              <dd>{{ product.id }}</dd>
             </div>
             <div class="info__field">
               <dt>SKU / código externo</dt>
-              <dd>{{ product.externalSku }}</dd>
+              <dd>{{ product.sku }}</dd>
             </div>
             <div class="info__field">
               <dt>Categoría</dt>
