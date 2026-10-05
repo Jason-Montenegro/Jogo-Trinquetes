@@ -61,6 +61,33 @@ services:
         condition: service_healthy
     restart: "no"
 
+  seeder-users:
+    image: postgres:18
+    container_name: ecommerce-seeder-users
+    volumes:
+      - ./db-seed:/seed:ro
+    environment:
+      PGHOST: postgresdb
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    command: [ "psql",
+                "-v", "db_name=${POSTGRES_DB}",
+                "-v", "app_user=${APP_DB_USER}",
+                "-v", "app_pass=${APP_DB_PASSWORD}",
+                "-v", "jason_pass=${JASON_PASSWORD}",
+                "-v", "juangonz_pass=${JUANGONZ_PASSWORD}",
+                "-v", "juandi_pass=${JUANDI_PASSWORD}",
+                "-v", "enrique_pass=${ENRIQUE_PASSWORD}",
+                "-f", "/seed/users.sql" ]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgresdb:
+        condition: service_healthy
+    restart: "no"
+
   frontend:
     image: ecommerce-frontend
     pull_policy: never
