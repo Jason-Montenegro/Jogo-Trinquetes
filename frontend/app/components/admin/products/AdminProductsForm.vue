@@ -13,7 +13,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  submit: [input: AdminProductInput];
+  submit: [input: AdminProductInput, files: Map<string, File>];
 }>();
 
 const products = useAdminProducts();
@@ -51,6 +51,7 @@ const images = ref<AdminProductImage[]>(
 const principalId = ref<string | null>(images.value[0]?.id ?? null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const newPreviewUrls = new Set<string>();
+const newFiles = new Map<string, File>();
 let saved = false;
 
 function addImages(event: Event) {
@@ -59,6 +60,7 @@ function addImages(event: Event) {
     if (!file.type.startsWith("image/")) continue;
     const image = { id: crypto.randomUUID(), url: URL.createObjectURL(file) };
     newPreviewUrls.add(image.url);
+    newFiles.set(image.url, file);
     images.value.push(image);
     principalId.value ??= image.id;
   }
@@ -68,6 +70,7 @@ function addImages(event: Event) {
 function removeImage(id: string) {
   const image = images.value.find((item) => item.id === id);
   if (image && newPreviewUrls.delete(image.url)) {
+    newFiles.delete(image.url);
     URL.revokeObjectURL(image.url);
   }
   images.value = images.value.filter((item) => item.id !== id);
@@ -156,19 +159,23 @@ async function onSubmit() {
   // The parent navigates away on submit, so skip the discard prompt and keep
   // the saved previews alive.
   saved = true;
-  emit("submit", {
-    name: form.name.trim(),
-    sku: form.sku.trim(),
-    category: form.category as AdminProductCategory,
-    stock: Number(form.stock),
-    description: form.description.trim(),
-    cost: parseDecimal(form.cost),
-    importPercent: parseDecimal(form.importPercent),
-    profitPercent: parseDecimal(form.profitPercent),
-    price: pricing.value.priceWithVat,
-    image: urls[0] ?? null,
-    images: urls,
-  });
+  emit(
+    "submit",
+    {
+      name: form.name.trim(),
+      sku: form.sku.trim(),
+      category: form.category as AdminProductCategory,
+      stock: Number(form.stock),
+      description: form.description.trim(),
+      cost: parseDecimal(form.cost),
+      importPercent: parseDecimal(form.importPercent),
+      profitPercent: parseDecimal(form.profitPercent),
+      price: pricing.value.priceWithVat,
+      image: urls[0] ?? null,
+      images: urls,
+    },
+    newFiles,
+  );
 }
 </script>
 

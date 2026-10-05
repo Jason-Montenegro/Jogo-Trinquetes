@@ -12,7 +12,7 @@ defineEmits<{
   <header class="admin-top-header">
     <NuxtLink to="/admin" class="admin-top-header__logo">
       <img
-        src="/images/landing/logo-jogo-trinquetes.png"
+        src="/images/general/logo-jogo-trinquetes.png"
         alt="Jogo Trinquetes"
       />
     </NuxtLink>
