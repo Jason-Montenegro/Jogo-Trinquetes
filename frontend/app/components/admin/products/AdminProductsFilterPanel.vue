@@ -20,6 +20,16 @@ const emit = defineEmits<{
   clear: [];
 }>();
 
+// `null` is the "all" choice of each group.
+const categoryOptions = [
+  { value: null, label: "Todas las categorías" },
+  ...ADMIN_PRODUCT_CATEGORIES.map((value) => ({ value, label: value })),
+];
+const statusOptions = [
+  { value: null, label: "Todos" },
+  ...ADMIN_PRODUCT_STATUSES.map((value) => ({ value, label: value })),
+];
+
 const dialog = ref<HTMLDialogElement | null>(null);
 const draft = reactive<AdminProductFilters>({ ...props.filters });
 
@@ -73,27 +83,12 @@ defineExpose({ open });
         <legend class="filter-panel__legend">Categoría</legend>
         <div class="filter-panel__categories">
           <label
-            class="filter-panel__category"
-            :class="{ 'filter-panel__category--selected': !draft.category }"
-          >
-            <input
-              v-model="draft.category"
-              type="radio"
-              name="category"
-              class="filter-panel__input"
-              :value="null"
-            />
-            <span class="filter-panel__radio" aria-hidden="true">{{
-              draft.category ? "○" : "●"
-            }}</span>
-            <span>Todas las categorías</span>
-          </label>
-          <label
-            v-for="category in ADMIN_PRODUCT_CATEGORIES"
-            :key="category"
+            v-for="option in categoryOptions"
+            :key="option.label"
             class="filter-panel__category"
             :class="{
-              'filter-panel__category--selected': draft.category === category,
+              'filter-panel__category--selected':
+                draft.category === option.value,
             }"
           >
             <input
@@ -101,12 +96,12 @@ defineExpose({ open });
               type="radio"
               name="category"
               class="filter-panel__input"
-              :value="category"
+              :value="option.value"
             />
             <span class="filter-panel__radio" aria-hidden="true">{{
-              draft.category === category ? "●" : "○"
+              draft.category === option.value ? "●" : "○"
             }}</span>
-            <span>{{ category }}</span>
+            <span>{{ option.label }}</span>
           </label>
         </div>
       </fieldset>
@@ -115,24 +110,11 @@ defineExpose({ open });
         <legend class="filter-panel__legend">Estado</legend>
         <div class="filter-panel__statuses">
           <label
-            class="filter-panel__status"
-            :class="{ 'filter-panel__status--selected': !draft.status }"
-          >
-            <input
-              v-model="draft.status"
-              type="radio"
-              name="status"
-              class="filter-panel__input"
-              :value="null"
-            />
-            Todos
-          </label>
-          <label
-            v-for="status in ADMIN_PRODUCT_STATUSES"
-            :key="status"
+            v-for="option in statusOptions"
+            :key="option.label"
             class="filter-panel__status"
             :class="{
-              'filter-panel__status--selected': draft.status === status,
+              'filter-panel__status--selected': draft.status === option.value,
             }"
           >
             <input
@@ -140,9 +122,9 @@ defineExpose({ open });
               type="radio"
               name="status"
               class="filter-panel__input"
-              :value="status"
+              :value="option.value"
             />
-            {{ status }}
+            {{ option.label }}
           </label>
         </div>
       </fieldset>

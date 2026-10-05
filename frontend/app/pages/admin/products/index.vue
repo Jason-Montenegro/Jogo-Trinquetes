@@ -74,24 +74,19 @@ const visibleProducts = computed(() =>
   ),
 );
 
-const hasActiveFilters = computed(
-  () => !!filters.value.category || !!filters.value.status,
-);
 const isCatalogEmpty = computed(() => products.value.length === 0);
 
-const activeFilterLabels = computed(() =>
-  [filters.value.category, filters.value.status].filter(
-    (label): label is NonNullable<typeof label> => !!label,
-  ),
+const activeFilters = computed(() =>
+  (["category", "status"] as const).flatMap((key) => {
+    const label = filters.value[key];
+    return label ? [{ key, label }] : [];
+  }),
 );
 
-function removeActiveFilter(index: number) {
-  const label = activeFilterLabels.value[index];
-  if (label === filters.value.category) {
-    filters.value = { ...filters.value, category: null };
-  } else if (label === filters.value.status) {
-    filters.value = { ...filters.value, status: null };
-  }
+const hasActiveFilters = computed(() => activeFilters.value.length > 0);
+
+function removeActiveFilter(key: keyof AdminProductFilters) {
+  filters.value = { ...filters.value, [key]: null };
 }
 
 function clearFilters() {
@@ -143,7 +138,7 @@ watch(totalPages, (pages) => {
     </div>
     <AdminProductsActiveFilters
       v-if="hasActiveFilters"
-      :labels="activeFilterLabels"
+      :filters="activeFilters"
       @remove="removeActiveFilter"
       @clear="clearFilters"
     />

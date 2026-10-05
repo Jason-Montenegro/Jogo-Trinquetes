@@ -1,10 +1,12 @@
 <script lang="ts" setup>
+import type { AdminProductFilters } from "~/components/admin/products/AdminProductsFilterPanel.vue";
+
 defineProps<{
-  labels: string[];
+  filters: { key: keyof AdminProductFilters; label: string }[];
 }>();
 
 defineEmits<{
-  remove: [index: number];
+  remove: [key: keyof AdminProductFilters];
   clear: [];
 }>();
 </script>
@@ -12,12 +14,12 @@ defineEmits<{
 <template>
   <div class="active-filters">
     <button
-      v-for="(label, index) in labels"
-      :key="label"
+      v-for="{ key, label } in filters"
+      :key="key"
       type="button"
       class="active-filters__chip"
       :aria-label="`Quitar filtro ${label}`"
-      @click="$emit('remove', index)"
+      @click="$emit('remove', key)"
     >
       <span class="active-filters__label">{{ label }}</span>
       <span class="active-filters__remove" aria-hidden="true">×</span>
