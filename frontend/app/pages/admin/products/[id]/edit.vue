@@ -1,9 +1,5 @@
 <script lang="ts" setup>
-import {
-  ADMIN_PRODUCT_CATEGORIES,
-  type AdminProductCategory,
-} from "~/data/adminProducts";
-import type { AdminProductImage } from "~/components/admin/products/AdminProductsImageGallery.vue";
+import type { AdminProductInput } from "~/data/adminProducts";
 
 definePageMeta({
   layout: "admin",
@@ -14,456 +10,48 @@ const products = useAdminProducts();
 const route = useRoute();
 
 const product = products.value.find((p) => p.id === route.params.id);
-if (!product) {
-  await navigateTo("/admin/products", { replace: true });
-}
 
-const numberText = (value: number | undefined, fallback: string) =>
-  value === undefined ? fallback : String(value);
-
-const form = reactive({
-  sku: product?.sku ?? "",
-  name: product?.name ?? "",
-  category: product?.category ?? "",
-  stock: String(product?.stock ?? 0),
-  description: product?.description ?? "",
-  cost: product?.cost === undefined ? "0.00" : product.cost.toFixed(2),
-  importPercent: numberText(product?.importPercent, "0"),
-  profitPercent: numberText(product?.profitPercent, "0"),
-});
-
-// Invalid numbers count as 0 in the summary; the form shows the error on submit.
-const pricing = computed(() => {
-  const numberOrZero = (text: string) => parseDecimal(text) || 0;
-  return calculateProductPricing({
-    cost: numberOrZero(form.cost),
-    importPercent: numberOrZero(form.importPercent),
-    profitPercent: numberOrZero(form.profitPercent),
-  });
-});
-
-const initialUrls = product?.images ?? (product?.image ? [product.image] : []);
-const images = ref<AdminProductImage[]>(
-  initialUrls.map((url) => ({ id: crypto.randomUUID(), url })),
-);
-const principalId = ref<string | null>(images.value[0]?.id ?? null);
-const fileInput = ref<HTMLInputElement | null>(null);
-const newPreviewUrls = new Set<string>();
-let saved = false;
-
-function addImages(event: Event) {
-  const input = event.target as HTMLInputElement;
-  for (const file of Array.from(input.files ?? [])) {
-    if (!file.type.startsWith("image/")) continue;
-    const image = { id: crypto.randomUUID(), url: URL.createObjectURL(file) };
-    newPreviewUrls.add(image.url);
-    images.value.push(image);
-    principalId.value ??= image.id;
-  }
-  input.value = "";
-}
-
-function removeImage(id: string) {
-  const image = images.value.find((item) => item.id === id);
-  if (image && newPreviewUrls.delete(image.url)) {
-    URL.revokeObjectURL(image.url);
-  }
-  images.value = images.value.filter((item) => item.id !== id);
-  if (principalId.value === id) principalId.value = images.value[0]?.id ?? null;
-}
-
-// Previews that were never saved would leak otherwise.
-onBeforeUnmount(() => {
-  if (!saved) newPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
-});
-
-// Unsaved changes: any difference from what the page loaded with.
-const snapshot = () =>
-  JSON.stringify([
-    { ...form },
-    images.value.map((image) => image.url),
-    images.value.find((image) => image.id === principalId.value)?.url ?? null,
-  ]);
-const initialSnapshot = snapshot();
-const isDirty = computed(() => snapshot() !== initialSnapshot);
-
-const discardDialog = ref<{ ask: () => Promise<boolean> } | null>(null);
-
-// Covers Cancelar, "Volver a Productos", the sidebar and the back button.
-onBeforeRouteLeave(async () => {
-  if (saved || !isDirty.value) return true;
-  return (await discardDialog.value?.ask()) ?? true;
-});
-
-type FieldName = keyof typeof form;
-const errors = reactive<Partial<Record<FieldName, string>>>({});
-
-const REQUIRED = "Este campo es obligatorio.";
-const INVALID_NUMBER = "Ingresa un número válido, mayor o igual a 0.";
-
-function validate() {
-  const found: Partial<Record<FieldName, string>> = {};
-  const sku = form.sku.trim();
-  if (!sku) found.sku = REQUIRED;
-  else if (
-    products.value.some(
-      (p) => p.id !== product?.id && p.sku.toLowerCase() === sku.toLowerCase(),
-    )
-  )
-    found.sku = "Ya existe un producto con este SKU.";
-  if (!form.name.trim()) found.name = REQUIRED;
-  if (!form.category) found.category = "Selecciona una categoría.";
-  if (!/^\d+$/.test(form.stock.trim()))
-    found.stock = "Ingresa un número entero, mayor o igual a 0.";
-  if (Number.isNaN(parseDecimal(form.cost))) found.cost = INVALID_NUMBER;
-  if (Number.isNaN(parseDecimal(form.importPercent)))
-    found.importPercent = INVALID_NUMBER;
-  if (Number.isNaN(parseDecimal(form.profitPercent)))
-    found.profitPercent = INVALID_NUMBER;
-
-  (Object.keys(form) as FieldName[]).forEach((field) => {
-    errors[field] = found[field];
-  });
-  return Object.keys(found).length === 0;
-}
-
-// Clear a field's error as soon as the user edits it.
-(Object.keys(form) as FieldName[]).forEach((field) => {
-  watch(
-    () => form[field],
-    () => {
-      errors[field] = undefined;
-    },
-  );
-});
-
-async function onSubmit() {
-  if (!product) return;
-  if (!validate()) {
-    await nextTick();
-    document
-      .querySelector<HTMLElement>('.product-form [aria-invalid="true"]')
-      ?.focus();
-    return;
-  }
-
-  // Principal image first.
-  const urls = [
-    ...images.value.filter((image) => image.id === principalId.value),
-    ...images.value.filter((image) => image.id !== principalId.value),
-  ].map((image) => image.url);
-
-  Object.assign(product, {
-    name: form.name.trim(),
-    sku: form.sku.trim(),
-    category: form.category as AdminProductCategory,
-    stock: Number(form.stock),
-    description: form.description.trim(),
-    cost: parseDecimal(form.cost),
-    importPercent: parseDecimal(form.importPercent),
-    profitPercent: parseDecimal(form.profitPercent),
-    price: pricing.value.priceWithVat,
-    image: urls[0] ?? null,
-    images: urls,
-  });
-  saved = true;
+async function updateProduct(input: AdminProductInput) {
+  Object.assign(product!, input);
   await navigateTo("/admin/products");
 }
 </script>
 
 <template>
-  <form class="product-form" novalidate @submit.prevent="onSubmit">
-    <NuxtLink to="/admin/products" class="product-form__back">
+  <AdminProductsForm
+    v-if="product"
+    :product="product"
+    @submit="updateProduct"
+  />
+  <div v-else class="product-not-found">
+    <NuxtLink to="/admin/products" class="product-not-found__back">
       ← Volver a Productos
     </NuxtLink>
-    <h2 class="product-form__title">Modificar producto</h2>
-    <p class="product-form__subtitle">Actualiza la información del producto.</p>
-
-    <section class="product-form__section">
-      <h3 class="product-form__section-title">Datos del producto</h3>
-      <div class="product-form__row">
-        <AdminFormReadonlyField
-          label="Código interno · automático"
-          :value="product.id"
-        />
-        <AdminFormTextField
-          v-model="form.sku"
-          :error="errors.sku"
-          label="SKU / código externo"
-          placeholder="Código del producto en origen"
-        />
-      </div>
-      <div class="product-form__row">
-        <AdminFormTextField
-          v-model="form.name"
-          :error="errors.name"
-          label="Nombre del producto"
-          placeholder="Nombre del producto"
-        />
-        <AdminFormSelect
-          v-model="form.category"
-          :error="errors.category"
-          label="Categoría"
-          placeholder="Seleccionar categoría"
-          :options="ADMIN_PRODUCT_CATEGORIES"
-        />
-      </div>
-      <div class="product-form__row">
-        <AdminFormTextField
-          v-model="form.stock"
-          :error="errors.stock"
-          label="Existencias"
-          inputmode="numeric"
-        />
-        <AdminFormReadonlyField
-          label="Estado · automático"
-          :value="product.status"
-        />
-      </div>
-      <AdminFormTextArea
-        v-model="form.description"
-        label="Descripción detallada"
-        placeholder="Describe las características, el contenido y los detalles del producto."
-      />
-    </section>
-
-    <section class="product-form__section">
-      <h3 class="product-form__section-title">Costos y ganancia</h3>
-      <p class="product-form__section-hint">
-        Ingresa los costos en dólares y los porcentajes. El precio de venta se
-        calcula automáticamente.
-      </p>
-      <div class="product-form__row product-form__row--thirds">
-        <AdminFormTextField
-          v-model="form.cost"
-          :error="errors.cost"
-          label="Costo del producto (USD)"
-          inputmode="decimal"
-        />
-        <AdminFormTextField
-          v-model="form.importPercent"
-          :error="errors.importPercent"
-          label="Importación (%)"
-          inputmode="decimal"
-        />
-        <AdminFormTextField
-          v-model="form.profitPercent"
-          :error="errors.profitPercent"
-          label="Ganancia sobre el costo (%)"
-          inputmode="decimal"
-        />
-      </div>
-    </section>
-
-    <AdminProductsPriceSummary
-      :import-cost="formatUsd(pricing.importCost)"
-      :total-cost="formatUsd(pricing.totalCost)"
-      :price-without-vat="formatUsd(pricing.priceWithoutVat)"
-      :vat-rate="`${VAT_RATE * 100} %`"
-      :price-with-vat="formatUsd(pricing.priceWithVat)"
-      :price-colones="formatColones(pricing.priceColones)"
-      :exchange-note="`Conversión fija: $1 USD = ₡${USD_TO_CRC}.`"
-    />
-
-    <section class="product-form__section product-form__section--images">
-      <h3 class="product-form__section-title">Imágenes del producto</h3>
-      <p class="product-form__section-hint">
-        La imagen principal se mostrará en el catálogo.
-      </p>
-      <p v-if="!images.length" class="product-form__no-images">
-        Todavía no has añadido imágenes.
-      </p>
-      <AdminProductsImageGallery
-        v-else
-        :images="images"
-        :principal-id="principalId"
-        @make-principal="principalId = $event"
-        @remove="removeImage"
-      />
-      <input
-        ref="fileInput"
-        class="product-form__file-input"
-        type="file"
-        accept="image/*"
-        multiple
-        tabindex="-1"
-        aria-hidden="true"
-        @change="addImages"
-      />
-      <button
-        type="button"
-        class="product-form__button product-form__add-image"
-        @click="fileInput?.click()"
-      >
-        Añadir imagen
-      </button>
-    </section>
-
-    <div class="product-form__actions">
-      <button
-        type="submit"
-        class="product-form__button product-form__button--primary"
-      >
-        Guardar cambios
-      </button>
-      <NuxtLink
-        to="/admin/products"
-        class="product-form__button product-form__button--cancel"
-      >
-        Cancelar
-      </NuxtLink>
-    </div>
-    <AdminProductsDiscardDialog ref="discardDialog" />
-  </form>
+    <p>No encontramos este producto.</p>
+  </div>
 </template>
 
 <style scoped>
-.product-form {
+.product-not-found {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: var(--space-5);
   max-width: calc(1120px + 88px);
   margin: 0 auto;
   padding: 32px 44px 40px;
+  color: var(--jogo-muted);
 }
 
-.product-form__back {
+.product-not-found__back {
   align-self: flex-start;
   font-size: 14px;
-  line-height: 1.4;
   color: var(--jogo-purple);
   text-decoration: none;
-}
-
-.product-form__back:hover {
-  text-decoration: underline;
-}
-
-.product-form__title {
-  font-size: 36px;
-  font-weight: var(--font-weight-semibold);
-  line-height: 1.4;
-  color: var(--jogo-text);
-}
-
-.product-form__subtitle {
-  line-height: 1.4;
-  color: var(--jogo-muted);
-}
-
-.product-form__section {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.product-form__section-title {
-  font-size: 22px;
-  font-weight: var(--font-weight-semibold);
-  line-height: 1.4;
-  color: var(--jogo-text);
-}
-
-.product-form__section-hint {
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--jogo-muted);
-}
-
-.product-form__row {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-5);
-}
-
-.product-form__row--thirds {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.product-form__section--images {
-  gap: var(--space-4);
-}
-
-.product-form__section--images .product-form__section-hint {
-  font-size: 14px;
-}
-
-.product-form__no-images {
-  padding: var(--space-5);
-  background-color: var(--jogo-surface);
-  border-radius: var(--radius-lg);
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--jogo-muted);
-}
-
-.product-form__file-input {
-  display: none;
-}
-
-.product-form__actions {
-  display: flex;
-  gap: var(--space-4);
-}
-
-.product-form__button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-3);
-  background-color: var(--jogo-white);
-  border: 1px solid var(--jogo-border);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-weight: var(--font-weight-semibold);
-  line-height: 1.4;
-  color: var(--jogo-purple);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.product-form__button:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.product-form__add-image {
-  width: 220px;
-}
-
-.product-form__button--primary {
-  width: 240px;
-  background-color: var(--jogo-purple);
-  border-color: var(--jogo-purple);
-  color: var(--jogo-white);
-}
-
-.product-form__button--cancel {
-  width: 180px;
 }
 
 @media (max-width: 768px) {
-  .product-form {
+  .product-not-found {
     padding: 28px 18px 40px;
-  }
-
-  .product-form__title {
-    font-size: 30px;
-  }
-
-  .product-form__row,
-  .product-form__row--thirds {
-    grid-template-columns: 1fr;
-  }
-
-  .product-form__add-image,
-  .product-form__button--primary,
-  .product-form__button--cancel {
-    width: 100%;
-  }
-
-  .product-form__actions {
-    flex-direction: column;
   }
 }
 </style>

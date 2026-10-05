@@ -26,6 +26,9 @@ export interface AdminProduct {
   profitPercent?: number;
 }
 
+// What the product form produces; the page adds `id` and `status`.
+export type AdminProductInput = Omit<AdminProduct, "id" | "status">;
+
 // Temporary mock data taken from the Figma wireframe. Replace with the API.
 
 const img = (file: string) => `/images/admin/products/${file}`;
