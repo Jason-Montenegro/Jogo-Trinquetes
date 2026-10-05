@@ -1,3 +1,7 @@
+// Where the Nuxt server forwards /api and /uploads. Inside docker this is the
+// backend service (http://backend:8000); outside it is the local backend.
+const apiBase = process.env.NUXT_API_BASE || "http://localhost:8000";
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -23,6 +27,13 @@ export default defineNuxtConfig({
         },
       ],
     },
+  },
+
+  // The browser only talks to this server, so there is no CORS and the
+  // httpOnly session cookie stays same-origin.
+  routeRules: {
+    "/api/**": { proxy: `${apiBase}/api/**` },
+    "/uploads/**": { proxy: `${apiBase}/uploads/**` },
   },
 
   modules: ["@nuxt/eslint"],

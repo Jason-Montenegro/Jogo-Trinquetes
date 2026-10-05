@@ -1,0 +1,324 @@
+<script lang="ts" setup>
+import { categoryFromApiName } from "~/data/products";
+
+const route = useRoute();
+const id = computed(() => String(route.params.id));
+
+const { data, error } = await useFetch<ApiPublicProduct>(
+  () => `/api/v1/products/${encodeURIComponent(id.value)}`,
+);
+
+const product = computed(() => (data.value ? fromApiPublic(data.value) : null));
+const category = computed(() =>
+  categoryFromApiName(product.value?.category ?? null),
+);
+
+if (error.value && import.meta.server)
+  setResponseStatus(useRequestEvent()!, 404);
+useHead({ title: () => product.value?.name ?? "Producto" });
+
+// 37.416,40 style, as in the design
+const price = computed(() => {
+  const [whole = "0", cents = "00"] = (product.value?.price ?? 0)
+    .toFixed(2)
+    .split(".");
+  return `₡${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${cents}`;
+});
+
+const stockLabel = computed(() => {
+  const stock = product.value?.stock ?? 0;
+  if (stock <= 0) return "Agotado";
+  return `Disponible · ${stock} ${stock === 1 ? "unidad" : "unidades"}`;
+});
+
+const selectedImage = ref(0);
+watch(id, () => {
+  selectedImage.value = 0;
+});
+const images = computed(() => product.value?.images ?? []);
+</script>
+
+<template>
+  <div class="detail">
+    <NuxtLink to="/catalogo" class="detail__back"
+      >← Volver al catálogo</NuxtLink
+    >
+
+    <div v-if="!product" class="detail__not-found">
+      <h1>No encontramos este producto</h1>
+      <p>Puede que ya no esté disponible.</p>
+    </div>
+
+    <template v-else>
+      <p class="detail__breadcrumb">
+        <NuxtLink to="/catalogo">Catálogo</NuxtLink>
+        <template v-if="category">
+          /
+          <NuxtLink
+            :to="{ path: '/catalogo', query: { categoria: category.slug } }"
+          >
+            {{ category.label }}
+          </NuxtLink>
+        </template>
+      </p>
+
+      <section class="detail__product">
+        <div class="gallery">
+          <div class="gallery__image">
+            <img
+              v-if="images[selectedImage]"
+              :src="images[selectedImage]"
+              :alt="product.name"
+            />
+          </div>
+          <template v-if="images.length > 1">
+            <ul class="gallery__thumbs">
+              <li v-for="(src, index) in images" :key="src">
+                <button
+                  type="button"
+                  class="gallery__thumb"
+                  :class="{ 'gallery__thumb--active': index === selectedImage }"
+                  :aria-label="`Ver imagen ${index + 1}`"
+                  :aria-current="index === selectedImage"
+                  @click="selectedImage = index"
+                >
+                  <img :src="src" alt="" />
+                </button>
+              </li>
+            </ul>
+            <p class="gallery__counter">
+              {{ selectedImage + 1 }} / {{ images.length }}
+            </p>
+          </template>
+        </div>
+
+        <div class="info">
+          <h1 class="info__name">{{ product.name }}</h1>
+          <p class="info__price">{{ price }}</p>
+          <p class="info__tax">IVA del 13 % incluido</p>
+          <p class="info__stock">{{ stockLabel }}</p>
+          <NuxtLink
+            v-if="category"
+            :to="{ path: '/catalogo', query: { categoria: category.slug } }"
+            class="info__category"
+          >
+            Categoría: {{ category.label }}
+          </NuxtLink>
+          <p class="info__description">{{ product.description }}</p>
+          <NuxtLink to="/catalogo" class="info__button">
+            Volver al catálogo
+          </NuxtLink>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(100% - 2 * 160px, 1120px);
+  margin: 0 auto;
+  padding: 40px 0 48px;
+  line-height: 1.4;
+}
+
+.detail__back {
+  align-self: flex-start;
+  font-size: 14px;
+  color: var(--jogo-purple);
+  text-decoration: none;
+}
+
+.detail__back:hover,
+.detail__breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.detail__breadcrumb {
+  font-size: 13px;
+  color: var(--jogo-muted);
+}
+
+.detail__breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.detail__not-found {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--jogo-muted);
+}
+
+.detail__not-found h1 {
+  font-size: 28px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--jogo-text);
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.detail__product {
+  display: flex;
+  gap: 32px;
+  align-items: flex-start;
+}
+
+/* Gallery */
+.gallery {
+  display: flex;
+  flex: 0 0 520px;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 100%;
+}
+
+.gallery__image {
+  height: 400px;
+}
+
+.gallery__image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.gallery__thumbs {
+  display: flex;
+  gap: 12px;
+  list-style: none;
+}
+
+.gallery__thumb {
+  display: block;
+  width: 104px;
+  padding: 6px;
+  background-color: var(--jogo-white);
+  border: 1px solid var(--jogo-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.gallery__thumb--active {
+  padding: 5px;
+  border: 2px solid var(--jogo-purple);
+}
+
+.gallery__thumb img {
+  display: block;
+  width: 100%;
+  height: 80px;
+  object-fit: contain;
+}
+
+.gallery__counter {
+  font-size: 13px;
+  text-align: center;
+  color: var(--jogo-muted);
+}
+
+/* Info */
+.info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.info__name {
+  font-size: 36px;
+  font-weight: var(--font-weight-regular, 400);
+  line-height: normal;
+  color: var(--jogo-text);
+}
+
+.info__price {
+  font-size: 30px;
+  line-height: normal;
+  color: var(--jogo-purple);
+}
+
+.info__tax {
+  font-size: 14px;
+  color: var(--jogo-muted);
+}
+
+.info__stock,
+.info__description {
+  color: var(--jogo-text);
+}
+
+.info__category {
+  font-size: 15px;
+  color: var(--jogo-muted);
+  text-decoration: none;
+}
+
+.info__category:hover {
+  text-decoration: underline;
+}
+
+.info__button {
+  width: 240px;
+  max-width: 100%;
+  padding: 14px 16px;
+  border-radius: 6px;
+  background-color: var(--jogo-purple);
+  color: var(--jogo-white);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.info__button:hover {
+  opacity: 0.9;
+}
+
+@media (max-width: 768px) {
+  .detail {
+    width: auto;
+    margin-inline: 18px;
+    padding: 24px 0 32px;
+  }
+
+  .detail__product {
+    flex-direction: column;
+    gap: 32px;
+    align-self: stretch;
+  }
+
+  .gallery {
+    flex-basis: auto;
+    align-self: stretch;
+  }
+
+  .gallery__image {
+    height: 300px;
+  }
+
+  .gallery__thumb {
+    width: 92px;
+  }
+
+  .gallery__thumb img {
+    height: 68px;
+  }
+
+  .info {
+    align-self: stretch;
+  }
+
+  .info__name {
+    font-size: 29px;
+  }
+}
+</style>

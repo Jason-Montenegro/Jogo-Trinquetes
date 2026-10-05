@@ -30,7 +30,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
       <div class="admin-sidebar__brand">
         <img
           class="admin-sidebar__logo"
-          src="/images/landing/logo-jogo-trinquetes.png"
+          src="/images/general/logo-jogo-trinquetes.png"
           alt="Jogo Trinquetes"
         />
         <button

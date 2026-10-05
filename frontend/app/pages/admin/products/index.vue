@@ -12,7 +12,8 @@ const MOBILE_PAGE_SIZE = 8;
 
 const pageSize = ref(DESKTOP_PAGE_SIZE);
 const products = useAdminProducts();
-const { reactivate } = useAdminProductStatus();
+await useAsyncData("admin-products", useAdminProductsLoader());
+const { reactivate } = useAdminProductActions();
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,
 );

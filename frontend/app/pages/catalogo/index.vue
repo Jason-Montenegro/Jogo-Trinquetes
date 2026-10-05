@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { categoryOptions, products } from "~/data/products";
+import { categoryApiName, categoryOptions } from "~/data/products";
 import type { CategorySlug } from "~/data/products";
 
 definePageMeta({
@@ -42,45 +42,46 @@ const requestedPage = computed(() => {
   return Number.isInteger(value) && value > 0 ? value : 1;
 });
 
-const collator = new Intl.Collator("es", { sensitivity: "base" });
+const SORT_PARAMS: Record<SortKey, { sort: string; order: string }> = {
+  "name-asc": { sort: "name", order: "asc" },
+  "name-desc": { sort: "name", order: "desc" },
+  "price-asc": { sort: "price", order: "asc" },
+  "price-desc": { sort: "price", order: "desc" },
+};
 
-const filtered = computed(() => {
-  const term = query.value.toLocaleLowerCase("es");
-  const result = products.filter(
-    (product) =>
-      (!category.value || product.category === category.value) &&
-      (!term || product.name.toLocaleLowerCase("es").includes(term)),
-  );
-
-  return result.sort((a, b) => {
-    switch (sort.value) {
-      case "name-desc":
-        return collator.compare(b.name, a.name);
-      case "price-asc":
-        return a.price - b.price;
-      case "price-desc":
-        return b.price - a.price;
-      default:
-        return collator.compare(a.name, b.name);
-    }
-  });
-});
-
-const totalPages = computed(() =>
-  Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)),
+const { data, status } = await useFetch<ApiPage<ApiPublicProduct>>(
+  "/api/v1/products",
+  {
+    query: computed(() => ({
+      page: requestedPage.value,
+      pageSize: PAGE_SIZE,
+      search: query.value || undefined,
+      category: categoryApiName(category.value),
+      ...SORT_PARAMS[sort.value],
+    })),
+  },
 );
+
+const products = computed(() => (data.value?.items ?? []).map(fromApiPublic));
+const total = computed(() => data.value?.total ?? 0);
+const totalPages = computed(() => Math.max(1, data.value?.totalPages ?? 1));
 const page = computed(() => Math.min(requestedPage.value, totalPages.value));
 const firstIndex = computed(() => (page.value - 1) * PAGE_SIZE);
-const visibleProducts = computed(() =>
-  filtered.value.slice(firstIndex.value, firstIndex.value + PAGE_SIZE),
+
+// A page past the end comes back empty; go to the last one instead.
+watch(
+  () => data.value,
+  (result) => {
+    if (result && result.items.length === 0 && result.total > 0)
+      navigateTo(withQuery({ pagina: result.totalPages }), { replace: true });
+  },
 );
 
 const resultsLabel = computed(() => {
-  const total = filtered.value.length;
-  if (total === 0) return "0 resultados";
+  if (total.value === 0) return "0 resultados";
   const from = firstIndex.value + 1;
-  const to = firstIndex.value + visibleProducts.value.length;
-  return `Mostrando ${from}–${to} de ${total} ${total === 1 ? "producto" : "productos"}`;
+  const to = firstIndex.value + products.value.length;
+  return `Mostrando ${from}–${to} de ${total.value} ${total.value === 1 ? "producto" : "productos"}`;
 });
 
 // 1 2 … 17 style list: first, last, and the pages around the current one.
@@ -129,7 +130,11 @@ function clearFilters() {
   navigateTo({ path: "/catalogo" });
 }
 
-const isCatalogEmpty = products.length === 0;
+// Nothing registered at all, as opposed to no match for the filters.
+const hasFilters = computed(() => Boolean(query.value || category.value));
+const isCatalogEmpty = computed(
+  () => status.value === "success" && total.value === 0 && !hasFilters.value,
+);
 </script>
 
 <template>
@@ -175,7 +180,7 @@ const isCatalogEmpty = products.length === 0;
       <p>Vuelve más adelante para descubrir nuestras novedades.</p>
     </section>
 
-    <section v-else-if="filtered.length === 0" class="empty-state">
+    <section v-else-if="total === 0" class="empty-state">
       <h2>No encontramos productos</h2>
       <p>Prueba otra búsqueda o cambia los filtros.</p>
       <button type="button" class="btn" @click="clearFilters">
@@ -185,7 +190,7 @@ const isCatalogEmpty = products.length === 0;
 
     <template v-else>
       <ul class="catalog__grid">
-        <li v-for="product in visibleProducts" :key="product.codigo">
+        <li v-for="product in products" :key="product.codigo">
           <PublicProductCard
             :name="product.name"
             :price="formatPrice(product.price)"

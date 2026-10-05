@@ -9,7 +9,8 @@ definePageMeta({
 const route = useRoute();
 // Same shared list as the products page, so deactivating shows up there too.
 const products = useAdminProducts();
-const { reactivate } = useAdminProductStatus();
+await useAsyncData("admin-products", useAdminProductsLoader());
+const { reactivate } = useAdminProductActions();
 
 const product = computed(() =>
   products.value.find((p) => p.id === route.params.id),

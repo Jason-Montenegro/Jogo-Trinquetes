@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { AdminProduct } from "~/data/adminProducts";
 
-const { deactivate } = useAdminProductStatus();
+const { deactivate } = useAdminProductActions();
 
 const dialog = ref<{ ask: () => Promise<boolean> } | null>(null);
 const product = ref<AdminProduct | null>(null);
