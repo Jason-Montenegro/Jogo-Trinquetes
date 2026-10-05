@@ -12,6 +12,7 @@ const MOBILE_PAGE_SIZE = 8;
 
 const pageSize = ref(DESKTOP_PAGE_SIZE);
 const products = useAdminProducts();
+const { reactivate } = useAdminProductStatus();
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,
 );
@@ -91,11 +92,6 @@ function removeActiveFilter(index: number) {
   } else if (label === filters.value.status) {
     filters.value = { ...filters.value, status: null };
   }
-}
-
-function deactivateProduct(productId: string) {
-  const product = products.value.find((p) => p.id === productId);
-  if (product) product.status = "Inactivo";
 }
 
 function clearFilters() {
@@ -189,16 +185,14 @@ watch(totalPages, (pages) => {
           <AdminProductsCard
             :product="product"
             @deactivate="deactivateDialog?.open(product)"
+            @reactivate="reactivate(product.id)"
           />
         </li>
       </ul>
       <AdminPagination v-model="currentPage" :total-pages="totalPages" />
     </template>
 
-    <AdminProductsDeactivateDialog
-      ref="deactivateDialog"
-      @confirm="deactivateProduct"
-    />
+    <AdminProductsDeactivateDialog ref="deactivateDialog" />
     <AdminProductsFilterPanel
       ref="filterPanel"
       :filters="filters"

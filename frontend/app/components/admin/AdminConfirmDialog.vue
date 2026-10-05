@@ -1,8 +1,14 @@
 <script lang="ts" setup>
-const dialog = ref<HTMLDialogElement | null>(null);
-let resolveAnswer: ((discard: boolean) => void) | null = null;
+defineProps<{
+  title: string;
+  confirmLabel: string;
+  cancelLabel: string;
+}>();
 
-/** Resolves true if the user chooses to discard, false to keep editing. */
+const dialog = ref<HTMLDialogElement | null>(null);
+let resolveAnswer: ((confirmed: boolean) => void) | null = null;
+
+/** Resolves true if the user confirms, false if they cancel or dismiss. */
 function ask(): Promise<boolean> {
   dialog.value?.showModal();
   return new Promise((resolve) => {
@@ -10,9 +16,9 @@ function ask(): Promise<boolean> {
   });
 }
 
-// Esc, the backdrop and "Seguir editando" all close without a return value.
+// Esc, the backdrop and the cancel button all close without a return value.
 function onClose() {
-  resolveAnswer?.(dialog.value?.returnValue === "discard");
+  resolveAnswer?.(dialog.value?.returnValue === "confirm");
   resolveAnswer = null;
 }
 
@@ -27,38 +33,38 @@ defineExpose({ ask });
 <template>
   <dialog
     ref="dialog"
-    class="discard-dialog"
-    aria-labelledby="discard-dialog-title"
+    class="confirm-dialog"
+    aria-labelledby="confirm-dialog-title"
     @click="onDialogClick"
     @close="onClose"
   >
-    <div class="discard-dialog__content">
-      <h2 id="discard-dialog-title" class="discard-dialog__title">
-        ¿Descartar los cambios?
+    <div class="confirm-dialog__content">
+      <h2 id="confirm-dialog-title" class="confirm-dialog__title">
+        {{ title }}
       </h2>
-      <p class="discard-dialog__description">
-        Tienes cambios sin guardar. Si sales, se perderán.
-      </p>
+      <div class="confirm-dialog__description">
+        <slot />
+      </div>
       <button
         type="button"
-        class="discard-dialog__confirm"
-        @click="dialog?.close('discard')"
+        class="confirm-dialog__confirm"
+        @click="dialog?.close('confirm')"
       >
-        Descartar cambios
+        {{ confirmLabel }}
       </button>
       <button
         type="button"
-        class="discard-dialog__cancel"
+        class="confirm-dialog__cancel"
         @click="dialog?.close()"
       >
-        Seguir editando
+        {{ cancelLabel }}
       </button>
     </div>
   </dialog>
 </template>
 
 <style scoped>
-.discard-dialog {
+.confirm-dialog {
   width: 520px;
   max-width: calc(100vw - 36px);
   margin: auto;
@@ -69,11 +75,11 @@ defineExpose({ ask });
   color: var(--jogo-text);
 }
 
-.discard-dialog::backdrop {
+.confirm-dialog::backdrop {
   background-color: rgb(20 10 33 / 0.48);
 }
 
-.discard-dialog__content {
+.confirm-dialog__content {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -81,17 +87,20 @@ defineExpose({ ask });
   padding: 28px var(--space-5);
 }
 
-.discard-dialog__title {
+.confirm-dialog__title {
   font-size: 26px;
   font-weight: var(--font-weight-regular);
   line-height: normal;
 }
 
-.discard-dialog__description {
+.confirm-dialog__description {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   color: var(--jogo-muted);
 }
 
-.discard-dialog__confirm {
+.confirm-dialog__confirm {
   width: 300px;
   max-width: 100%;
   padding: 14px var(--space-4);
@@ -105,7 +114,7 @@ defineExpose({ ask });
   cursor: pointer;
 }
 
-.discard-dialog__cancel {
+.confirm-dialog__cancel {
   padding: 0;
   background: none;
   border: none;
@@ -115,18 +124,18 @@ defineExpose({ ask });
   cursor: pointer;
 }
 
-.discard-dialog__confirm:focus-visible,
-.discard-dialog__cancel:focus-visible {
+.confirm-dialog__confirm:focus-visible,
+.confirm-dialog__cancel:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 @media (max-width: 768px) {
-  .discard-dialog__title {
+  .confirm-dialog__title {
     font-size: 23px;
   }
 
-  .discard-dialog__confirm {
+  .confirm-dialog__confirm {
     width: 100%;
   }
 }

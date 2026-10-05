@@ -9,6 +9,7 @@ definePageMeta({
 const route = useRoute();
 // Same shared list as the products page, so deactivating shows up there too.
 const products = useAdminProducts();
+const { reactivate } = useAdminProductStatus();
 
 const product = computed(() =>
   products.value.find((p) => p.id === route.params.id),
@@ -91,11 +92,6 @@ const summary = computed(() =>
       ]
     : [],
 );
-
-function deactivateProduct(productId: string) {
-  const target = products.value.find((p) => p.id === productId);
-  if (target) target.status = "Inactivo";
-}
 </script>
 
 <template>
@@ -196,9 +192,12 @@ function deactivateProduct(productId: string) {
       </section>
 
       <div class="actions">
-        <button type="button" class="actions__primary">
+        <NuxtLink
+          :to="`/admin/products/${product.id}/edit`"
+          class="actions__primary"
+        >
           Modificar producto
-        </button>
+        </NuxtLink>
         <button
           v-if="product.status === 'Activo'"
           type="button"
@@ -207,13 +206,18 @@ function deactivateProduct(productId: string) {
         >
           Desactivar producto
         </button>
+        <button
+          v-else
+          type="button"
+          class="actions__secondary"
+          @click="reactivate(product.id)"
+        >
+          Reactivar producto
+        </button>
       </div>
     </template>
 
-    <AdminProductsDeactivateDialog
-      ref="deactivateDialog"
-      @confirm="deactivateProduct"
-    />
+    <AdminProductsDeactivateDialog ref="deactivateDialog" />
   </div>
 </template>
 
@@ -443,7 +447,10 @@ button:focus-visible {
 
 .actions__primary,
 .actions__secondary {
+  display: block;
   width: 240px;
+  text-align: center;
+  text-decoration: none;
   padding: var(--space-3);
   border-radius: var(--radius-md);
   font: inherit;

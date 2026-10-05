@@ -7,6 +7,7 @@ const props = defineProps<{
 
 defineEmits<{
   deactivate: [];
+  reactivate: [];
 }>();
 
 const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
@@ -27,7 +28,14 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
     <p class="product-card__meta">{{ product.sku }}</p>
     <p class="product-card__meta">Existencias: {{ product.stock }}</p>
     <p class="product-card__price">{{ formattedPrice }}</p>
-    <p class="product-card__status">{{ product.status }}</p>
+    <p
+      class="product-card__status"
+      :class="{
+        'product-card__status--inactive': product.status === 'Inactivo',
+      }"
+    >
+      {{ product.status }}
+    </p>
     <div class="product-card__actions">
       <NuxtLink
         :to="{ name: 'AdminProductDetail', params: { id: product.id } }"
@@ -52,6 +60,20 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
       >
         <img
           src="/images/admin/icons/deactivate.svg"
+          alt=""
+          width="19"
+          height="19"
+        />
+      </button>
+      <button
+        v-else
+        type="button"
+        class="product-card__action"
+        :aria-label="`Reactivar ${product.name}`"
+        @click="$emit('reactivate')"
+      >
+        <img
+          src="/images/admin/icons/reactivate.svg"
           alt=""
           width="19"
           height="19"
@@ -150,6 +172,10 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
   font-size: 11px;
   line-height: normal;
   color: #326b44;
+}
+
+.product-card__status--inactive {
+  color: var(--jogo-muted);
 }
 
 .product-card__actions {

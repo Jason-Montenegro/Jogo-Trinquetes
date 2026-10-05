@@ -322,7 +322,14 @@ async function onSubmit() {
         Cancelar
       </NuxtLink>
     </div>
-    <AdminProductsDiscardDialog ref="discardDialog" />
+    <AdminConfirmDialog
+      ref="discardDialog"
+      title="¿Descartar los cambios?"
+      confirm-label="Descartar cambios"
+      cancel-label="Seguir editando"
+    >
+      <p>Tienes cambios sin guardar. Si sales, se perderán.</p>
+    </AdminConfirmDialog>
   </form>
 </template>
 
