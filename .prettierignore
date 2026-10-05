@@ -5,3 +5,4 @@ frontend/public
 package-lock.json
 drizzle
 docker-compose.yml
+README.md
