@@ -1,6 +1,10 @@
 // Where the Nuxt server forwards /api and /uploads. Inside docker this is the
 // backend service (http://backend:8000); outside it is the local backend.
-const apiBase = process.env.NUXT_API_BASE || "http://localhost:8000";
+// Trailing slashes are stripped so the proxy target never becomes "//api".
+const apiBase = (process.env.NUXT_API_BASE || "http://localhost:8000").replace(
+  /\/+$/,
+  "",
+);
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
