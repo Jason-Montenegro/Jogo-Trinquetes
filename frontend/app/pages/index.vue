@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { categoryFromApiName } from "~/data/products";
+
 definePageMeta({
   name: "Inicio",
 });
@@ -24,30 +26,26 @@ const categories = [
   },
 ];
 
-const featuredProducts = [
+// Most bought products first; the most popular one is the hero.
+const { data } = await useFetch<ApiPublicProduct[]>(
+  "/api/v1/products/popular",
   {
-    name: "God of War Ragnarök",
-    price: "₡37.416,40",
-    image: "/images/landing/god-of-war-ragnarok.jpg",
+    query: { limit: 4 },
   },
-  {
-    name: "Spider-Man 2 (PS5)",
-    price: "₡52.389,40",
-    image: "/images/landing/spider-man-2-ps5.jpg",
-  },
-  {
-    name: "LEGO Bugatti Chiron",
-    price: "₡268.032,80",
-    image: "/images/landing/lego-bugatti-chiron.jpg",
-  },
-  {
-    name: "Pokémon Scarlet & Violet",
-    price: "₡3.560,40",
-    image: "/images/landing/pokemon-scarlet-violet.jpg",
-  },
-];
+);
 
-const heroProduct = featuredProducts[0]!;
+const featuredProducts = computed(() =>
+  (data.value ?? []).map((api) => {
+    const product = fromApiPublic(api);
+    return {
+      ...product,
+      to: `/catalogo/${encodeURIComponent(product.codigo)}`,
+      categoryLabel: categoryFromApiName(product.category)?.label ?? "",
+    };
+  }),
+);
+
+const heroProduct = computed(() => featuredProducts.value[0]);
 </script>
 
 <template>
@@ -67,13 +65,24 @@ const heroProduct = featuredProducts[0]!;
           <p class="hero__note">Tres pasiones. Un mismo lugar.</p>
         </div>
 
-        <article class="hero-card">
-          <img :src="heroProduct.image" :alt="heroProduct.name" />
-          <p class="hero-card__tag">DESTACADO · VIDEOJUEGOS</p>
+        <article v-if="heroProduct" class="hero-card">
+          <img
+            v-if="heroProduct.images[0]"
+            :src="heroProduct.images[0]"
+            :alt="heroProduct.name"
+          />
+          <p class="hero-card__tag">
+            DESTACADO
+            <template v-if="heroProduct.categoryLabel">
+              · {{ heroProduct.categoryLabel.toUpperCase() }}
+            </template>
+          </p>
           <h2 class="hero-card__name">{{ heroProduct.name }}</h2>
           <div class="hero-card__price-row">
-            <span class="hero-card__price">{{ heroProduct.price }}</span>
-            <NuxtLink to="/catalogo" class="hero-card__link">
+            <span class="hero-card__price">
+              {{ formatPrice(heroProduct.price) }}
+            </span>
+            <NuxtLink :to="heroProduct.to" class="hero-card__link">
               Ver producto →
             </NuxtLink>
           </div>
@@ -105,17 +114,21 @@ const heroProduct = featuredProducts[0]!;
       </div>
     </section>
 
-    <section class="section section--featured">
+    <section v-if="featuredProducts.length" class="section section--featured">
       <div class="section__inner">
         <h2 class="section__title">Para tu próxima colección</h2>
         <p class="section__subtitle">Un vistazo a lo que puedes encontrar.</p>
         <ul class="products">
-          <li v-for="product in featuredProducts" :key="product.name">
-            <NuxtLink to="/catalogo" class="product-card">
-              <img :src="product.image" alt="" />
+          <li v-for="product in featuredProducts" :key="product.codigo">
+            <NuxtLink :to="product.to" class="product-card">
+              <img v-if="product.images[0]" :src="product.images[0]" alt="" />
               <span class="product-card__name">{{ product.name }}</span>
-              <span class="product-card__price">{{ product.price }}</span>
-              <span class="product-card__stock">Disponible</span>
+              <span class="product-card__price">
+                {{ formatPrice(product.price) }}
+              </span>
+              <span class="product-card__stock">
+                {{ product.stock > 0 ? "Disponible" : "Agotado" }}
+              </span>
               <span class="product-card__tax">IVA incluido</span>
             </NuxtLink>
           </li>

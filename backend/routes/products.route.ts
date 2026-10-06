@@ -4,6 +4,7 @@ import {
   getCatalog,
   getCatalogProduct,
   getCategories,
+  getPopularProducts,
 } from "../controllers/CatalogController.ts";
 
 // public catalog
@@ -41,6 +42,23 @@ Receives: nothing
 Returns 200: string[], e.g. ["Video Juegos", "Legos", "Trading Cards"]
 */
 ProductsRouter.get("/categories", getCategories);
+
+/*
+GET /api/v1/products/popular
+
+Most bought active products, for the landing page. Units are summed over
+every order except cancelled ones. Products with the same units sold
+(e.g. none sold yet) keep the order in which they were inserted.
+
+Receives (query, optional):
+{
+  limit: number, // integer 1 to 12 (default: 4)
+}
+
+Returns 200: PublicProductView[], most popular first
+Errors: 400 INVALID_DATA (with "fields") for a bad limit
+*/
+ProductsRouter.get("/popular", getPopularProducts);
 
 /*
 GET /api/v1/products/:id

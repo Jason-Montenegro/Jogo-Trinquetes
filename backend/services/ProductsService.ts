@@ -47,6 +47,12 @@ const ProductsService = {
     return toPage(items.map(Product.toPublicView), total, query);
   },
 
+  // most bought products first, for the landing page
+  getPopularProducts: async (limit: number): Promise<PublicProductView[]> => {
+    const products = await ProductRepository.findPopular(limit);
+    return products.map(Product.toPublicView);
+  },
+
   getAdminProduct: async (code: string): Promise<AdminProductView> => {
     return Product.toAdminView(await findExisting(code));
   },

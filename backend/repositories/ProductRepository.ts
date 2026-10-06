@@ -6,13 +6,21 @@ import {
   eq,
   ilike,
   inArray,
+  ne,
   or,
   sql,
+  sum,
   type SQL,
 } from "drizzle-orm";
 
 import { db } from "../db/index.ts";
-import { producto, imagenProducto, clasifica } from "../db/schema.ts";
+import {
+  producto,
+  imagenProducto,
+  clasifica,
+  pedido,
+  detallePedido,
+} from "../db/schema.ts";
 import { type ProductRecord } from "../models/Product.ts";
 import { imageIdFromUrl } from "../models/ProductImage.ts";
 import ProductData from "../dtos/ProductData.ts";
@@ -183,6 +191,36 @@ const ProductRepository = {
       items: await withRelations(productRows),
       total: countRow?.total ?? 0,
     };
+  },
+
+  // active products ordered by units sold, cancelled orders excluded
+  // ties (e.g. no orders yet) keep the order in which products were inserted:
+  // creation date, then physical row order (ctid), as a plain SELECT shows them
+  findPopular: async (limit: number): Promise<ProductRecord[]> => {
+    const sold = db
+      .select({
+        code: detallePedido.codigoInterno,
+        units: sum(detallePedido.cantidad).as("units"),
+      })
+      .from(detallePedido)
+      .innerJoin(pedido, eq(pedido.numeroGuia, detallePedido.numeroGuia))
+      .where(ne(pedido.estado, "Cancelado"))
+      .groupBy(detallePedido.codigoInterno)
+      .as("sold");
+
+    const rows = await db
+      .select({ product: producto })
+      .from(producto)
+      .leftJoin(sold, eq(sold.code, producto.codigoInterno))
+      .where(eq(producto.activo, true))
+      .orderBy(
+        desc(sql`coalesce(${sold.units}, 0)`),
+        asc(producto.fechaCreacion),
+        sql`${producto}.ctid`,
+      )
+      .limit(limit);
+
+    return withRelations(rows.map((row) => row.product));
   },
 
   findById: async (code: string): Promise<ProductRecord | null> => {
