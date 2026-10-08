@@ -1,0 +1,128 @@
+services:
+  backend:
+    image: ecommerce-backend
+    pull_policy: never
+    container_name: ecommerce-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - 8000:8000
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgresdb:5432/${POSTGRES_DB}
+    volumes:
+      - ./backend:/app
+      - backend-node-modules:/app/node_modules
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgresdb:
+        condition: service_healthy
+
+  migrate:
+    image: ecommerce-backend
+    pull_policy: never
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: [ "npm", "run", "db:migrate" ]
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgresdb:5432/${POSTGRES_DB}
+    volumes:
+      - ./backend:/app
+      - backend-node-modules:/app/node_modules
+    depends_on:
+      postgresdb:
+        condition: service_healthy
+    restart: "no"
+
+  seeder:
+    image: postgres:18
+    container_name: ecommerce-seeder
+    volumes:
+      - ./db-seed:/seed:ro
+    environment:
+      PGHOST: postgresdb
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      FILE: /seed/products.sql
+    # Loads the seed data only if the producto table is empty
+    command: [ "sh", "-c", "psql -tAc 'SELECT 1 FROM producto LIMIT 1' | grep -q 1 || psql -v ON_ERROR_STOP=1 -f $${FILE}" ]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgresdb:
+        condition: service_healthy
+    restart: "no"
+
+  seeder-users:
+    image: postgres:18
+    container_name: ecommerce-seeder-users
+    volumes:
+      - ./db-seed:/seed:ro
+    environment:
+      PGHOST: postgresdb
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    command: [ "psql",
+                "-v", "db_name=${POSTGRES_DB}",
+                "-v", "app_user=${APP_DB_USER}",
+                "-v", "app_pass=${APP_DB_PASSWORD}",
+                "-v", "jason_pass=${JASON_PASSWORD}",
+                "-v", "juangonz_pass=${JUANGONZ_PASSWORD}",
+                "-v", "juandi_pass=${JUANDI_PASSWORD}",
+                "-v", "enrique_pass=${ENRIQUE_PASSWORD}",
+                "-f", "/seed/users.sql" ]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgresdb:
+        condition: service_healthy
+    restart: "no"
+
+  frontend:
+    image: ecommerce-frontend
+    pull_policy: never
+    container_name: ecommerce-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - 3000:3000
+    env_file:
+      - ./frontend/.env
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+      - frontend-nuxt:/app/.nuxt
+    depends_on:
+      - backend
+
+  postgresdb:
+    image: postgres:18
+    container_name: ecommerce-postgresdb
+    volumes:
+      - postgresdb-data:/var/lib/postgresql
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgresdb-data:
+  backend-node-modules:
+  frontend-node-modules:
+  frontend-nuxt:

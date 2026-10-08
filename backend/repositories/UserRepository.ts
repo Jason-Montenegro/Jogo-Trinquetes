@@ -1,0 +1,66 @@
+import { db } from "../db/index.ts";
+import { eq, or, sql, type SQL } from "drizzle-orm";
+
+import { administrador, usuario } from "../db/schema.ts";
+import { type User } from "../models/Client.ts";
+
+// passwords are hashed once stored
+const findOneWhere = async (where: SQL | undefined): Promise<User | null> => {
+  const [row] = await db
+    .select({
+      name: usuario.nombreUsuario,
+      email: usuario.correo,
+      password: usuario.contrasena,
+      admin: administrador.nombreUsuario,
+    })
+    .from(usuario)
+    .leftJoin(
+      administrador,
+      eq(administrador.nombreUsuario, usuario.nombreUsuario),
+    )
+    .where(where)
+    .limit(1);
+  if (!row) return null;
+  return {
+    name: row.name,
+    email: row.email,
+    password: row.password,
+    role: row.admin ? "admin" : "client",
+  };
+};
+
+const sameEmail = (email: string) =>
+  sql`lower(${usuario.correo}) = ${email.toLowerCase()}`;
+
+const UserRepository = {
+  findByLogin: async (login: string): Promise<User | null> =>
+    findOneWhere(or(eq(usuario.nombreUsuario, login), sameEmail(login))),
+
+  findByUsername: async (username: string): Promise<User | null> =>
+    findOneWhere(eq(usuario.nombreUsuario, username)),
+
+  exists: async (username: string, email: string): Promise<boolean> => {
+    return (
+      (await findOneWhere(
+        or(eq(usuario.nombreUsuario, username), sameEmail(email)),
+      )) !== null
+    );
+  },
+
+  createAdmin: async (user: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<void> => {
+    await db.transaction(async (tx) => {
+      await tx.insert(usuario).values({
+        nombreUsuario: user.username,
+        correo: user.email,
+        contrasena: user.passwordHash,
+      });
+      await tx.insert(administrador).values({ nombreUsuario: user.username });
+    });
+  },
+};
+
+export default UserRepository;
