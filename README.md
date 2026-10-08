@@ -1,8 +1,8 @@
 <div align="center">
 
-# Ecommerce Project
+# Ecommerce Project: Jogo Trinquetes
 
-**Ecommerce site selling videogames, lego sets, and card collectibles.**
+**Jogo Trinquetes sells videogames, lego sets, and card collectibles.**
 
 [![Node.js](https://img.shields.io/badge/Node.js-26%2B-339933?style=for-the-badge&logo=node.js)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.x-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
@@ -11,11 +11,13 @@
 
 </div>
 
-## What is the Ecommerce Project?
+## What is the Jogo Trinquetes?
 
-The Ecommerce Project is a full-stack web app that sells videogames, lego sets,
+Jogo Trinquetes is a full-stack web app that sells videogames, lego sets,
 and card collectibles. Customers can browse the catalog, add items to their
-cart, and complete purchases.
+cart, and complete purchases. And the admin can manage the catalog, including
+adding new products, updating existing ones, and removing products that are no
+longer available.
 
 ## Tech stack
 
@@ -33,114 +35,160 @@ You don't need Postgres installed, Docker runs the app and the database. You do
 need Node 26+ on your machine for the linter, formatter and pre-commit hook (see
 [Linting and formatting](#linting-and-formatting)).
 
-1. Clone the repo and check out `develop`:
+### Usage
 
-   ```
-   git clone https://github.com/Jason-Montenegro/ecommerce-industria.git
-   cd ecommerce-industria
-   git switch develop
-   ```
+Make sure ports 3000 and 8000 are available on your machine. If you have other
+apps running on those ports, stop them.
 
-2. Create your env files from the examples:
+#### Regular user view
 
-   ```
-   cp .env.example .env
-   cp backend/.env.example backend/.env
-   cp frontend/.env.example frontend/.env
-   ```
+##### Client view
 
-3. Open the root `.env` and change the variables to the values you want. The
-   other values work as they are.
+Clone the repository:
 
-4. Start everything:
+````bash
+git clone https://github.com/Jason-Montenegro/ecommerce-industria.git
+cd ecommerce-industria
+````
 
-   ```
-   docker compose up --build
-   ```
+Start docker and then run the following command to start the application:
+
+```bash
+docker compose up --build
+```
+
+The frontend will be available at <http://localhost:3000> and the backend at
+<http://localhost:8000>. The backend only exposes the API endpoints to the
+frontend.
+
+##### Admin view
+
+In the application, there are client and admin users. Admin users must be
+created directly in the running environment. Follow the client view instructions to start the application, then create an admin user using the following instructions.
+
+Inside a terminal in the project root, copy the following command, replace
+the placeholders with the actual values (make sure the password is at least 8
+characters long) and run it:
+
+```bash
+docker compose exec backend npm run admin:create -- <username> <email> <password>
+```
+
+This command will create an admin user with the specified username, email, and
+password. You can then access the admin panel using these credentials.
+
+Currently, the login module is not yet implemented. Instead, the only way to
+access the admin panel is by authenticating with the credentials of an admin
+user in the browser's console. To do this, follow the steps below:
+
+1. Open the following URL in your browser: <http://localhost:3000/admin>.
+
+2. Open the browser's developer console (usually by pressing F12 or
+right-clicking and selecting "Inspect" or "Inspect Element").
+
+3. In the console, copy the next command, replace the placeholder values with the
+actual credentials of the admin user you created earlier and run it:
+
+```javascript
+await fetch('http://localhost:8000/api/v1/auth/login', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    username: '<username>',
+    password: '<password>'
+  }).then((r) => r.json());
+})
+```
+
+This command will send a login request to the backend and return a JSON response
+containing the authentication confirmation. The response should look like this:
+
+```json
+{
+  user: {
+    username,
+    email,
+    role
+  }
+}
+```
+
+Refresh the page and you will be logged in as an admin user.
+
+#### Development
+
+Clone the repository and switch to the `develop` branch:
+
+```bash
+git clone https://github.com/Jason-Montenegro/ecommerce-industria.git
+cd ecommerce-industria
+git switch develop
+```
+
+Install the dependencies for the root, frontend, and backend:
+
+```bash
+npm install
+npm install --prefix frontend
+npm install --prefix backend
+```
+
+Create your env files from the examples:
+
+```
+cp .env.example .env
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+The backend .env file requires a `JWT_SECRET` variable. You can generate a
+random secret with the following command:
+
+```bash
+openssl rand -base64 32
+```
+
+The root .env file is currently used for the database credentials. For now,
+there are hardcoded passwords for the users. Later on, these will be moved for
+deployment purposes. For now, just set the `APP_DB_USER` and `APP_DB_PASSWORD`
+to whichever user available you want (root, jason, enrique, juandi, juangonz).
+
+Start docker and then run the following command to start the application:
+
+```bash
+docker compose up --build -d
+```
 
 Now you have:
 
 - Frontend: <http://localhost:3000>
 - Backend: <http://localhost:8000>
 
-### Useful commands
+The backend only exposes the API endpoints to the frontend.
 
-These commands are for development purposes only. The database data is persisted in a Docker volume, so you can stop and start the containers without losing your data.
-You'd already have run `docker compose up --build` to start everything.
+##### Useful commands for development
 
-```
-docker compose up -d --build   # start in the background
-docker compose logs -f backend # follow the logs of one service
-docker compose down            # stop everything, keeps the database data
-docker compose down -v         # stop everything and delete the database data
-docker volume prune            # delete all unused volumes
-```
-
-### Things to know
-
-- The code is mounted into the containers, so changes you make show up right
-  away without rebuilding.
-- The database user and password are set the first time the database is
-  created. If you change them in `.env` later, nothing happens until you reset
-  the data with `docker compose down -v`.
-- Inside Docker the services talk to each other by name (`backend`,
-  `postgresdb`), not `localhost`. `localhost` only works from the browser.
-- This setup is for development only.
-
-## Linting and formatting
-
-The project uses ESLint for linting and Prettier for formatting. A
-[Husky](https://typicode.github.io/husky/) pre-commit hook runs both before
-every commit, and the commit is blocked if something fails.
-
-The hook runs on your machine, not in Docker, so install the dependencies
-locally once (this also sets up the hook):
+The database data is persisted in a Docker volume, so you can stop and start the
+containers without losing your data.
 
 ```
-npm install
-npm install --prefix frontend
-npm install --prefix backend
+docker compose up -d --build            # start in the background
+docker compose logs -f <container-name> # follow the logs of one service
+docker compose down                     # stop everything, keeps the database data
+docker compose down -v                  # stop everything and delete the database data
 ```
 
-Then from the project root:
+Create a new branch for your feature work:
 
-```
-npm run check         # lint and format check (what the pre-commit hook runs)
-npm run lint          # lint frontend and backend
-npm run lint:frontend # lint only the frontend
-npm run lint:backend  # lint only the backend
-npm run format        # format everything with Prettier
-npm run format:check  # check formatting without changing files
-```
-
-Each project also has its own `lint` and `lint:fix` scripts in `frontend/` and
-`backend/`. If the hook fails on formatting, run `npm run format` and commit
-again.
-
-## Branching workflow
-
-- `main` - production. Reflects what's live.
-- `develop` - integration branch. All feature work gets merged here first.
-- `feature/<name>` - one branch per feature, always branched off `develop`.
-
-### Working on a feature
-
-```
+```bash
 git switch -c feature/<name>
 ```
 
-Make your changes, then:
-
-```
-npm run format
-git add .
-git commit -m "describe what you did"
-git push -u origin feature/<name>
-```
-
-Open a pull request on GitHub: `feature/<name>` to `develop`. Get it
-reviewed by another person before merging. After merging, delete the feature
-branch.
+Once you're done, commit your changes and push the branch to GitHub. Open a pull
+request to merge your feature branch into `develop`. Get it reviewed by another
+person before merging. After merging, delete the feature branch.
 
 ## Project structure
 
@@ -149,15 +197,31 @@ branch.
 ├── .env.example            # database credentials format (copy to .env)
 ├── .husky/                 # pre-commit hook (runs lint + format check)
 ├── package.json            # root scripts: lint, format, check
+├── db-seed/                # database seed data (products, users)
+├── design/                 # UI design mockups (admin-side, client-side)
 ├── frontend/               # Nuxt app
 │   ├── app/
-│   │   ├── pages/          # routes
-│   │   └── components/     # reusable Vue components
+│   │   ├── pages/          # routes (home, catalogo, sobre-nosotros, admin)
+│   │   ├── layouts/        # default and admin layouts
+│   │   ├── components/     # Vue components
+│   │   ├── composables/    # shared logic (API access)
+│   │   ├── utils/          # API helpers, price formatting, navigation
+│   │   ├── data/           # static product data and category options
+│   │   └── assets/css/     # global styles and design tokens
 │   ├── nuxt.config.ts      # Nuxt project configuration
 │   ├── Dockerfile
 │   └── .env.example        # API urls (copy to .env)
 └── backend/                # Express API
     ├── index.ts            # server entry point
+    ├── routes/             # route definitions (auth, products, admin)
+    ├── controllers/        # request handlers
+    ├── services/           # business logic
+    ├── repositories/       # database access (the only layer that uses Drizzle)
+    ├── models/             # domain classes
+    ├── dtos/               # request/response data shapes
+    ├── errors/             # custom errors and error handler
+    ├── middlewares/        # middleware functions (auth, validation, error handling)
+    ├── scripts/            # CLI scripts
     ├── db/
     │   ├── index.ts        # Drizzle client instance
     │   └── schema.ts       # database table definitions
