@@ -31,27 +31,48 @@ longer available.
 
 **Requirements:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
-You don't need Postgres installed, Docker runs the app and the database. You do
-need Node 26+ on your machine for the linter, formatter and pre-commit hook (see
-[Linting and formatting](#linting-and-formatting)).
-
 ### Usage
-
-Make sure ports 3000 and 8000 are available on your machine. If you have other
-apps running on those ports, stop them.
-
-#### Regular user view
-
-##### Client view
 
 Clone the repository:
 
-````bash
+```bash
 git clone https://github.com/Jason-Montenegro/ecommerce-industria.git
 cd ecommerce-industria
-````
+```
 
-Start docker and then run the following command to start the application:
+You don't need Postgres installed, Docker runs the app and the database. You do
+need Node 26+ on your machine for the linter, formatter and pre-commit hook.
+Install the dependencies for the root, frontend, and backend:
+
+```bash
+npm install
+npm install --prefix frontend
+npm install --prefix backend
+```
+
+Create your env files from the examples:
+
+```bash
+cp .env.example .env
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+The backend .env file requires a `JWT_SECRET` variable. You can generate a
+random secret with the following command:
+
+```bash
+openssl rand -base64 32
+```
+
+The root .env file is currently used for the database credentials. For now,
+there are hardcoded passwords for the users. Later on, these will be moved for
+deployment purposes. For now, just set the `APP_DB_USER` and `APP_DB_PASSWORD`
+to whichever user available you want (root, jason, enrique, juandi, juangonz).
+
+Make sure ports 3000 and 8000 are available on your machine. If you have other
+apps running on those ports, stop them. Start docker and then run the following
+command to start the application:
 
 ```bash
 docker compose up --build
@@ -61,12 +82,25 @@ The frontend will be available at <http://localhost:3000> and the backend at
 <http://localhost:8000>. The backend only exposes the API endpoints to the
 frontend.
 
-##### Admin view
+The database data is persisted in a Docker volume, so you can stop and start the
+containers without losing your data.
+
+Some useful commands for managing the Docker containers are:
+
+```bash
+docker compose up -d --build            # start in the background
+docker compose logs -f <container-name> # follow the logs of one service
+docker compose down                     # stop everything, keeps the database data
+docker compose down -v                  # stop everything and delete the database data
+```
+
+#### Admin view
 
 In the application, there are client and admin users. Admin users must be
-created directly in the running environment. Follow the client view instructions to start the application, then create an admin user using the following instructions.
+created directly in the running environment. To create an admin user follow
+the following instructions.
 
-Inside a terminal in the project root, copy the following command, replace
+Inside another terminal in the project root, copy the following command, replace
 the placeholders with the actual values (make sure the password is at least 8
 characters long) and run it:
 
@@ -89,96 +123,31 @@ right-clicking and selecting "Inspect" or "Inspect Element").
 3. In the console, copy the next command, replace the placeholder values with the
 actual credentials of the admin user you created earlier and run it:
 
-```javascript
-await fetch('http://localhost:8000/api/v1/auth/login', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    username: '<username>',
-    password: '<password>'
-  }).then((r) => r.json());
-})
-```
+   ```javascript
+   await fetch('http://localhost:8000/api/v1/auth/login', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     credentials: "include",
+     body: JSON.stringify({ username: '<username>', password: '<password>' })
+   }).then((r) => r.json());
+   ```
 
 This command will send a login request to the backend and return a JSON response
 containing the authentication confirmation. The response should look like this:
 
 ```json
 {
-  user: {
-    username,
-    email,
-    role
+  "user": {
+    "username": "<username>",
+    "email": "<email>",
+    "role": "admin"
   }
 }
 ```
 
 Refresh the page and you will be logged in as an admin user.
 
-#### Development
-
-Clone the repository and switch to the `develop` branch:
-
-```bash
-git clone https://github.com/Jason-Montenegro/ecommerce-industria.git
-cd ecommerce-industria
-git switch develop
-```
-
-Install the dependencies for the root, frontend, and backend:
-
-```bash
-npm install
-npm install --prefix frontend
-npm install --prefix backend
-```
-
-Create your env files from the examples:
-
-```
-cp .env.example .env
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
-```
-
-The backend .env file requires a `JWT_SECRET` variable. You can generate a
-random secret with the following command:
-
-```bash
-openssl rand -base64 32
-```
-
-The root .env file is currently used for the database credentials. For now,
-there are hardcoded passwords for the users. Later on, these will be moved for
-deployment purposes. For now, just set the `APP_DB_USER` and `APP_DB_PASSWORD`
-to whichever user available you want (root, jason, enrique, juandi, juangonz).
-
-Start docker and then run the following command to start the application:
-
-```bash
-docker compose up --build -d
-```
-
-Now you have:
-
-- Frontend: <http://localhost:3000>
-- Backend: <http://localhost:8000>
-
-The backend only exposes the API endpoints to the frontend.
-
-##### Useful commands for development
-
-The database data is persisted in a Docker volume, so you can stop and start the
-containers without losing your data.
-
-```
-docker compose up -d --build            # start in the background
-docker compose logs -f <container-name> # follow the logs of one service
-docker compose down                     # stop everything, keeps the database data
-docker compose down -v                  # stop everything and delete the database data
-```
+### Development workflow
 
 Create a new branch for your feature work:
 
@@ -230,6 +199,18 @@ person before merging. After merging, delete the feature branch.
     ├── Dockerfile
     └── .env.example        # backend port (copy to .env)
 ```
+
+## AI usage
+
+Claude was used as a support tool to learn and clarify Vue and TypeScript
+concepts during the development of the project. It also helped resolve
+questions about errors and conflicts, explore improvements to the CSS design of
+the pages, and suggest slogans for the store. The brand logo was created with
+the help of Claude. In addition, general recommendations were consulted on
+libraries for securely storing passwords.
+
+Claude's answers and suggestions were reviewed before being applied, and the team
+made the final decisions for the project.
 
 ## Contributors
 
