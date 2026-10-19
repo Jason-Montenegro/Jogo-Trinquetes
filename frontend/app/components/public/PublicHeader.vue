@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { storeAccountLinks } from "@/utils/storeNavigation";
 const mobileMenuId = "public-mobile-menu";
 
 const isMenuOpen = ref(false);
@@ -36,6 +37,17 @@ function closeMenu() {
         class="public-header__search public-header__search--desktop"
         placeholder="Buscar videojuegos, Legos o Trading Cards…"
       />
+
+      <nav
+        class="public-header__nav"
+        aria-label="Navegación de gestión de usuario"
+      >
+        <ul class="public-header__links featured">
+          <li v-for="link in storeAccountLinks" :key="link.href">
+            <NuxtLink :to="link.href">{{ link.label }}</NuxtLink>
+          </li>
+        </ul>
+      </nav>
 
       <button
         ref="menuButton"
@@ -105,6 +117,15 @@ function closeMenu() {
 .public-header__links a:hover,
 .public-header__links a.router-link-exact-active {
   color: var(--jogo-purple);
+}
+
+.featured a {
+  color: var(--jogo-purple);
+
+  &:hover,
+  &.router-link-exact-active {
+    color: var(--jogo-text);
+  }
 }
 
 .public-header__search--desktop {

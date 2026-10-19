@@ -6,6 +6,11 @@ export const storeLinks = [
   { href: "/sobre-nosotros", label: "Sobre nosotros" },
 ];
 
+export const storeAccountLinks = [
+  { href: "/login", label: "Iniciar sesion" },
+  { href: "/register", label: "Crear cuenta" },
+];
+
 export const storeCategories = [
   { label: "Videojuegos", slug: "videojuegos" },
   { label: "Legos", slug: "legos" },

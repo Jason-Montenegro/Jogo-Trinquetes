@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { storeAccountLinks } from "@/utils/storeNavigation";
 const props = defineProps<{
   id: string;
   open: boolean;
@@ -67,7 +68,10 @@ function close() {
 
         <nav aria-label="Navegación principal">
           <ul class="mobile-menu__list">
-            <li v-for="link in storeLinks" :key="link.href">
+            <li
+              v-for="link in [...storeLinks, ...storeAccountLinks]"
+              :key="link.href"
+            >
               <NuxtLink
                 class="mobile-menu__link"
                 :to="link.href"
@@ -127,6 +131,7 @@ function close() {
 
 .mobile-menu__header {
   display: flex;
+  justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-5);
 }
