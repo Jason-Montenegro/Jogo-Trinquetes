@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { storeAccountLinks } from "@/utils/storeNavigation";
 const mobileMenuId = "public-mobile-menu";
 
 const isMenuOpen = ref(false);
@@ -13,6 +12,8 @@ function closeMenu() {
   isMenuOpen.value = false;
   menuButton.value?.focus();
 }
+
+const headerAuthLinks = useAccountLinks();
 </script>
 
 <template>
@@ -43,7 +44,7 @@ function closeMenu() {
         aria-label="Navegación de gestión de usuario"
       >
         <ul class="public-header__links featured">
-          <li v-for="link in storeAccountLinks" :key="link.href">
+          <li v-for="link in headerAuthLinks" :key="link.href">
             <NuxtLink :to="link.href">{{ link.label }}</NuxtLink>
           </li>
         </ul>

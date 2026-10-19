@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { storeAccountLinks } from "@/utils/storeNavigation";
 const props = defineProps<{
   id: string;
   open: boolean;
@@ -12,6 +11,7 @@ const emit = defineEmits<{
 const titleId = useId();
 const categoriesId = useId();
 const closeButton = ref<HTMLButtonElement | null>(null);
+const accountLinks = useAccountLinks();
 
 watch(
   () => props.open,
@@ -69,7 +69,7 @@ function close() {
         <nav aria-label="Navegación principal">
           <ul class="mobile-menu__list">
             <li
-              v-for="link in [...storeLinks, ...storeAccountLinks]"
+              v-for="link in [...storeLinks, ...accountLinks]"
               :key="link.href"
             >
               <NuxtLink

@@ -1,9 +1,21 @@
 <script setup lang="ts">
-type CurrentUser = ApiAuthLoginResponse["user"];
+const auth = useAuthActions();
 
-const currentUser = ref<CurrentUser | null>(null);
-const setCurrentUser = (userData: CurrentUser) => {
-  currentUser.value = { ...userData };
+const { data: currentUser } = await useAsyncData(
+  "current-user",
+  async () => {
+    try {
+      const { user } = await auth.getSession();
+      return user;
+    } catch {
+      return null; // no current session
+    }
+  },
+  { default: () => null },
+);
+
+const setCurrentUser = (userData: CurrentUser | null) => {
+  currentUser.value = userData ? { ...userData } : null;
 };
 
 provide(PROVIDE_CURRENT_USER_KEY, { currentUser, setCurrentUser });
