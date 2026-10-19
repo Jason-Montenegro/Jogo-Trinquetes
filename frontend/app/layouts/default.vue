@@ -1,3 +1,14 @@
+<script setup lang="ts">
+type CurrentUser = ApiAuthLoginResponse["user"];
+
+const currentUser = ref<CurrentUser | null>(null);
+const setCurrentUser = (userData: CurrentUser) => {
+  currentUser.value = { ...userData };
+};
+
+provide(PROVIDE_CURRENT_USER_KEY, { currentUser, setCurrentUser });
+</script>
+
 <template>
   <div class="public-layout">
     <PublicHeader />
