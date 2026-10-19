@@ -1,7 +1,12 @@
 import express from "express";
 import { Router } from "express";
 
-import { getSession, login, logout } from "../controllers/AuthController.ts";
+import {
+  getSession,
+  login,
+  logout,
+  signup,
+} from "../controllers/AuthController.ts";
 
 /*
 Auth routes. All public, no session needed to call them.
@@ -54,5 +59,28 @@ Side effects: clears the cookie and invalidates the session token.
               token is valid again until it expires.
 */
 AuthRouter.post("/logout", logout);
+
+/*
+POST /api/v1/auth/signup
+
+Signs up a new client user.
+
+Receives (JSON body):
+{
+  username: string, // required
+  email: string, // required
+  password: string, // required
+  fullName: string, // required
+  legalId: string, // required
+  phoneNumber: string, // required
+}
+
+Returns 201: { user: { username, email, role } }, role is always "client"
+         and sets the "session" cookie (httpOnly, sameSite=lax, 8 hours), so the new client is logged in.
+Errors: 400 INVALID_DATA (with "fields", e.g. ["email", "legalId"]) when a field is missing or invalid.
+        409 CONFLICT when the username, email or legal id is already registered.
+Side effects: creates the user and client rows (category "regular"), a session and sets the session cookie.
+*/
+AuthRouter.post("/signup", signup);
 
 export default AuthRouter;

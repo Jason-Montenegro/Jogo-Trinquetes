@@ -1,14 +1,16 @@
 import UserRepository from "../repositories/UserRepository.ts";
 import Password from "../models/Password.ts";
 import SessionToken, { type SessionUser } from "../models/SessionToken.ts";
-import { type User } from "../models/Client.ts";
-import LoginData from "../dtos/LoginData.ts";
+import { type Client } from "../models/Client.ts";
+import { type User } from "../models/User.ts";
 import UserData from "../dtos/UserData.ts";
+import ClientData from "../dtos/ClientData.ts";
 import {
   InvalidCredentialsError,
   InvalidUserDataError,
   NotAuthenticatedError,
   UserAlreadyExistsError,
+  InvalidClientDataError,
 } from "../errors/AuthErrors.ts";
 
 // compared against when the user does not exist, so both cases take the same time
@@ -22,10 +24,10 @@ const toSessionUser = (user: User): SessionUser => ({
 
 const AuthService = {
   login: async (
-    loginData: LoginData,
+    loginData: UserData,
   ): Promise<{ token: string; user: SessionUser }> => {
-    if (loginData.missingFields.length > 0)
-      throw new InvalidUserDataError(loginData.missingFields);
+    if (loginData.invalidFields.length > 0)
+      throw new InvalidUserDataError(loginData.invalidFields);
 
     const user = await UserRepository.findByLogin(loginData.username!);
     const passwordMatches = await Password.verify(
@@ -63,6 +65,37 @@ const AuthService = {
       email: userData.email,
       passwordHash: await Password.hash(userData.password),
     });
+  },
+
+  signupClient: async (clientData: ClientData): Promise<Client> => {
+    if (clientData.invalidFields.length > 0)
+      throw new InvalidClientDataError(clientData.invalidFields);
+
+    if (
+      await UserRepository.exists(
+        clientData.userData.username,
+        clientData.userData.email,
+      )
+    )
+      throw new UserAlreadyExistsError();
+
+    await UserRepository.createClient({
+      username: clientData.userData.username,
+      email: clientData.userData.email,
+      passwordHash: await Password.hash(clientData.userData.password),
+      fullName: clientData.fullName,
+      phoneNumber: clientData.phoneNumber,
+      legalId: clientData.legalId,
+    });
+
+    return {
+      username: clientData.userData.username,
+      email: clientData.userData.email,
+      legalId: clientData.legalId,
+      fullName: clientData.fullName,
+      phoneNumber: clientData.phoneNumber,
+      categoryName: "regular",
+    };
   },
 };
 

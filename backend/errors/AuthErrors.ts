@@ -25,6 +25,15 @@ export class InvalidUserDataError extends Error {
   }
 }
 
+export class InvalidClientDataError extends Error {
+  public readonly invalidFields: string[];
+
+  constructor(invalidFields: string[]) {
+    super(`Missing or invalid client data: ${invalidFields.join(", ")}`);
+    this.invalidFields = invalidFields;
+  }
+}
+
 export class UserAlreadyExistsError extends Error {
   constructor() {
     super("A user with that username or email already exists");

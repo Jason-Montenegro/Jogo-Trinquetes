@@ -18,6 +18,9 @@ SELECT format('ALTER USER %I WITH PASSWORD %L', 'enrique', :'enrique_pass') \gex
 SELECT format('CREATE USER %I', :'app_user') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app_user') \gexec
 SELECT format('ALTER USER %I WITH PASSWORD %L', :'app_user', :'app_pass') \gexec
 
+-- categorías de cliente (el registro asigna 'regular')
+INSERT INTO categoria_cliente VALUES ('regular'), ('frecuente') ON CONFLICT DO NOTHING;
+
 -- permisos
 GRANT CONNECT ON DATABASE :"db_name" TO :"app_user", jason, juangonz, juandi, enrique;
 GRANT USAGE ON SCHEMA public TO :"app_user", jason, juangonz, juandi, enrique;

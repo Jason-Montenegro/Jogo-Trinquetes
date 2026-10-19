@@ -1,8 +1,8 @@
 import { db } from "../db/index.ts";
 import { eq, or, sql, type SQL } from "drizzle-orm";
 
-import { administrador, usuario } from "../db/schema.ts";
-import { type User } from "../models/Client.ts";
+import { administrador, usuario, cliente } from "../db/schema.ts";
+import { type User } from "../models/User.ts";
 
 // passwords are hashed once stored
 const findOneWhere = async (where: SQL | undefined): Promise<User | null> => {
@@ -59,6 +59,32 @@ const UserRepository = {
         contrasena: user.passwordHash,
       });
       await tx.insert(administrador).values({ nombreUsuario: user.username });
+    });
+  },
+
+  createClient: async (user: {
+    username: string;
+    passwordHash: string;
+    email: string;
+    fullName: string;
+    phoneNumber: string;
+    legalId: string;
+  }): Promise<void> => {
+    await db.transaction(async (tx) => {
+      // insert in the user table
+      await tx.insert(usuario).values({
+        nombreUsuario: user.username,
+        correo: user.email,
+        contrasena: user.passwordHash,
+      });
+      // insert in the cliente table
+      await tx.insert(cliente).values({
+        nombreUsuario: user.username,
+        identificacion: user.legalId,
+        nombreCompleto: user.fullName,
+        telefono: user.phoneNumber,
+        nombreCategoriaCliente: "regular",
+      });
     });
   },
 };

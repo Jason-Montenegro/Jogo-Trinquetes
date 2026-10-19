@@ -15,6 +15,7 @@ import {
   NotAdminError,
   NotAuthenticatedError,
   UserAlreadyExistsError,
+  InvalidClientDataError,
 } from "./AuthErrors.ts";
 import { MAX_IMAGE_SIZE_MB } from "../models/ProductImage.ts";
 
@@ -67,7 +68,8 @@ export const handleError = (error: unknown, res: Response) => {
   if (
     error instanceof InvalidQueryError ||
     error instanceof InvalidImageError ||
-    error instanceof InvalidUserDataError
+    error instanceof InvalidUserDataError ||
+    error instanceof InvalidClientDataError
   ) {
     return sendError(
       res,
