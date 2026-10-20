@@ -5,6 +5,7 @@ import type { AdminProductFilters } from "~/components/admin/products/AdminProdu
 definePageMeta({
   layout: "admin",
   name: "AdminProducts",
+  middleware: "admin",
 });
 
 const DESKTOP_PAGE_SIZE = 12;

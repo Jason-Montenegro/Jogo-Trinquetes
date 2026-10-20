@@ -1,24 +1,5 @@
 <script setup lang="ts">
-const auth = useAuthActions();
-
-const { data: currentUser } = await useAsyncData(
-  "current-user",
-  async () => {
-    try {
-      const { user } = await auth.getSession();
-      return user;
-    } catch {
-      return null; // no current session
-    }
-  },
-  { default: () => null },
-);
-
-const setCurrentUser = (userData: CurrentUser | null) => {
-  currentUser.value = userData ? { ...userData } : null;
-};
-
-provide(PROVIDE_CURRENT_USER_KEY, { currentUser, setCurrentUser });
+await useCurrentUser().fetchCurrentUser();
 </script>
 
 <template>

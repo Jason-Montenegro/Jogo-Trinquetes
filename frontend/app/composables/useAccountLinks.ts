@@ -1,6 +1,6 @@
 // Account links for the header and mobile menu, based on who is logged in.
 export function useAccountLinks() {
-  const { currentUser } = inject(PROVIDE_CURRENT_USER_KEY)!;
+  const { currentUser } = useCurrentUser();
 
   return computed(() => {
     if (!currentUser.value) return storeAuthLinks;

@@ -15,7 +15,7 @@ const formData = ref({
   password: "",
 });
 
-const { currentUser, setCurrentUser } = inject(PROVIDE_CURRENT_USER_KEY)!;
+const { currentUser, setCurrentUser } = useCurrentUser();
 const auth = useAuthActions();
 const router = useRouter();
 

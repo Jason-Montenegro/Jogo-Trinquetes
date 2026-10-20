@@ -4,6 +4,7 @@ import type { AdminProductInput } from "~/data/adminProducts";
 definePageMeta({
   layout: "admin",
   name: "AdminProductsEdit",
+  middleware: "admin",
 });
 
 const products = useAdminProducts();

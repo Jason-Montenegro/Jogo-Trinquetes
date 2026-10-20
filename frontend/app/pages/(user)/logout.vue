@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { setCurrentUser } = inject(PROVIDE_CURRENT_USER_KEY)!;
+const { setCurrentUser } = useCurrentUser();
 const auth = useAuthActions();
 const router = useRouter();
 
