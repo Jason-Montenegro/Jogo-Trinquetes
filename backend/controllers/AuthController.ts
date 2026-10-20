@@ -1,7 +1,7 @@
 import { type CookieOptions, type Request, type Response } from "express";
 
 import AuthService from "../services/AuthService.ts";
-import UserData from "../dtos/UserData.ts";
+import LoginData from "../dtos/LoginData.ts";
 import {
   SESSION_COOKIE,
   SESSION_DURATION_SECONDS,
@@ -18,9 +18,8 @@ const sessionCookieOptions: CookieOptions = {
 
 const login = async (req: Request, res: Response) => {
   try {
-    const body = req.body as { username: string; password: string };
     const { token, user } = await AuthService.login(
-      new UserData(body.username, body.username, body.password),
+      new LoginData(req.body?.username, req.body?.password),
     );
     res.cookie(SESSION_COOKIE, token, {
       ...sessionCookieOptions,
@@ -62,11 +61,7 @@ const signup = async (req: Request, res: Response) => {
 
     // log the user in
     const { token, user } = await AuthService.login(
-      new UserData(
-        clientData.userData.username,
-        clientData.userData.email,
-        clientData.userData.password,
-      ),
+      new LoginData(clientData.userData.username, clientData.userData.password),
     );
     res.cookie(SESSION_COOKIE, token, {
       ...sessionCookieOptions,

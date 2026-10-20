@@ -20,20 +20,21 @@ const auth = useAuthActions();
 const router = useRouter();
 
 const handleSubmit = async () => {
-  // check that the fields from the form are filled
   errorMessage.value = null;
-  const username = formData.value.username;
-  const password = formData.value.password;
-  console.log(`${username} and ${password}`);
+  if (formData.value.username.trim() === "" || formData.value.password === "") {
+    errorMessage.value = "Ingresa tu usuario o correo y tu contraseña.";
+    return;
+  }
 
   try {
-    const { user } = await auth.login(username, password);
+    const { user } = await auth.login(
+      formData.value.username,
+      formData.value.password,
+    );
     setCurrentUser(user);
     router.push("/");
   } catch (error) {
-    const data = (error as { data?: ApiAuthError }).data;
-    errorMessage.value =
-      data?.error.message ?? "El usuario o la contraseña son incorrectos.";
+    errorMessage.value = authErrorFrom(error).message;
   }
 };
 </script>

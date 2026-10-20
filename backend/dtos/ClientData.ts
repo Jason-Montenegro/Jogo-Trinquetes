@@ -11,6 +11,8 @@ const LEGAL_ID_PATTERN = new RegExp(
 );
 // 8 digits, no country code, costa rican pattern
 const PHONE_NUMBER_PATTERN = /^[245678]\d{7}$/;
+// cliente.nombre_completo is varchar(150)
+const MAX_FULL_NAME_LENGTH = 150;
 
 export default class ClientData {
   public readonly userData: UserData;
@@ -39,7 +41,8 @@ export default class ClientData {
       typeof phoneNumber === "string" ? phoneNumber.trim() : "";
 
     // field names match the request body keys so the frontend can map them to inputs
-    if (this.fullName === "") this.invalidFields.push("fullName");
+    if (this.fullName === "" || this.fullName.length > MAX_FULL_NAME_LENGTH)
+      this.invalidFields.push("fullName");
     if (!LEGAL_ID_PATTERN.test(this.legalId))
       this.invalidFields.push("legalId");
     if (!PHONE_NUMBER_PATTERN.test(this.phoneNumber))

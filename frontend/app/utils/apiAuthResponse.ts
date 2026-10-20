@@ -10,10 +10,6 @@ export interface ApiAuthError {
   error: {
     type: string;
     message: string;
-    fields?: [string];
+    fields?: string[];
   };
-}
-
-export interface ApiAuthLogoutResponse {
-  message: string;
 }

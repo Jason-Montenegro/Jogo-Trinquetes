@@ -4,6 +4,7 @@ import SessionToken, { type SessionUser } from "../models/SessionToken.ts";
 import { type Client } from "../models/Client.ts";
 import { type User } from "../models/User.ts";
 import UserData from "../dtos/UserData.ts";
+import LoginData from "../dtos/LoginData.ts";
 import ClientData from "../dtos/ClientData.ts";
 import {
   InvalidCredentialsError,
@@ -24,14 +25,14 @@ const toSessionUser = (user: User): SessionUser => ({
 
 const AuthService = {
   login: async (
-    loginData: UserData,
+    loginData: LoginData,
   ): Promise<{ token: string; user: SessionUser }> => {
     if (loginData.invalidFields.length > 0)
       throw new InvalidUserDataError(loginData.invalidFields);
 
-    const user = await UserRepository.findByLogin(loginData.username!);
+    const user = await UserRepository.findByLogin(loginData.login);
     const passwordMatches = await Password.verify(
-      loginData.password!,
+      loginData.password,
       user?.password ?? (await dummyHash),
     );
     if (!user || !passwordMatches) throw new InvalidCredentialsError();
