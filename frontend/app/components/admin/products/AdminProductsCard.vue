@@ -11,6 +11,10 @@ defineEmits<{
 }>();
 
 const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
+const detailRoute = computed(() => ({
+  name: "AdminProductDetail",
+  params: { id: props.product.id },
+}));
 </script>
 
 <template>
@@ -24,7 +28,13 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
         </span>
       </div>
     </div>
-    <h3 class="product-card__name">{{ product.name }}</h3>
+    <!-- The name link is stretched over the whole card (see ::after below),
+         so clicking anywhere opens the detail; the actions sit above it. -->
+    <h3 class="product-card__name">
+      <NuxtLink :to="detailRoute" class="product-card__link">
+        {{ product.name }}
+      </NuxtLink>
+    </h3>
     <p class="product-card__meta">{{ product.sku }}</p>
     <p class="product-card__meta">Existencias: {{ product.stock }}</p>
     <p class="product-card__price">{{ formattedPrice }}</p>
@@ -38,7 +48,7 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
     </p>
     <div class="product-card__actions">
       <NuxtLink
-        :to="{ name: 'AdminProductDetail', params: { id: product.id } }"
+        :to="detailRoute"
         class="product-card__action"
         :aria-label="`Ver ${product.name}`"
       >
@@ -85,6 +95,7 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
 
 <style scoped>
 .product-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 344px;
@@ -92,6 +103,30 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
   background-color: var(--jogo-white);
   border: 1px solid #d9d9d9;
   border-radius: 9px;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.product-card:hover {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
+
+.product-card:has(.product-card__link:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.product-card__link {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+.product-card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
 .product-card__image {
@@ -179,6 +214,8 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
 }
 
 .product-card__actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   gap: 5px;
