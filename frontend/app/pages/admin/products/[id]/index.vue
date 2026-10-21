@@ -160,6 +160,12 @@ const summary = computed(() =>
               <dt>Existencias</dt>
               <dd>{{ product.stock }} unidades</dd>
             </div>
+            <div class="info__field">
+              <dt>Contra pedido</dt>
+              <dd>
+                {{ product.allowsBackToBack ? "Activado" : "Desactivado" }}
+              </dd>
+            </div>
           </dl>
           <p v-if="product.description" class="info__description">
             {{ product.description }}
