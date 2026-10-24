@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({
   name: "Crear cuenta",
+  middleware: "guest",
 });
 
 useHead({

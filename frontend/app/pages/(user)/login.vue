@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({
   name: "Iniciar sesión",
+  middleware: "guest",
 });
 
 useHead({
