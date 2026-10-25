@@ -1,117 +1,93 @@
 <script lang="ts" setup>
-import { ADMIN_ORDERS, ADMIN_ORDER_STATUS_LABELS } from "~/data/adminOrders";
+import { ADMIN_ORDER_STATUS_LABELS, type AdminOrder } from "~/data/adminOrders";
 
-definePageMeta({
-  layout: "admin",
-  name: "AdminOrderDetail",
-  middleware: "admin",
-});
+// Compartido por detalle y modificar pedido.
+const props = defineProps<{
+  title: string;
+  order: AdminOrder;
+}>();
 
-const route = useRoute();
-const order = computed(() =>
-  ADMIN_ORDERS.find((o) => o.trackingNumber === route.params.id),
-);
-
-const productsTotal = computed(
-  () => order.value?.items.reduce((sum, item) => sum + item.subtotal, 0) ?? 0,
-);
-
-// entregados y cancelados ya no se modifican
-const isLocked = computed(
-  () =>
-    order.value?.status === "delivered" || order.value?.status === "cancelled",
+const productsTotal = computed(() =>
+  props.order.items.reduce((sum, item) => sum + item.subtotal, 0),
 );
 </script>
 
 <template>
   <div class="order-detail">
-    <h2 class="order-detail__title">Detalle del pedido</h2>
+    <h2 class="order-detail__title">{{ title }}</h2>
 
-    <p v-if="!order" class="order-detail__not-found">
-      No encontramos este pedido.
-    </p>
+    <div class="order-detail__heading">
+      <p class="order-detail__number">{{ order.trackingNumber }}</p>
+      <span class="order-detail__status">
+        {{ ADMIN_ORDER_STATUS_LABELS[order.status] }}
+      </span>
+    </div>
 
-    <template v-else>
-      <div class="order-detail__heading">
-        <p class="order-detail__number">{{ order.trackingNumber }}</p>
-        <span class="order-detail__status">
-          {{ ADMIN_ORDER_STATUS_LABELS[order.status] }}
-        </span>
-      </div>
-
-      <div class="order-detail__panels">
-        <section class="panel panel--data" aria-labelledby="order-data-title">
-          <h3 id="order-data-title" class="panel__title">Datos del pedido</h3>
-          <div class="field field--customer">
-            <p class="field__label">Cliente</p>
-            <p class="field__customer-name">{{ order.customerName }}</p>
-            <p class="field__customer-email">{{ order.customerEmail }}</p>
-          </div>
-          <hr class="panel__separator" />
-          <div class="field">
-            <p class="field__label">Fecha de solicitud</p>
-            <p class="field__value">{{ order.orderDate }}</p>
-          </div>
+    <div class="order-detail__panels">
+      <section class="panel panel--data" aria-labelledby="order-data-title">
+        <h3 id="order-data-title" class="panel__title">Datos del pedido</h3>
+        <div class="field field--customer">
+          <p class="field__label">Cliente</p>
+          <p class="field__customer-name">{{ order.customerName }}</p>
+          <p class="field__customer-email">{{ order.customerEmail }}</p>
+        </div>
+        <hr class="panel__separator" />
+        <div class="field">
+          <p class="field__label">Fecha de solicitud</p>
+          <p class="field__value">{{ order.orderDate }}</p>
+        </div>
+        <slot name="fields">
           <div class="field">
             <p class="field__label">Fecha de entrega</p>
             <p class="field__value">
               {{ order.deliveryDate ?? "Sin registrar" }}
             </p>
           </div>
-          <hr class="panel__separator" />
-          <div class="field">
-            <p class="field__label">Dirección de entrega</p>
-            <p class="field__value">
-              <template v-for="(line, index) in order.address" :key="index">
-                <br v-if="index > 0" />{{ line }}
-              </template>
-            </p>
-          </div>
-        </section>
+        </slot>
+        <hr class="panel__separator" />
+        <div class="field">
+          <p class="field__label">Dirección de entrega</p>
+          <p class="field__value">
+            <template v-for="(line, index) in order.address" :key="index">
+              <br v-if="index > 0" />{{ line }}
+            </template>
+          </p>
+        </div>
+      </section>
 
-        <section
-          class="panel panel--summary"
-          aria-labelledby="order-products-title"
-        >
-          <h3 id="order-products-title" class="panel__title">
-            Productos del pedido
-          </h3>
-          <AdminOrdersProductRow
-            v-for="item in order.items"
-            :key="item.name"
-            :item="item"
-          />
-          <hr class="panel__separator" />
-          <div class="summary-row">
-            <p class="summary-row__label">Productos</p>
-            <p class="summary-row__value">{{ formatPrice(productsTotal) }}</p>
-          </div>
-          <div class="summary-row">
-            <p class="summary-row__label">IVA del 13 %</p>
-            <p class="summary-row__value">Incluido</p>
-          </div>
-          <hr class="panel__separator" />
-          <div class="summary-row summary-row--total">
-            <p class="summary-row__label">Total</p>
-            <p class="summary-row__value">{{ formatPrice(order.total) }}</p>
-          </div>
-          <p class="panel__note">{{ order.paymentMethod }}</p>
-        </section>
-      </div>
+      <section
+        class="panel panel--summary"
+        aria-labelledby="order-products-title"
+      >
+        <h3 id="order-products-title" class="panel__title">
+          Productos del pedido
+        </h3>
+        <AdminOrdersProductRow
+          v-for="item in order.items"
+          :key="item.name"
+          :item="item"
+        />
+        <hr class="panel__separator" />
+        <div class="summary-row">
+          <p class="summary-row__label">Productos</p>
+          <p class="summary-row__value">{{ formatPrice(productsTotal) }}</p>
+        </div>
+        <div class="summary-row">
+          <p class="summary-row__label">IVA del 13 %</p>
+          <p class="summary-row__value">Incluido</p>
+        </div>
+        <hr class="panel__separator" />
+        <div class="summary-row summary-row--total">
+          <p class="summary-row__label">Total</p>
+          <p class="summary-row__value">{{ formatPrice(order.total) }}</p>
+        </div>
+        <p class="panel__note">{{ order.paymentMethod }}</p>
+      </section>
+    </div>
 
-      <div class="actions">
-        <NuxtLink
-          v-if="!isLocked"
-          :to="`/admin/orders/${order.trackingNumber}/edit`"
-          class="actions__primary"
-        >
-          Modificar pedido
-        </NuxtLink>
-        <NuxtLink :to="{ name: 'AdminOrders' }" class="actions__secondary">
-          Volver a pedidos
-        </NuxtLink>
-      </div>
-    </template>
+    <div class="actions">
+      <slot name="actions" />
+    </div>
   </div>
 </template>
 
@@ -128,10 +104,6 @@ const isLocked = computed(
   font-size: 28px;
   font-weight: var(--font-weight-bold);
   color: var(--jogo-ink-purple);
-}
-
-.order-detail__not-found {
-  color: var(--jogo-muted);
 }
 
 .order-detail__heading {
@@ -273,38 +245,41 @@ const isLocked = computed(
   gap: var(--space-3);
 }
 
-.actions__primary,
-.actions__secondary {
+.actions :slotted(.actions__primary),
+.actions :slotted(.actions__secondary) {
   display: block;
   padding: var(--space-3);
   border-radius: var(--radius-md);
+  font: inherit;
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   line-height: 1.4;
   text-align: center;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.actions__primary {
+.actions :slotted(.actions__primary) {
   width: 228px;
   background-color: var(--jogo-purple);
   border: 1px solid var(--jogo-purple);
   color: var(--jogo-white);
 }
 
-.actions__secondary {
-  width: 180px;
+.actions :slotted(.actions__secondary) {
+  min-width: 136px;
+  padding-inline: var(--space-5);
   background-color: var(--jogo-white);
   border: 1px solid var(--jogo-border);
   color: var(--jogo-purple);
 }
 
-.actions__secondary:hover {
+.actions :slotted(.actions__secondary:hover) {
   background-color: var(--jogo-surface);
 }
 
-.actions__primary:focus-visible,
-.actions__secondary:focus-visible {
+.actions :slotted(.actions__primary:focus-visible),
+.actions :slotted(.actions__secondary:focus-visible) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -331,8 +306,8 @@ const isLocked = computed(
     flex-direction: column;
   }
 
-  .actions__primary,
-  .actions__secondary {
+  .actions :slotted(.actions__primary),
+  .actions :slotted(.actions__secondary) {
     width: 100%;
   }
 }

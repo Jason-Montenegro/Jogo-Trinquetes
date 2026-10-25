@@ -29,6 +29,10 @@ export interface AdminOrder {
   paymentMethod: string;
 }
 
+// entregados y cancelados ya no se modifican
+export const isOrderLocked = (order: AdminOrder) =>
+  order.status === "delivered" || order.status === "cancelled";
+
 // ejemplos preliminares
 export const ADMIN_ORDERS: AdminOrder[] = [
   {
