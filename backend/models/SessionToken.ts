@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import { randomUUID } from "node:crypto";
 
-import { type User } from "./Client.ts";
+import { type User } from "./User.ts";
 
 export const SESSION_COOKIE = "session";
 export const SESSION_DURATION_SECONDS = 8 * 60 * 60; // 8 hours

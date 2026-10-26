@@ -1,32 +1,29 @@
-export class InvalidCredentialsError extends Error {
+import AppError from "./AppError.ts";
+
+export class NotAdminError extends AppError {
   constructor() {
-    super("Invalid username or password");
+    super("NOT_ADMIN", "User is not an admin", 403);
   }
 }
 
-export class NotAuthenticatedError extends Error {
+export class InvalidCredentialsError extends AppError {
   constructor() {
-    super("Authentication required");
+    super("INVALID_CREDENTIALS", "Invalid username or password", 401);
   }
 }
 
-export class NotAdminError extends Error {
+export class NotAuthenticatedError extends AppError {
   constructor() {
-    super("Administrator permissions required");
+    super("NOT_AUTHENTICATED", "Authentication required", 401);
   }
 }
 
-export class InvalidUserDataError extends Error {
-  public readonly invalidFields: string[];
-
-  constructor(invalidFields: string[]) {
-    super(`Missing or invalid user data: ${invalidFields.join(", ")}`);
-    this.invalidFields = invalidFields;
-  }
-}
-
-export class UserAlreadyExistsError extends Error {
-  constructor() {
-    super("A user with that username or email already exists");
+export class UserAlreadyExistsError extends AppError {
+  constructor(username: string) {
+    super(
+      "USER_ALREADY_EXISTS",
+      `A user with that username already exists: ${username}`,
+      409,
+    );
   }
 }

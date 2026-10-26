@@ -1,3 +1,7 @@
+<script setup lang="ts">
+await useCurrentUser().fetchCurrentUser();
+</script>
+
 <template>
   <div class="public-layout">
     <PublicHeader />

@@ -1,11 +1,23 @@
 import express from "express";
 import { Router } from "express";
 
-import { getSession, login, logout } from "../controllers/AuthController.ts";
+import {
+  getSession,
+  login,
+  logout,
+  signup,
+} from "../controllers/AuthController.ts";
 
 /*
 Auth routes. All public, no session needed to call them.
 Sessions live in an httpOnly cookie named "session".
+
+Every error response has the shape:
+{ error: { code, message, errors?: [{ code, message }] } }
+- code is a stable identifier (e.g. "INVALID_CREDENTIALS"), the frontend maps it to a Spanish message
+- message is English and meant for logs, never shown to the user
+- errors only comes with code VALIDATION_FAILED (400) and lists every invalid field, one entry each
+Errors on every route: 400 MALFORMED_JSON for an unparseable JSON body, 500 INTERNAL_ERROR for unexpected failures.
 */
 const AuthRouter: Router = Router();
 
@@ -24,8 +36,10 @@ Receives (JSON body):
 
 Returns 200: { user: { username, email, role } }, role is "admin" | "client"
          and sets the "session" cookie (httpOnly, sameSite=lax, 8 hours).
-Errors: 400 INVALID_DATA (with "fields": ["username"] or ["password"]) when a field is missing or empty.
-        401 UNAUTHENTICATED ("Invalid username or password") for wrong credentials.
+Errors: 400 VALIDATION_FAILED, errors has INVALID_LOGIN_USERNAME and/or INVALID_LOGIN_PASSWORD
+            when a field is missing, empty or malformed (the login must look like a valid username or email,
+            password max 128 chars).
+        401 INVALID_CREDENTIALS for an unknown user or a wrong password (same response for both).
 Side effects: creates a session and sets the session cookie.
 */
 AuthRouter.post("/login", login);
@@ -37,7 +51,7 @@ Checks whether the caller is still logged in. Use when loading the app.
 
 Receives: the session cookie as a header (no body).
 Returns 200: { user: { username, email, role } }
-Errors: 401 UNAUTHENTICATED if there is no valid session.
+Errors: 401 NOT_AUTHENTICATED if there is no valid session (missing, expired, logged out or the user no longer exists).
 Side effects: none (read only).
 */
 AuthRouter.get("/session", getSession);
@@ -54,5 +68,32 @@ Side effects: clears the cookie and invalidates the session token.
               token is valid again until it expires.
 */
 AuthRouter.post("/logout", logout);
+
+/*
+POST /api/v1/auth/signup
+
+Signs up a new client user.
+
+Receives (JSON body):
+{
+  username: string, // required, 3-30 chars: letters, digits, '.', '-', '_'
+                    // no consecutive symbols, cannot start or end with a symbol
+  email: string, // required, valid email, max 254 chars
+  password: string, // required, 8-128 chars, not only spaces, not a common password
+  fullName: string, // required, at least two words of letters, max 150 chars
+  legalId: string, // required, cédula (9 digits), DIMEX (11-12 digits) or passport (6-12 letters/digits),
+                   // dashes are removed before saving
+  phoneNumber: string, // required, 8 digits starting with 2, 4, 5, 6, 7 or 8, spaces and dashes are removed
+}
+
+Returns 201: { user: { username, email, role } }, role is always "client"
+         and sets the "session" cookie (httpOnly, sameSite=lax, 8 hours), so the new client is logged in.
+Errors: 400 VALIDATION_FAILED, errors has one entry per invalid field:
+            INVALID_USERNAME, INVALID_EMAIL, INVALID_PASSWORD, INVALID_FULL_NAME, INVALID_LEGAL_ID, INVALID_PHONE_NUMBER
+        409 USER_ALREADY_EXISTS when the username or email is already registered.
+        409 DUPLICATE_RECORD when the legal id is already registered.
+Side effects: creates the user and client rows (category "regular"), a session and sets the session cookie.
+*/
+AuthRouter.post("/signup", signup);
 
 export default AuthRouter;

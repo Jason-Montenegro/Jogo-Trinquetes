@@ -11,6 +11,7 @@ const emit = defineEmits<{
 const titleId = useId();
 const categoriesId = useId();
 const closeButton = ref<HTMLButtonElement | null>(null);
+const accountLinks = useAccountLinks();
 
 watch(
   () => props.open,
@@ -67,7 +68,10 @@ function close() {
 
         <nav aria-label="Navegación principal">
           <ul class="mobile-menu__list">
-            <li v-for="link in storeLinks" :key="link.href">
+            <li
+              v-for="link in [...storeLinks, ...accountLinks]"
+              :key="link.href"
+            >
               <NuxtLink
                 class="mobile-menu__link"
                 :to="link.href"
@@ -127,6 +131,7 @@ function close() {
 
 .mobile-menu__header {
   display: flex;
+  justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-5);
 }

@@ -6,7 +6,7 @@ import {
   MAX_IMAGE_SIZE,
   PRODUCT_IMAGES_DIR,
 } from "../models/ProductImage.ts";
-import { InvalidImageError } from "../errors/ProductErrors.ts";
+import { InvalidImageError } from "../errors/ImageErrors.ts";
 
 // the stored name is random, so a client cannot choose or overwrite file paths
 const storage = multer.diskStorage({
@@ -24,7 +24,6 @@ const uploadProductImage = multer({
     if (IMAGE_EXTENSION_BY_TYPE[file.mimetype]) return callback(null, true);
     callback(
       new InvalidImageError(
-        ["image"],
         `Image must be one of: ${Object.keys(IMAGE_EXTENSION_BY_TYPE).join(", ")}`,
       ),
     );

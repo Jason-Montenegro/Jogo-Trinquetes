@@ -15,8 +15,14 @@ import { addImage, deleteImage } from "../controllers/ImagesController.ts";
 /*
 Everything under /api/v1/admin needs an admin session.
 
-Returns 401 UNAUTHENTICATED with no session, 403 FORBIDDEN for a non-admin session.
-Errors on every route: 500 INTERNAL for unexpected failures
+Returns 401 NOT_AUTHENTICATED with no valid session, 403 NOT_ADMIN for a non-admin session.
+
+Every error response has the shape:
+{ error: { code, message, errors?: [{ code, message }] } }
+- code is a stable identifier (e.g. "INVALID_CREDENTIALS"), the frontend maps it to a Spanish message
+- message is English and meant for logs, never shown to the user
+- errors only comes with code VALIDATION_FAILED (400) and lists every invalid field, one entry each
+Errors on every route: 400 MALFORMED_JSON for an unparseable JSON body, 500 INTERNAL_ERROR for unexpected failures.
 */
 const AdminRouter: Router = Router();
 
@@ -34,15 +40,17 @@ Receives (query, all optional):
 {
   page: number, // positive integer (default: 1)
   pageSize: number, // positive integer, max 100 (default: 12)
-  search: string, // matches name, internalCode or externalCode (max: 150 chars)
-  category: string, // exact category name, e.g. "Legos"
+  search: string, // matches name, internalCode or externalCode, case-insensitive (max: 150 chars)
+  category: string, // exact category name from GET /api/v1/products/categories, e.g. "Legos"
   status: string, // active | inactive | all (default: active)
   sort: string, // createdAt | name | price | availableQuantity (default: createdAt)
   order: string, // asc | desc (default: desc for createdAt, asc otherwise)
 }
 
 Returns 200: { items: AdminProductView[], total, page, pageSize, totalPages }
-Errors: 400 INVALID_DATA (with "fields") for bad query values.
+Errors: 400 VALIDATION_FAILED, errors has one entry per bad value:
+            INVALID_QUERY_PAGE, INVALID_QUERY_PAGE_SIZE, INVALID_QUERY_SEARCH, INVALID_QUERY_CATEGORY,
+            INVALID_QUERY_STATUS, INVALID_QUERY_SORT, INVALID_QUERY_ORDER
 Side effects: none (read only).
 */
 AdminRouter.get("/products", getProducts);
@@ -54,7 +62,7 @@ Single product by internalCode. Inactive products are returned too.
 
 Receives: id in the URL path (internalCode).
 Returns 200: AdminProductView (includes costs, margin, stock threshold, externalCode, active, createdAt).
-Errors: 404 NOT_FOUND if the code does not exist.
+Errors: 404 UNKNOWN_PRODUCT if the code does not exist.
 Side effects: none (read only).
 */
 AdminRouter.get("/products/:id", getProductById);
@@ -66,22 +74,28 @@ Creates a product and its category assignment in one transaction. New products a
 
 Receives (JSON body):
 {
-  externalCode: string, // required, 1-50 chars
-  category: string, // required, "Video Juegos" | "Legos" | "Trading Cards"
-  name: string, // required, non-empty, max 150 chars
+  category: string, // required, a category name from GET /api/v1/products/categories
+                    // (categories are loaded from the db when the server starts)
+  name: string, // required, max 150 chars, no control characters
   description: string, // required, non-empty
   itemCost: number, // required, 0 to 9,999,999,999.99 (USD)
-  importationCost: number, // required, percentage 0 to 999.99
+  importationCost: number, // required, percentage of itemCost, 0 to 9,999,999,999.99
   profitMargin: number, // required, percentage 0 to 999.99
-  availableQuantity: integer, // required, 0 or more
-  stockThreshold: integer, // required, 0 or more
+  availableQuantity: integer, // required, 0 to 2,147,483,647
+  stockThreshold: integer, // required, 0 to 2,147,483,647
   allowsBackToBack: boolean, // required
-  internalCode: string, // optional, max 50 chars. Generated from category prefix (VJS-, LEG-, TRC-) if omitted
+  externalCode: string, // optional, 1-50 chars: letters, digits, '-', '_'
+  internalCode: string, // optional, 1-50 chars: letters, digits, '-', '_'
+                        // generated from the category abbreviation if omitted, e.g. "LEG-012"
 }
 
 Returns 201: AdminProductView
-Errors: 400 INVALID_DATA (with "fields") for missing or invalid values.
-        409 CONFLICT if internalCode already exists.
+Errors: 400 VALIDATION_FAILED, errors has one entry per invalid field:
+            INVALID_PRODUCT_CATEGORY, INVALID_PRODUCT_NAME, INVALID_PRODUCT_DESCRIPTION, INVALID_PRODUCT_ITEM_COST,
+            INVALID_PRODUCT_IMPORTATION_COST, INVALID_PRODUCT_PROFIT_MARGIN, INVALID_PRODUCT_AVAILABLE_QUANTITY,
+            INVALID_PRODUCT_STOCK_THRESHOLD, INVALID_PRODUCT_ALLOWS_BACK_TO_BACK,
+            INVALID_PRODUCT_EXTERNAL_CODE, INVALID_PRODUCT_INTERNAL_CODE
+        409 PRODUCT_ALREADY_EXISTS if internalCode already exists.
 Side effects: inserts a product row and its category assignment.
 */
 AdminRouter.post("/products", createProduct);
@@ -91,13 +105,15 @@ PUT /api/v1/admin/products/:id
 
 Partial update. Send only the fields you want to change.
 
-Receives (JSON body): any field from the create body, plus active (boolean).
-- at least one field is required, an empty body is 400
-- null is not allowed to clear a value, it returns 400 with that field listed
+Receives (JSON body): any field from the create body, plus active (boolean). Same rules as create.
+- at least one field is required, an empty body is 400 with NO_FIELDS_TO_UPDATE in errors
+- null is not allowed to clear a value, it returns 400 with that field's code in errors
 - internalCode cannot change, the :id in the URL is the code
 
 Returns 200: AdminProductView
-Errors: 400 INVALID_DATA (with "fields"), 404 NOT_FOUND if the product does not exist.
+Errors: 400 VALIDATION_FAILED, errors has the same codes as create, plus INVALID_PRODUCT_ACTIVE,
+            NO_FIELDS_TO_UPDATE, and INVALID_PRODUCT_INTERNAL_CODE for a malformed :id.
+        404 UNKNOWN_PRODUCT if the product does not exist.
 Side effects: updates the product row. Setting category replaces the old one.
               Sending active: true reactivates a deactivated product.
               availableQuantity is the only stock update path (there is no stock endpoint).
@@ -111,7 +127,7 @@ Deactivates the product. Never deletes it, so order history is kept.
 
 Receives: id in the URL path (internalCode).
 Returns 200: { message: "Product deactivated successfully", internalCode }
-Errors: 404 NOT_FOUND if the product does not exist.
+Errors: 404 UNKNOWN_PRODUCT if the product does not exist.
 Side effects: sets active = false. The product disappears from the public catalog and from the default admin list.
               Calling it on an already inactive product still returns 200.
 */
@@ -128,10 +144,11 @@ Receives (form data):
 - isPrimary: "true" | "false", optional string. Defaults to "false".
 
 Returns 201: { id, url, altText, isPrimary }  (url looks like /uploads/products/<file>.jpg)
-Errors: 400 INVALID_DATA with fields ["image"] for wrong type, over 5 MB or no file.
-        400 with fields ["altText"] or ["isPrimary"] for bad form values.
-        404 NOT_FOUND if the product does not exist.
-Side effects: saves the file to disk under uploads/products.
+Errors: 400 INVALID_IMAGE_FILE for a wrong type, over 5 MB or no file (no errors list).
+        400 VALIDATION_FAILED, errors has INVALID_IMAGE_ALT_TEXT and/or INVALID_IMAGE_IS_PRIMARY for bad form values.
+        404 UNKNOWN_PRODUCT if the product does not exist.
+Side effects: saves the file to disk under uploads/products. If the request fails after the upload,
+              the file is removed again.
               The first image for a product is always primary.
               isPrimary: "true" makes this image primary and demotes the previous one.
 */
@@ -144,7 +161,7 @@ Removes one image. imageId is the id field of the image (the file name).
 
 Receives: product id and imageId in the URL path.
 Returns 200: { message: "Image deleted successfully" }
-Errors: 404 NOT_FOUND if the product or the image does not exist.
+Errors: 404 UNKNOWN_PRODUCT if the product does not exist, 404 UNKNOWN_IMAGE if the image does not exist.
 Side effects: deletes the file from disk. If it was the primary image and others remain,
               the one with the alphabetically first url becomes primary (not the oldest).
 */

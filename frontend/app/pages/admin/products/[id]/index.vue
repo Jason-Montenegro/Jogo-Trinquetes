@@ -4,6 +4,7 @@ import type { AdminProduct } from "~/data/adminProducts";
 definePageMeta({
   layout: "admin",
   name: "AdminProductDetail",
+  middleware: "admin",
 });
 
 const route = useRoute();

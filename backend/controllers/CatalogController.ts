@@ -1,19 +1,15 @@
 import { type Request, type Response } from "express";
 import ProductsService from "../services/ProductsService.ts";
-import ProductQuery from "../dtos/ProductQuery.ts";
+import ProductQuery, { QueryScope } from "../dtos/ProductQuery.ts";
 import { handleError } from "../errors/handleError.ts";
-import { InvalidQueryError } from "../errors/ProductErrors.ts";
-
-const DEFAULT_POPULAR_LIMIT = 4;
-const MAX_POPULAR_LIMIT = 12;
+import { InvalidPopularProductLimitError } from "../errors/ProductQueryErrors.ts";
 
 // public operations: only active products, without internal costs
 
 const getCatalog = async (req: Request, res: Response) => {
   try {
-    const page = await ProductsService.getCatalogPage(
-      new ProductQuery(req, "public"),
-    );
+    const query = new ProductQuery(req.query, QueryScope.Public);
+    const page = await ProductsService.getCatalogPage(query);
     res.status(200).json(page);
   } catch (error) {
     handleError(error, res);
@@ -31,12 +27,17 @@ const getCatalogProduct = async (req: Request, res: Response) => {
   }
 };
 
+const DEFAULT_POPULAR_LIMIT = 4;
+const MAX_POPULAR_LIMIT = 12;
+
 const getPopularProducts = async (req: Request, res: Response) => {
   try {
-    const value = req.query.limit;
-    const limit = value === undefined ? DEFAULT_POPULAR_LIMIT : Number(value);
+    const limit =
+      req.query.limit === undefined
+        ? DEFAULT_POPULAR_LIMIT
+        : Number(req.query.limit);
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_POPULAR_LIMIT)
-      throw new InvalidQueryError(["limit"]);
+      throw new InvalidPopularProductLimitError(limit);
     const products = await ProductsService.getPopularProducts(limit);
     res.status(200).json(products);
   } catch (error) {

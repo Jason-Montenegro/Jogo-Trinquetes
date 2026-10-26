@@ -4,6 +4,7 @@ import type { AdminProductInput } from "~/data/adminProducts";
 definePageMeta({
   layout: "admin",
   name: "AdminProductsNew",
+  middleware: "admin",
 });
 
 // The form checks SKU uniqueness against this list.

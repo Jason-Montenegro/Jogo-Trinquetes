@@ -7,6 +7,7 @@ import {
   SESSION_DURATION_SECONDS,
 } from "../models/SessionToken.ts";
 import { handleError } from "../errors/handleError.ts";
+import ClientData from "../dtos/ClientData.ts";
 
 const sessionCookieOptions: CookieOptions = {
   httpOnly: true,
@@ -15,13 +16,19 @@ const sessionCookieOptions: CookieOptions = {
   path: "/",
 };
 
+const startSession = async (res: Response, loginData: LoginData) => {
+  const { token, user } = await AuthService.login(loginData);
+  res.cookie(SESSION_COOKIE, token, {
+    ...sessionCookieOptions,
+    maxAge: SESSION_DURATION_SECONDS * 1000, // expressed in ms
+  });
+  return user;
+};
+
 const login = async (req: Request, res: Response) => {
   try {
-    const { token, user } = await AuthService.login(new LoginData(req));
-    res.cookie(SESSION_COOKIE, token, {
-      ...sessionCookieOptions,
-      maxAge: SESSION_DURATION_SECONDS * 1000, // expressed in ms
-    });
+    const loginData = new LoginData(req.body?.username, req.body?.password);
+    const user = await startSession(res, loginData);
     res.status(200).json({ user });
   } catch (error) {
     handleError(error, res);
@@ -43,4 +50,18 @@ const logout = (req: Request, res: Response) => {
   res.status(200).json({ message: "Logged out successfully" });
 };
 
-export { getSession, login, logout };
+const signup = async (req: Request, res: Response) => {
+  try {
+    const clientData = new ClientData(req.body ?? {});
+    await AuthService.signupClient(clientData);
+    const user = await startSession(
+      res,
+      new LoginData(clientData.userData.username, clientData.userData.password),
+    );
+    res.status(201).json({ user });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export { getSession, login, logout, signup };
