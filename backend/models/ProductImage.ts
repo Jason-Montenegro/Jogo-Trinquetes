@@ -21,11 +21,11 @@ export const IMAGE_EXTENSION_BY_TYPE: Record<string, string> = {
 // utility functions
 
 // convert to url
-export const imageUrl = (imageId: string) =>
+export const toImageUrl = (imageId: string) =>
   `${PRODUCT_IMAGES_URL}/${path.basename(imageId)}`;
 
 // convert to file id
-export const imageIdFromUrl = (url: string) => path.basename(url);
+export const toImageIdFromUrl = (url: string) => path.basename(url);
 
 // delete image from disk
 export const removeImageFile = async (imageId: string): Promise<void> => {

@@ -156,9 +156,11 @@ export const categoria = pgTable(
   "categoria",
   {
     nombreCategoria: varchar("nombre_categoria", { length: 50 }).primaryKey(),
+    abreviatura: varchar("abreviatura", { length: 10 }).notNull(),
   },
   (table) => [
     check("rvw_categoria_nombre", sql`${table.nombreCategoria} <> ''`),
+    check("rvw_categoria_abreviatura", sql`${table.abreviatura} <> ''`),
   ],
 );
 

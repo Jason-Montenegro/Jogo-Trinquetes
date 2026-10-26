@@ -17,7 +17,7 @@ export const storeAdminLinks = [
 ];
 
 export const storeClientLinks = [
-  { href: "/account", label: "Mi cuenta" },
+  { href: "/cuenta", label: "Mi cuenta" },
   { href: "/logout", label: "Cerrar sesión" },
 ];
 

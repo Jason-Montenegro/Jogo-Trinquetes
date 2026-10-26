@@ -146,13 +146,13 @@ const handleSubmit = async () => {
           </label>
           <input
             :id="field.id"
+            v-model="formData[field.name]"
             class="auth-form__input"
             :type="field.type"
             :name="field.name"
             :autocomplete="field.autocomplete"
             :placeholder="field.placeholder"
             :required="field.required"
-            v-model="formData[field.name]"
             :aria-invalid="Boolean(fieldErrors[field.name])"
             :aria-describedby="
               fieldErrors[field.name] ? `${field.id}-error` : undefined

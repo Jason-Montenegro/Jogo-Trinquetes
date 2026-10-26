@@ -1,12 +1,16 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import {
+  initializeLogFile,
+  logRequestsMiddleware,
+} from "./middlewares/logRequests.ts";
 
 import ProductsRouter from "./routes/products.route.ts";
 import AdminRouter from "./routes/admin.route.ts";
 import AuthRouter from "./routes/auth.route.ts";
 
-import { codeGeneratorsReady } from "./models/ProductCodeGenerator.ts";
+import { initializeGenerators } from "./models/ProductCodeGenerator.ts";
 import { UPLOADS_ROOT } from "./models/ProductImage.ts";
 import { errorHandler, notFoundHandler } from "./errors/handleError.ts";
 
@@ -29,6 +33,7 @@ const corsOptions = {
 };
 
 // wiring middlewares
+app.use(logRequestsMiddleware);
 app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use("/uploads", express.static(UPLOADS_ROOT));
@@ -44,7 +49,9 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 // this generator is for product codes
-await codeGeneratorsReady;
+await initializeGenerators();
+// initialize the log file
+await initializeLogFile();
 
 try {
   app.listen(port, () => {

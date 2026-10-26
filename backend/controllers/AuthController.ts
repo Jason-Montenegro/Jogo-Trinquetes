@@ -16,15 +16,19 @@ const sessionCookieOptions: CookieOptions = {
   path: "/",
 };
 
+const startSession = async (res: Response, loginData: LoginData) => {
+  const { token, user } = await AuthService.login(loginData);
+  res.cookie(SESSION_COOKIE, token, {
+    ...sessionCookieOptions,
+    maxAge: SESSION_DURATION_SECONDS * 1000, // expressed in ms
+  });
+  return user;
+};
+
 const login = async (req: Request, res: Response) => {
   try {
-    const { token, user } = await AuthService.login(
-      new LoginData(req.body?.username, req.body?.password),
-    );
-    res.cookie(SESSION_COOKIE, token, {
-      ...sessionCookieOptions,
-      maxAge: SESSION_DURATION_SECONDS * 1000, // expressed in ms
-    });
+    const loginData = new LoginData(req.body?.username, req.body?.password);
+    const user = await startSession(res, loginData);
     res.status(200).json({ user });
   } catch (error) {
     handleError(error, res);
@@ -48,25 +52,12 @@ const logout = (req: Request, res: Response) => {
 
 const signup = async (req: Request, res: Response) => {
   try {
-    // register the client
-    const clientData = new ClientData(
-      req.body.username,
-      req.body.email,
-      req.body.password,
-      req.body.fullName,
-      req.body.legalId,
-      req.body.phoneNumber,
-    );
+    const clientData = new ClientData(req.body ?? {});
     await AuthService.signupClient(clientData);
-
-    // log the user in
-    const { token, user } = await AuthService.login(
+    const user = await startSession(
+      res,
       new LoginData(clientData.userData.username, clientData.userData.password),
     );
-    res.cookie(SESSION_COOKIE, token, {
-      ...sessionCookieOptions,
-      maxAge: SESSION_DURATION_SECONDS * 1000, // expressed in ms
-    });
     res.status(201).json({ user });
   } catch (error) {
     handleError(error, res);

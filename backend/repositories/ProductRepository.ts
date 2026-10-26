@@ -22,12 +22,9 @@ import {
   detallePedido,
 } from "../db/schema.ts";
 import { type ProductRecord } from "../models/Product.ts";
-import { imageIdFromUrl } from "../models/ProductImage.ts";
-import ProductData from "../dtos/ProductData.ts";
+import { toImageIdFromUrl } from "../models/ProductImage.ts";
+import { CreateProductData, UpdateProductData } from "../dtos/ProductData.ts";
 import ProductQuery from "../dtos/ProductQuery.ts";
-import internalCodeGenerator, {
-  type AllowedProductCategory,
-} from "../models/ProductCodeGenerator.ts";
 
 const COLUMN_BY_ATTRIBUTE = {
   externalCode: "codigoExterno",
@@ -94,7 +91,7 @@ const buildProducts = (
 
   for (const row of imageRows) {
     productMap.get(row.codigoInterno)?.images.push({
-      id: imageIdFromUrl(row.url),
+      id: toImageIdFromUrl(row.url),
       url: row.url,
       altText: row.altText,
       isPrimary: row.esPrincipal,
@@ -223,25 +220,19 @@ const ProductRepository = {
     return withRelations(rows.map((row) => row.product));
   },
 
-  findById: async (code: string): Promise<ProductRecord | null> => {
+  findById: async (internalCode: string): Promise<ProductRecord | null> => {
     const productRows = await db
       .select()
       .from(producto)
-      .where(eq(producto.codigoInterno, code));
+      .where(eq(producto.codigoInterno, internalCode));
     return (await withRelations(productRows))[0] ?? null;
   },
 
-  create: async (productData: ProductData): Promise<string> => {
-    const internalCode =
-      productData.internalCode ??
-      internalCodeGenerator.get(
-        productData.category! as AllowedProductCategory,
-      )!();
-
+  create: async (productData: CreateProductData): Promise<string> => {
     // both rows or neither: a product must not exist without its category
     await db.transaction(async (tx) => {
       await tx.insert(producto).values({
-        codigoInterno: internalCode,
+        codigoInterno: productData.internalCode!,
         codigoExterno: productData.externalCode!,
         nombre: productData.name!,
         descripcion: productData.description!,
@@ -253,22 +244,22 @@ const ProductRepository = {
         permiteContraPedido: productData.allowsBackToBack!,
       });
       await tx.insert(clasifica).values({
-        codigoInterno: internalCode,
+        codigoInterno: productData.internalCode!,
         nombreCategoria: productData.category!,
       });
     });
 
-    return internalCode;
+    return productData.internalCode!;
   },
 
-  update: async (productData: ProductData): Promise<void> => {
+  update: async (productData: UpdateProductData): Promise<void> => {
     const code = productData.internalCode!;
     const params: Partial<typeof producto.$inferInsert> = {};
     // parses the actual attributes that are going to be updated
     // the db attribute name is mapped to the new update value
     for (const [attribute, column] of Object.entries(COLUMN_BY_ATTRIBUTE)) {
-      const value = productData[attribute as keyof ProductData];
-      if (value === undefined) continue;
+      const value = productData[attribute as keyof UpdateProductData];
+      if (value === undefined || value === null) continue; // null means the field was not sent
       Object.assign(params, {
         [column]: NUMERIC_ATTRIBUTES.has(attribute) ? String(value) : value,
       });
@@ -282,7 +273,7 @@ const ProductRepository = {
           .set(params)
           .where(eq(producto.codigoInterno, code));
       }
-      if (productData.category !== undefined) {
+      if (productData.category !== null) {
         // removes the outdated category and adds the new one
         await tx.delete(clasifica).where(eq(clasifica.codigoInterno, code));
         await tx.insert(clasifica).values({

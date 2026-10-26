@@ -6,10 +6,11 @@ export interface ApiAuthLoginResponse {
   };
 }
 
+// every backend error has this shape, "errors" only comes with VALIDATION_FAILED
 export interface ApiAuthError {
   error: {
-    type: string;
+    code: string;
     message: string;
-    fields?: string[];
+    errors?: { code: string; message: string }[];
   };
 }

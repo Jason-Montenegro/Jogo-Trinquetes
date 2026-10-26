@@ -1,0 +1,2 @@
+ALTER TABLE "categoria" ADD COLUMN "abreviatura" varchar(10) NOT NULL;--> statement-breakpoint
+ALTER TABLE "categoria" ADD CONSTRAINT "rvw_categoria_abreviatura" CHECK ("categoria"."abreviatura" <> '');

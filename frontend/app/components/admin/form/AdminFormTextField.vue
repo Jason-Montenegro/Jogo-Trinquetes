@@ -16,9 +16,9 @@ const errorId = `${id}-error`;
     <label class="form-field__label" :for="id">{{ label }}</label>
     <input
       :id="id"
+      v-model="model"
       :aria-invalid="!!error"
       :aria-describedby="error ? errorId : undefined"
-      v-model="model"
       class="form-field__input"
       type="text"
       :inputmode="inputmode"

@@ -16,7 +16,7 @@ const formData = ref({
   password: "",
 });
 
-const { currentUser, setCurrentUser } = useCurrentUser();
+const { setCurrentUser } = useCurrentUser();
 const auth = useAuthActions();
 const router = useRouter();
 
@@ -56,12 +56,12 @@ const handleSubmit = async () => {
           </label>
           <input
             id="login-username"
+            v-model="formData.username"
             class="auth-form__input"
             type="text"
             name="username"
             autocomplete="username"
             placeholder="Tu usuario o correo"
-            v-model="formData.username"
             required
           />
         </div>
@@ -72,12 +72,12 @@ const handleSubmit = async () => {
           </label>
           <input
             id="login-password"
+            v-model="formData.password"
             class="auth-form__input"
             type="password"
             name="password"
             autocomplete="current-password"
             placeholder=""
-            v-model="formData.password"
             required
           />
         </div>

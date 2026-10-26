@@ -1,29 +1,103 @@
-// account credential constraints
-const MIN_PASSWORD_LENGTH = 8;
-const MAX_PASSWORD_LENGTH = 128;
-const MAX_EMAIL_LENGTH = 254;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,30}$/;
+import Dto from "./Dto.ts";
+import { isCommonPassword } from "./commonPasswords.ts";
 
-export default class UserData {
+import {
+  InvalidUsernameError,
+  InvalidEmailError,
+  InvalidPasswordError,
+} from "../errors/UserErrors.ts";
+
+export default class UserData extends Dto {
   public readonly username: string;
   public readonly email: string;
   public readonly password: string;
-  public readonly invalidFields: string[] = [];
 
   constructor(username: unknown, email: unknown, password: unknown) {
-    this.username = typeof username === "string" ? username.trim() : "";
-    this.email = typeof email === "string" ? email.trim().toLowerCase() : "";
-    this.password = typeof password === "string" ? password : "";
+    super();
+    this.username = this.validateUsername(username)
+      ? (username as string).normalize("NFKC").trim().toLowerCase()
+      : "";
+    this.email = this.validateEmail(email)
+      ? (email as string).normalize("NFKC").trim().toLowerCase()
+      : "";
+    this.password = this.validatePassword(password)
+      ? (password as string).normalize("NFKC")
+      : "";
+  }
 
-    if (!USERNAME_PATTERN.test(this.username))
-      this.invalidFields.push("username");
-    if (this.email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(this.email))
-      this.invalidFields.push("email");
+  static #USERNAME_ALLOWED = /^[A-Za-z0-9._-]+$/;
+  static #USERNAME_CONSECUTIVE_SYMBOLS = /[._-]{2}/;
+  static #USERNAME_EDGE_SYMBOL = /^[._-]|[._-]$/;
+  static #MIN_USERNAME_LENGTH = 3;
+  static #MAX_USERNAME_LENGTH = 30;
+  private validateUsername(username: unknown): boolean {
+    const fail = (message: string) => {
+      this.validationErrors.push(new InvalidUsernameError(message));
+      return false;
+    };
+
+    if (typeof username !== "string") return fail("Username must be a string");
+    const normalized = username.normalize("NFKC").trim().toLowerCase();
     if (
-      this.password.length < MIN_PASSWORD_LENGTH ||
-      this.password.length > MAX_PASSWORD_LENGTH
+      normalized.length < UserData.#MIN_USERNAME_LENGTH ||
+      normalized.length > UserData.#MAX_USERNAME_LENGTH
     )
-      this.invalidFields.push("password");
+      return fail(
+        `Username must be between ${UserData.#MIN_USERNAME_LENGTH} and ${UserData.#MAX_USERNAME_LENGTH} characters long`,
+      );
+    if (!UserData.#USERNAME_ALLOWED.test(normalized))
+      return fail(
+        "Username can only contain letters, digits, '.', '-' and '_'",
+      );
+    if (UserData.#USERNAME_CONSECUTIVE_SYMBOLS.test(normalized))
+      return fail("Username cannot contain consecutive symbols");
+    if (UserData.#USERNAME_EDGE_SYMBOL.test(normalized))
+      return fail("Username cannot start or end with a symbol");
+
+    return true;
+  }
+
+  static #MAX_EMAIL_LENGTH = 254;
+  static #EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  private validateEmail(email: unknown): boolean {
+    const fail = (message: string) => {
+      this.validationErrors.push(new InvalidEmailError(message));
+      return false;
+    };
+    if (typeof email !== "string") return fail("Email must be a string");
+    const normalized = email.normalize("NFKC").trim().toLowerCase();
+    if (normalized === "") return fail("Email is required");
+    if (normalized.length > UserData.#MAX_EMAIL_LENGTH)
+      return fail(
+        `Email must not exceed ${UserData.#MAX_EMAIL_LENGTH} characters`,
+      );
+    if (!UserData.#EMAIL_PATTERN.test(normalized))
+      return fail("Email must be a valid email address");
+    return true;
+  }
+
+  static #MIN_PASSWORD_LENGTH = 8;
+  static #MAX_PASSWORD_LENGTH = 128;
+  private validatePassword(password: unknown): boolean {
+    const fail = (message: string) => {
+      this.validationErrors.push(new InvalidPasswordError(message));
+      return false;
+    };
+    if (typeof password !== "string") return fail("Password must be a string");
+    const normalized = password.normalize("NFKC");
+    if (normalized.trim() === "") return fail("Password cannot be only spaces");
+    if (
+      normalized.length < UserData.#MIN_PASSWORD_LENGTH ||
+      normalized.length > UserData.#MAX_PASSWORD_LENGTH
+    ) {
+      return fail(
+        `Password must be between ${UserData.#MIN_PASSWORD_LENGTH} and ${UserData.#MAX_PASSWORD_LENGTH} characters long`,
+      );
+    }
+    if (isCommonPassword(normalized)) {
+      return fail("Password is too common");
+    }
+
+    return true;
   }
 }

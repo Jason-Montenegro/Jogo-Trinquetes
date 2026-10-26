@@ -8,6 +8,13 @@
       "when": 1791044426061,
       "tag": "0000_numerous_wolfsbane",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793035066516,
+      "tag": "0002_spooky_penance",
+      "breakpoints": true
     }
   ]
 }

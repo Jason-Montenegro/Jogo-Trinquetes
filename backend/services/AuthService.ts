@@ -8,10 +8,8 @@ import LoginData from "../dtos/LoginData.ts";
 import ClientData from "../dtos/ClientData.ts";
 import {
   InvalidCredentialsError,
-  InvalidUserDataError,
   NotAuthenticatedError,
   UserAlreadyExistsError,
-  InvalidClientDataError,
 } from "../errors/AuthErrors.ts";
 
 // compared against when the user does not exist, so both cases take the same time
@@ -27,15 +25,14 @@ const AuthService = {
   login: async (
     loginData: LoginData,
   ): Promise<{ token: string; user: SessionUser }> => {
-    if (loginData.invalidFields.length > 0)
-      throw new InvalidUserDataError(loginData.invalidFields);
-
+    loginData.assertValid();
     const user = await UserRepository.findByLogin(loginData.login);
+    if (!user) throw new InvalidCredentialsError();
     const passwordMatches = await Password.verify(
       loginData.password,
       user?.password ?? (await dummyHash),
     );
-    if (!user || !passwordMatches) throw new InvalidCredentialsError();
+    if (!passwordMatches) throw new InvalidCredentialsError();
 
     return { token: SessionToken.create(user.name), user: toSessionUser(user) };
   },
@@ -56,10 +53,9 @@ const AuthService = {
   },
 
   createAdmin: async (userData: UserData): Promise<void> => {
-    if (userData.invalidFields.length > 0)
-      throw new InvalidUserDataError(userData.invalidFields);
+    userData.assertValid();
     if (await UserRepository.exists(userData.username, userData.email))
-      throw new UserAlreadyExistsError();
+      throw new UserAlreadyExistsError(userData.username);
 
     await UserRepository.createAdmin({
       username: userData.username,
@@ -69,8 +65,7 @@ const AuthService = {
   },
 
   signupClient: async (clientData: ClientData): Promise<Client> => {
-    if (clientData.invalidFields.length > 0)
-      throw new InvalidClientDataError(clientData.invalidFields);
+    clientData.assertValid();
 
     if (
       await UserRepository.exists(
@@ -78,7 +73,7 @@ const AuthService = {
         clientData.userData.email,
       )
     )
-      throw new UserAlreadyExistsError();
+      throw new UserAlreadyExistsError(clientData.userData.username);
 
     await UserRepository.createClient({
       username: clientData.userData.username,

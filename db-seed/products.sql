@@ -17,11 +17,12 @@
 BEGIN;
 
 -- 1) Categorias
-INSERT INTO categoria (nombre_categoria)
+INSERT INTO categoria (nombre_categoria, abreviatura)
 VALUES
-  ('Video Juegos'),
-  ('Legos'),
-  ('Trading Cards')
+  ('Sin categoria', 'SNC'),
+  ('Video Juegos', 'VJS'),
+  ('Legos', 'LEG'),
+  ('Trading Cards', 'TCD')
 ON CONFLICT (nombre_categoria) DO NOTHING;
 
 -- 2) Productos

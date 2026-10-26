@@ -25,7 +25,7 @@ export type RegisterForm = {
 
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
-// keys match the "fields" the backend returns, so its errors map to the same inputs
+// keys are the form fields that FIELD_BY_CODE maps the backend error codes to
 const FIELD_MESSAGES: Record<keyof RegisterForm, string> = {
   username:
     "El usuario debe tener entre 3 y 30 caracteres: letras, números, punto, guion o guion bajo.",
@@ -72,10 +72,25 @@ export function fieldErrorsFrom(fields: string[]): FieldErrors<RegisterForm> {
   return errors;
 }
 
-const TYPE_MESSAGES: Record<string, string> = {
-  INVALID_DATA: "Revisa los campos marcados.",
-  UNAUTHENTICATED: "El usuario o la contraseña son incorrectos.",
-  CONFLICT: "Ya existe una cuenta con ese usuario, correo o identificación.",
+// backend validation error codes and the form field each one belongs to
+const FIELD_BY_CODE: Record<string, keyof RegisterForm> = {
+  INVALID_USERNAME: "username",
+  INVALID_EMAIL: "email",
+  INVALID_PASSWORD: "password",
+  INVALID_FULL_NAME: "fullName",
+  INVALID_LEGAL_ID: "legalId",
+  INVALID_PHONE_NUMBER: "phoneNumber",
+  INVALID_LOGIN_USERNAME: "username",
+  INVALID_LOGIN_PASSWORD: "password",
+};
+
+const CODE_MESSAGES: Record<string, string> = {
+  VALIDATION_FAILED: "Revisa los campos marcados.",
+  INVALID_CREDENTIALS: "El usuario o la contraseña son incorrectos.",
+  USER_ALREADY_EXISTS:
+    "Ya existe una cuenta con ese usuario, correo o identificación.",
+  DUPLICATE_RECORD:
+    "Ya existe una cuenta con ese usuario, correo o identificación.",
 };
 const FALLBACK_MESSAGE = "No se pudo completar la solicitud. Intenta de nuevo.";
 
@@ -85,9 +100,12 @@ export function authErrorFrom(error: unknown): {
   fields: string[];
 } {
   const data = (error as { data?: ApiAuthError } | undefined)?.data;
-  const type = data?.error?.type;
+  const code = data?.error?.code;
+  const fields = (data?.error?.errors ?? [])
+    .map((e) => FIELD_BY_CODE[e.code])
+    .filter((field) => field !== undefined);
   return {
-    message: (type && TYPE_MESSAGES[type]) || FALLBACK_MESSAGE,
-    fields: data?.error?.fields ?? [],
+    message: (code && CODE_MESSAGES[code]) || FALLBACK_MESSAGE,
+    fields,
   };
 }
