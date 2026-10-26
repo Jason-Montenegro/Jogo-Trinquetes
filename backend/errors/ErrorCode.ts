@@ -45,6 +45,11 @@ type ProductQueryErrorCode =
   | "INVALID_POPULAR_PRODUCT_LIMIT"
   | "UNKNOWN_CATEGORY";
 
+type OrderErrorCode =
+  | "INVALID_ORDER_TRACKING_NUMBER"
+  | "INVALID_ORDER_QUERY_BODY"
+  | "UNKNOWN_ORDER";
+
 type GeneralErrorCode =
   | "VALIDATION_FAILED"
   | "MALFORMED_JSON"
@@ -61,6 +66,7 @@ type ErrorCode =
   | LoginErrorCode
   | ProductErrorCode
   | AuthErrorCode
+  | OrderErrorCode
   | ProductQueryErrorCode;
 
 export type { ErrorCode as default };
