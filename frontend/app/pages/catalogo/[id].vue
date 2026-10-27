@@ -97,6 +97,9 @@ const images = computed(() => product.value?.images ?? []);
           <p class="info__price">{{ price }}</p>
           <p class="info__tax">IVA del 13 % incluido</p>
           <p class="info__stock">{{ stockLabel }}</p>
+          <p v-if="product.allowsBackToBack" class="info__tag">
+            Disponible a contrapedido
+          </p>
           <NuxtLink
             v-if="category"
             :to="{ path: '/catalogo', query: { categoria: category.slug } }"
@@ -256,6 +259,17 @@ button:focus-visible {
 .info__stock,
 .info__description {
   color: var(--jogo-text);
+}
+
+.info__tag {
+  align-self: flex-start;
+  margin-top: -8px;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  background-color: var(--jogo-lavender);
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--jogo-purple);
 }
 
 .info__category {

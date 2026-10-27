@@ -99,6 +99,7 @@ export interface ApiPublicProduct {
   description: string;
   category: string | null;
   availableQuantity: number;
+  allowsBackToBack: boolean;
   images: ApiImage[];
   primaryImage: ApiImage | null;
   pricing: { price: number };
@@ -111,6 +112,7 @@ export interface PublicProduct {
   category: string | null; // backend category name
   price: number; // colones
   stock: number;
+  allowsBackToBack: boolean; // contrapedido
   images: string[]; // cover first
 }
 
@@ -127,6 +129,7 @@ export function fromApiPublic(api: ApiPublicProduct): PublicProduct {
     category: api.category,
     price: Math.round(api.pricing.price * USD_TO_CRC * 100) / 100,
     stock: api.availableQuantity,
+    allowsBackToBack: api.allowsBackToBack,
     images,
   };
 }
