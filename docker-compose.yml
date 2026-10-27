@@ -80,6 +80,8 @@ services:
   postgresdb:
     image: postgres:18
     container_name: ecommerce-postgresdb
+    ports:
+      - 127.0.0.1:5432:5432
     volumes:
       - postgresdb-data:/var/lib/postgresql
     environment:
