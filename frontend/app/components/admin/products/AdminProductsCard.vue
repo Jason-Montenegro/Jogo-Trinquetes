@@ -10,6 +10,9 @@ defineEmits<{
   reactivate: [];
 }>();
 
+const lowStock = computed(
+  () => props.product.stock > 0 && props.product.stock < 5,
+);
 const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
 const detailRoute = computed(() => ({
   name: "AdminProductDetail",
@@ -36,8 +39,22 @@ const detailRoute = computed(() => ({
       </NuxtLink>
     </h3>
     <p class="product-card__meta">{{ product.sku }}</p>
-    <p class="product-card__meta">Existencias: {{ product.stock }}</p>
-    <p v-if="product.allowsBackToBack" class="product-card__tag">
+    <!-- These rows are always rendered (hidden when they don't apply) so
+         every card keeps the same height and the prices line up. -->
+    <p
+      class="product-card__stock-alert"
+      :class="{ 'product-card__slot--empty': !lowStock }"
+    >
+      ¡Quedan pocas existencias!
+    </p>
+    <p v-if="product.stock > 0" class="product-card__meta">
+      Existencias: {{ product.stock }}
+    </p>
+    <p v-else class="product-card__nostock-alert">No quedan existencias</p>
+    <p
+      class="product-card__tag"
+      :class="{ 'product-card__slot--empty': !product.allowsBackToBack }"
+    >
       Disponible a contrapedido
     </p>
     <p class="product-card__price">{{ formattedPrice }}</p>
@@ -199,6 +216,20 @@ const detailRoute = computed(() => ({
   color: #636363;
 }
 
+.product-card__stock-alert {
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold);
+  line-height: normal;
+  color: var(--jogo-purple);
+}
+
+.product-card__nostock-alert {
+  font-size: 16px;
+  font-weight: var(--font-weight-semibold);
+  line-height: normal;
+  color: var(--jogo-purple);
+}
+
 .product-card__tag {
   align-self: flex-start;
   margin-block: 4px;
@@ -209,6 +240,10 @@ const detailRoute = computed(() => ({
   font-weight: var(--font-weight-semibold);
   line-height: normal;
   color: var(--jogo-purple);
+}
+
+.product-card__slot--empty {
+  visibility: hidden;
 }
 
 .product-card__price {
@@ -301,6 +336,10 @@ const detailRoute = computed(() => ({
   .product-card__meta {
     font-size: 11px;
     color: #6b6b6b;
+  }
+
+  .product-card__stock-alert {
+    font-size: 11px;
   }
 
   .product-card__price {
