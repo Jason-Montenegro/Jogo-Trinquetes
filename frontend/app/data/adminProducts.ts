@@ -24,6 +24,7 @@ export interface AdminProduct {
   cost?: number;
   importPercent?: number;
   profitPercent?: number;
+  allowsBackToBack?: boolean;
 }
 
 // What the product form produces; the page adds `id` and `status`.

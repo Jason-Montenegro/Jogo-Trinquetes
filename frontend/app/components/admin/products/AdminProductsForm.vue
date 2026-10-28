@@ -32,6 +32,7 @@ const form = reactive({
     props.product?.cost === undefined ? "0.00" : props.product.cost.toFixed(2),
   importPercent: numberText(props.product?.importPercent, "0"),
   profitPercent: numberText(props.product?.profitPercent, "0"),
+  allowsBackToBack: props.product?.allowsBackToBack ?? false,
 });
 
 const pricing = computed(() => {
@@ -170,6 +171,7 @@ async function onSubmit() {
       cost: parseDecimal(form.cost),
       importPercent: parseDecimal(form.importPercent),
       profitPercent: parseDecimal(form.profitPercent),
+      allowsBackToBack: form.allowsBackToBack,
       price: pricing.value.priceWithVat,
       image: urls[0] ?? null,
       images: urls,
@@ -240,6 +242,10 @@ async function onSubmit() {
         v-model="form.description"
         label="Descripción detallada"
         placeholder="Describe las características, el contenido y los detalles del producto."
+      />
+      <AdminFormCheckbox
+        v-model="form.allowsBackToBack"
+        label="Activar contra pedido"
       />
     </section>
 

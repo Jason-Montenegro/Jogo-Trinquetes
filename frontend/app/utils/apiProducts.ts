@@ -21,6 +21,7 @@ export interface ApiProduct {
   importationCost: number;
   profitMargin: number;
   availableQuantity: number;
+  allowsBackToBack: boolean;
   active: boolean;
   images: ApiImage[];
   primaryImage: ApiImage | null;
@@ -67,11 +68,12 @@ export function fromApiProduct(api: ApiProduct): AdminProduct {
     cost: api.itemCost,
     importPercent: api.importationCost,
     profitPercent: api.profitMargin,
+    allowsBackToBack: api.allowsBackToBack,
   };
 }
 
-// On create the backend also needs stockThreshold and allowsBackToBack, which
-// the form does not have yet; updates leave them untouched.
+// On create the backend also needs stockThreshold, which the form does not
+// have yet; updates leave it untouched.
 export function toApiBody(input: AdminProductInput, creating: boolean) {
   return {
     externalCode: input.sku,
@@ -82,7 +84,8 @@ export function toApiBody(input: AdminProductInput, creating: boolean) {
     importationCost: input.importPercent ?? 0,
     profitMargin: input.profitPercent ?? 0,
     availableQuantity: input.stock,
-    ...(creating ? { stockThreshold: 0, allowsBackToBack: false } : {}),
+    allowsBackToBack: input.allowsBackToBack ?? false,
+    ...(creating ? { stockThreshold: 0 } : {}),
   };
 }
 
@@ -96,6 +99,7 @@ export interface ApiPublicProduct {
   description: string;
   category: string | null;
   availableQuantity: number;
+  allowsBackToBack: boolean;
   images: ApiImage[];
   primaryImage: ApiImage | null;
   pricing: { price: number };
@@ -108,6 +112,7 @@ export interface PublicProduct {
   category: string | null; // backend category name
   price: number; // colones
   stock: number;
+  allowsBackToBack: boolean; // contrapedido
   images: string[]; // cover first
 }
 
@@ -124,6 +129,7 @@ export function fromApiPublic(api: ApiPublicProduct): PublicProduct {
     category: api.category,
     price: Math.round(api.pricing.price * USD_TO_CRC * 100) / 100,
     stock: api.availableQuantity,
+    allowsBackToBack: api.allowsBackToBack,
     images,
   };
 }

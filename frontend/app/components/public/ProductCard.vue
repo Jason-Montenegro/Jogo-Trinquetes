@@ -6,8 +6,9 @@ const props = withDefaults(
     to: string;
     image?: string;
     available?: boolean;
+    allowsBackToBack?: boolean;
   }>(),
-  { image: undefined, available: true },
+  { image: undefined, available: true, allowsBackToBack: false },
 );
 
 // Broken image links fall back to the placeholder below
@@ -49,6 +50,9 @@ onMounted(() => {
     <span class="product-card__price">{{ price }}</span>
     <span class="product-card__stock">
       {{ available ? "Disponible" : "Agotado" }}
+      <span v-if="allowsBackToBack" class="product-card__tag">
+        Contrapedido
+      </span>
     </span>
     <span class="product-card__tax">IVA incluido</span>
   </NuxtLink>
@@ -139,9 +143,23 @@ onMounted(() => {
 }
 
 .product-card__stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   margin-top: 8px;
   color: #636363;
   font-size: 13px;
+}
+
+.product-card__tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--jogo-lavender);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+  line-height: normal;
+  color: var(--jogo-purple);
 }
 
 .product-card__tax {
@@ -177,6 +195,10 @@ onMounted(() => {
   .product-card__stock,
   .product-card__tax {
     font-size: 11px;
+  }
+
+  .product-card__tag {
+    font-size: 10px;
   }
 }
 </style>
