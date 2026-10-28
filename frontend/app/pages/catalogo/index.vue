@@ -196,6 +196,7 @@ const isCatalogEmpty = computed(
             :price="formatPrice(product.price)"
             :image="product.images[0]"
             :available="product.stock > 0"
+            :allows-back-to-back="product.allowsBackToBack"
             :to="`/catalogo/${encodeURIComponent(product.codigo)}`"
           />
         </li>

@@ -37,6 +37,9 @@ const detailRoute = computed(() => ({
     </h3>
     <p class="product-card__meta">{{ product.sku }}</p>
     <p class="product-card__meta">Existencias: {{ product.stock }}</p>
+    <p v-if="product.allowsBackToBack" class="product-card__tag">
+      Disponible a contrapedido
+    </p>
     <p class="product-card__price">{{ formattedPrice }}</p>
     <p
       class="product-card__status"
@@ -196,6 +199,18 @@ const detailRoute = computed(() => ({
   color: #636363;
 }
 
+.product-card__tag {
+  align-self: flex-start;
+  margin-block: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--jogo-lavender);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+  line-height: normal;
+  color: var(--jogo-purple);
+}
+
 .product-card__price {
   font-size: 15px;
   line-height: normal;
@@ -290,6 +305,10 @@ const detailRoute = computed(() => ({
 
   .product-card__price {
     font-size: 12px;
+  }
+
+  .product-card__tag {
+    font-size: 10px;
   }
 
   .product-card__actions {
