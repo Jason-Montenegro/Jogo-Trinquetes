@@ -1,11 +1,16 @@
 <script lang="ts" setup>
 const links = [
   { href: "/admin/products", label: "Productos", iconClass: "fa-solid fa-box" },
+  {
+    href: "/admin/orders",
+    label: "Pedidos",
+    iconClass: "fa-solid fa-receipt",
+  },
 ];
 
 const mainSiteURL = "/";
 
-// Only used on mobile, where the sidebar is a slide-in menu.
+// solo en telefono
 const isOpen = defineModel<boolean>({ default: false });
 
 function close() {
