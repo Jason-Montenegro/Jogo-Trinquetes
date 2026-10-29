@@ -1,6 +1,9 @@
 import { type Request, type Response } from "express";
 import CategoriesService from "../services/CategoriesService.ts";
-import { CreateCategoryData } from "../dtos/CategoryData.ts";
+import {
+  CreateCategoryData,
+  UpdateCategoryData,
+} from "../dtos/CategoryData.ts";
 import { handleError } from "../errors/handleError.ts";
 
 const getCategories = async (_req: Request, res: Response) => {
@@ -33,4 +36,17 @@ const createCategory = async (req: Request, res: Response) => {
   }
 };
 
-export { createCategory, getCategories, getCategoryByName };
+const updateCategory = async (req: Request, res: Response) => {
+  try {
+    const categoryData = new UpdateCategoryData(
+      req.params.name,
+      req.body ?? {},
+    );
+    const category = await CategoriesService.updateCategory(categoryData);
+    res.status(200).json(category);
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export { createCategory, getCategories, getCategoryByName, updateCategory };

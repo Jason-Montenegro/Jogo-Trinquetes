@@ -2,6 +2,7 @@ import CategoryRepository from "../repositories/CategoryRepository.ts";
 import {
   byCategoryName,
   generateAbbreviation,
+  isProtectedCategory,
   isSameCategoryName,
   toAdminCategoryView,
   toPublicCategoryView,
@@ -9,10 +10,17 @@ import {
   type CategoryRecord,
   type PublicCategoryView,
 } from "../models/Category.ts";
-import { registerCategoryGenerator } from "../models/ProductCodeGenerator.ts";
-import { CreateCategoryData } from "../dtos/CategoryData.ts";
+import {
+  registerCategoryGenerator,
+  renameCategoryGenerator,
+} from "../models/ProductCodeGenerator.ts";
+import {
+  CreateCategoryData,
+  UpdateCategoryData,
+} from "../dtos/CategoryData.ts";
 import {
   CategoryAlreadyExistsError,
+  ProtectedCategoryError,
   UnknownCategoryError,
 } from "../errors/CategoryErrors.ts";
 
@@ -57,6 +65,36 @@ const CategoriesService = {
     });
     await registerCategoryGenerator(categoryData.name, abbreviation);
     return toAdminCategoryView(await findExisting(categoryData.name));
+  },
+
+  // products follow the category to its new name and take its percentages,
+  // so their prices are recalculated; orders keep the price they were placed with
+  updateCategory: async (
+    categoryData: UpdateCategoryData,
+  ): Promise<AdminCategoryView> => {
+    categoryData.assertValid();
+    const category = await findExisting(categoryData.currentName);
+    const name = categoryData.name ?? category.name;
+    if (name !== category.name) {
+      if (isProtectedCategory(category.name))
+        throw new ProtectedCategoryError(category.name);
+      const categories = await CategoryRepository.findAll();
+      if (
+        categories.some(
+          (other) =>
+            other.name !== category.name &&
+            isSameCategoryName(other.name, name),
+        )
+      )
+        throw new CategoryAlreadyExistsError(name);
+    }
+    await CategoryRepository.update(category.name, {
+      name,
+      importationCost: categoryData.importationCost ?? category.importationCost,
+      profitMargin: categoryData.profitMargin ?? category.profitMargin,
+    });
+    renameCategoryGenerator(category.name, name);
+    return toAdminCategoryView(await findExisting(name));
   },
 
   // inactive categories are hidden from the store

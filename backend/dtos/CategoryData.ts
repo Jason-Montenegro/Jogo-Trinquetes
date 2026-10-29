@@ -4,6 +4,7 @@ import {
   InvalidCategoryNameError,
   InvalidCategoryProfitMarginError,
 } from "../errors/CategoryErrors.ts";
+import { NoFieldsToUpdateError } from "../errors/ProductDataErrors.ts";
 
 type CategoryDataBody = {
   name?: unknown;
@@ -86,5 +87,40 @@ export class CreateCategoryData extends CategoryDataBase {
     this.profitMargin = this.validateProfitMargin(body.profitMargin)
       ? (body.profitMargin as number)
       : 0;
+  }
+}
+
+export class UpdateCategoryData extends CategoryDataBase {
+  public readonly currentName: string; // from the URL
+  public readonly name: string | null;
+  public readonly importationCost: number | null;
+  public readonly profitMargin: number | null;
+
+  constructor(currentName: unknown, body: CategoryDataBody) {
+    super();
+    this.currentName =
+      typeof currentName === "string"
+        ? currentName.normalize("NFKC").trim()
+        : "";
+    this.name =
+      body.name !== undefined && this.validateName(body.name)
+        ? (body.name as string).normalize("NFKC").trim()
+        : null;
+    this.importationCost =
+      body.importationCost !== undefined &&
+      this.validateImportationCost(body.importationCost)
+        ? (body.importationCost as number)
+        : null;
+    this.profitMargin =
+      body.profitMargin !== undefined &&
+      this.validateProfitMargin(body.profitMargin)
+        ? (body.profitMargin as number)
+        : null;
+    if (
+      [body.name, body.importationCost, body.profitMargin].every(
+        (value) => value === undefined,
+      )
+    )
+      this.validationErrors.push(new NoFieldsToUpdateError());
   }
 }

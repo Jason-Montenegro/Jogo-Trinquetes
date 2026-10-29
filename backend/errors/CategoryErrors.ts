@@ -41,3 +41,13 @@ export class CategoryAlreadyExistsError extends AppError {
     );
   }
 }
+
+export class ProtectedCategoryError extends AppError {
+  constructor(name: string) {
+    super(
+      "PROTECTED_CATEGORY",
+      `Category ${name} is protected: it cannot be renamed, deactivated or deleted`,
+      409,
+    );
+  }
+}

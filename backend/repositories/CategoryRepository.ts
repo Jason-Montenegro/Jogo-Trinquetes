@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "../db/index.ts";
-import { categoria } from "../db/schema.ts";
+import { categoria, clasifica, producto } from "../db/schema.ts";
 import { type CategoryRecord } from "../models/Category.ts";
 
 type CategoryRow = typeof categoria.$inferSelect;
@@ -33,6 +33,37 @@ const CategoryRepository = {
       abreviatura: category.abbreviation,
       costoImportacion: String(category.importationCost),
       margenGanancia: String(category.profitMargin),
+    });
+  },
+
+  // the new name reaches clasifica through ON UPDATE CASCADE, and the
+  // percentages are copied to every product of the category in the same
+  // transaction, so a product never keeps the old ones
+  update: async (
+    name: string,
+    category: Pick<CategoryRecord, "name" | "importationCost" | "profitMargin">,
+  ): Promise<void> => {
+    const percentages = {
+      costoImportacion: String(category.importationCost),
+      margenGanancia: String(category.profitMargin),
+    };
+    await db.transaction(async (tx) => {
+      await tx
+        .update(categoria)
+        .set({ nombreCategoria: category.name, ...percentages })
+        .where(eq(categoria.nombreCategoria, name));
+      await tx
+        .update(producto)
+        .set(percentages)
+        .where(
+          inArray(
+            producto.codigoInterno,
+            tx
+              .select({ code: clasifica.codigoInterno })
+              .from(clasifica)
+              .where(eq(clasifica.nombreCategoria, category.name)),
+          ),
+        );
     });
   },
 };

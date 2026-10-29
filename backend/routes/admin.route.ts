@@ -15,6 +15,7 @@ import {
   createCategory,
   getCategories,
   getCategoryByName,
+  updateCategory,
 } from "../controllers/CategoriesController.ts";
 
 /*
@@ -228,5 +229,29 @@ Side effects: inserts the category. Its abbreviation is generated from the name 
               "JUE2" when taken) and products created in it get codes like "JUE-001".
 */
 AdminRouter.post("/categories", createCategory);
+
+/*
+PUT /api/v1/admin/categories/:name
+
+Partial update. Send only the fields you want to change.
+
+Receives: the current name in the URL path (URL encoded) and a JSON body with any of:
+{
+  name: string, // new name, same rules as create
+  importationCost: number, // same rules as create
+  profitMargin: number, // same rules as create
+}
+- at least one field is required, an empty body is 400 with NO_FIELDS_TO_UPDATE in errors
+
+Returns 200: AdminCategoryView
+Errors: 400 VALIDATION_FAILED, errors has INVALID_CATEGORY_NAME, INVALID_CATEGORY_IMPORTATION_COST,
+            INVALID_CATEGORY_PROFIT_MARGIN or NO_FIELDS_TO_UPDATE.
+        404 UNKNOWN_CATEGORY if the category does not exist.
+        409 CATEGORY_ALREADY_EXISTS if another category has the new name, ignoring case and accents.
+        409 PROTECTED_CATEGORY when renaming "Sin categoría" (its percentages can change).
+Side effects: updates the category. Its products move to the new name and take its percentages,
+              so their prices are recalculated. Orders keep the unit price they were placed with.
+*/
+AdminRouter.put("/categories/:name", updateCategory);
 
 export default AdminRouter;

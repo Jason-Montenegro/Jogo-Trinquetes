@@ -24,6 +24,14 @@ export const initializeGenerators = async () => {
     await registerCategoryGenerator(category.name, category.abbreviation);
 };
 
+// the generator keeps counting under the new name
+export function renameCategoryGenerator(from: string, to: string) {
+  const generate = internalCodeGenerator.get(from);
+  if (!generate) return;
+  internalCodeGenerator.delete(from);
+  internalCodeGenerator.set(to, generate);
+}
+
 function* productCodeGenerator(
   categoryAbbreviation: string,
   initial: number = 1,
