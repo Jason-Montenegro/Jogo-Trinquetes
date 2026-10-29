@@ -26,6 +26,15 @@ const CategoryRepository = {
       .where(eq(categoria.nombreCategoria, name));
     return row ? toRecord(row) : null;
   },
+
+  create: async (category: Omit<CategoryRecord, "active">): Promise<void> => {
+    await db.insert(categoria).values({
+      nombreCategoria: category.name,
+      abreviatura: category.abbreviation,
+      costoImportacion: String(category.importationCost),
+      margenGanancia: String(category.profitMargin),
+    });
+  },
 };
 
 export default CategoryRepository;

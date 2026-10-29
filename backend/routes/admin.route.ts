@@ -12,6 +12,7 @@ import {
 } from "../controllers/ProductsController.ts";
 import { addImage, deleteImage } from "../controllers/ImagesController.ts";
 import {
+  createCategory,
   getCategories,
   getCategoryByName,
 } from "../controllers/CategoriesController.ts";
@@ -206,5 +207,26 @@ Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
 Side effects: none (read only).
 */
 AdminRouter.get("/categories/:name", getCategoryByName);
+
+/*
+POST /api/v1/admin/categories
+
+Creates a category. New categories are always active.
+
+Receives (JSON body):
+{
+  name: string, // required, max 50 chars, no control characters
+  importationCost: number, // required, percentage of the item cost, 0 to 9,999,999,999.99
+  profitMargin: number, // required, percentage 0 to 999.99
+}
+
+Returns 201: AdminCategoryView
+Errors: 400 VALIDATION_FAILED, errors has one entry per invalid field:
+            INVALID_CATEGORY_NAME, INVALID_CATEGORY_IMPORTATION_COST, INVALID_CATEGORY_PROFIT_MARGIN
+        409 CATEGORY_ALREADY_EXISTS if another category has the same name, ignoring case and accents.
+Side effects: inserts the category. Its abbreviation is generated from the name ("Juegos de mesa" -> "JUE",
+              "JUE2" when taken) and products created in it get codes like "JUE-001".
+*/
+AdminRouter.post("/categories", createCategory);
 
 export default AdminRouter;

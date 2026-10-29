@@ -19,6 +19,26 @@ export const UNCATEGORIZED = "Sin categoría";
 
 export const isProtectedCategory = (name: string) => name === UNCATEGORIZED;
 
+// names that only differ in case or accents count as the same category
+export const isSameCategoryName = (a: string, b: string) =>
+  a.localeCompare(b, "es", { sensitivity: "base" }) === 0;
+
+// first three letters or digits of the name, uppercase and without accents
+// ("Juegos de mesa" -> "JUE"), followed by a number when it is taken ("JUE2")
+export function generateAbbreviation(name: string, taken: Set<string>) {
+  const base =
+    name
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 3) || "CAT";
+  let abbreviation = base;
+  for (let number = 2; taken.has(abbreviation); number++)
+    abbreviation = `${base}${number}`;
+  return abbreviation;
+}
+
 // alphabetical, with the protected category at the end
 export const byCategoryName = (a: CategoryRecord, b: CategoryRecord) =>
   Number(isProtectedCategory(a.name)) - Number(isProtectedCategory(b.name)) ||
