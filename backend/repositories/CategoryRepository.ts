@@ -66,6 +66,13 @@ const CategoryRepository = {
         );
     });
   },
+
+  setActive: async (name: string, active: boolean): Promise<void> => {
+    await db
+      .update(categoria)
+      .set({ activa: active })
+      .where(eq(categoria.nombreCategoria, name));
+  },
 };
 
 export default CategoryRepository;

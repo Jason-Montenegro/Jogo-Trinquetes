@@ -12,7 +12,9 @@ import {
 } from "../controllers/ProductsController.ts";
 import { addImage, deleteImage } from "../controllers/ImagesController.ts";
 import {
+  activateCategory,
   createCategory,
+  deactivateCategory,
   getCategories,
   getCategoryByName,
   updateCategory,
@@ -253,5 +255,34 @@ Side effects: updates the category. Its products move to the new name and take i
               so their prices are recalculated. Orders keep the unit price they were placed with.
 */
 AdminRouter.put("/categories/:name", updateCategory);
+
+/*
+PATCH /api/v1/admin/categories/:name/deactivate
+
+Deactivates the category. Its products are hidden from the store, but they keep their own
+active state and still show up in the admin lists.
+
+Receives: name in the URL path (URL encoded).
+Returns 200: AdminCategoryView
+Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
+        409 PROTECTED_CATEGORY for "Sin categoría".
+Side effects: sets active = false. The category leaves GET /api/v1/products/categories and its products
+              leave the public list, the popular list and the public detail.
+              Calling it on an already inactive category still returns 200.
+*/
+AdminRouter.patch("/categories/:name/deactivate", deactivateCategory);
+
+/*
+PATCH /api/v1/admin/categories/:name/activate
+
+Reactivates a deactivated category. Its products show up in the store again, except the ones
+that were deactivated one by one.
+
+Receives: name in the URL path (URL encoded).
+Returns 200: AdminCategoryView
+Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
+Side effects: sets active = true. Calling it on an active category still returns 200.
+*/
+AdminRouter.patch("/categories/:name/activate", activateCategory);
 
 export default AdminRouter;

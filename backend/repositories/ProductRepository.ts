@@ -17,6 +17,7 @@ import { db } from "../db/index.ts";
 import {
   producto,
   imagenProducto,
+  categoria,
   clasifica,
   pedido,
   detallePedido,
@@ -56,6 +57,21 @@ const SORT_COLUMNS = {
   price: salePriceOrder,
   availableQuantity: producto.cantidadDisponible,
 };
+
+// products whose category is active; deactivating a category hides them
+// from the store without changing their own active column
+const inActiveCategory = () =>
+  inArray(
+    producto.codigoInterno,
+    db
+      .select({ code: clasifica.codigoInterno })
+      .from(clasifica)
+      .innerJoin(
+        categoria,
+        eq(categoria.nombreCategoria, clasifica.nombreCategoria),
+      )
+      .where(eq(categoria.activa, true)),
+  );
 
 // escape % and _ for SQL LIKE queries
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
@@ -138,6 +154,7 @@ const ProductRepository = {
     if (query.status !== "all") {
       conditions.push(eq(producto.activo, query.status === "active"));
     }
+    if (query.hideInactiveCategories) conditions.push(inActiveCategory());
     if (query.search) {
       const pattern = `%${escapeLike(query.search)}%`;
       conditions.push(
@@ -190,7 +207,7 @@ const ProductRepository = {
     };
   },
 
-  // active products ordered by units sold, cancelled orders excluded
+  // active products of active categories ordered by units sold, cancelled orders excluded
   // ties (e.g. no orders yet) keep the order in which products were inserted:
   // creation date, then physical row order (ctid), as a plain SELECT shows them
   findPopular: async (limit: number): Promise<ProductRecord[]> => {
@@ -209,7 +226,7 @@ const ProductRepository = {
       .select({ product: producto })
       .from(producto)
       .leftJoin(sold, eq(sold.code, producto.codigoInterno))
-      .where(eq(producto.activo, true))
+      .where(and(eq(producto.activo, true), inActiveCategory()))
       .orderBy(
         desc(sql`coalesce(${sold.units}, 0)`),
         asc(producto.fechaCreacion),

@@ -1,4 +1,5 @@
 import ProductRepository from "../repositories/ProductRepository.ts";
+import CategoryRepository from "../repositories/CategoryRepository.ts";
 import {
   toAdminProductView,
   toPublicProductView,
@@ -59,13 +60,17 @@ const ProductsService = {
     return toAdminProductView(await findExisting(internalCode));
   },
 
-  // inactive products do not exist for the public catalog
-  // admin users set the product status
+  // inactive products, and the ones in an inactive category, do not exist
+  // for the public catalog; admin users set both states
   getCatalogProduct: async (
     internalCode: string,
   ): Promise<PublicProductView> => {
     const product = await findExisting(internalCode);
-    if (!product.active) throw new UnknownProductError(internalCode);
+    const category = product.category
+      ? await CategoryRepository.findByName(product.category)
+      : null;
+    if (!product.active || !category?.active)
+      throw new UnknownProductError(internalCode);
     return toPublicProductView(product);
   },
 

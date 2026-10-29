@@ -97,6 +97,22 @@ const CategoriesService = {
     return toAdminCategoryView(await findExisting(name));
   },
 
+  // hides the products of the category from the store without touching
+  // their own active state, so reactivating it brings back the same ones
+  deactivateCategory: async (name: string): Promise<AdminCategoryView> => {
+    const category = await findExisting(name);
+    if (isProtectedCategory(category.name))
+      throw new ProtectedCategoryError(category.name);
+    await CategoryRepository.setActive(category.name, false);
+    return toAdminCategoryView(await findExisting(category.name));
+  },
+
+  activateCategory: async (name: string): Promise<AdminCategoryView> => {
+    const category = await findExisting(name);
+    await CategoryRepository.setActive(category.name, true);
+    return toAdminCategoryView(await findExisting(category.name));
+  },
+
   // inactive categories are hidden from the store
   getPublicCategories: async (): Promise<PublicCategoryView[]> => {
     const categories = await CategoryRepository.findAll();

@@ -49,4 +49,33 @@ const updateCategory = async (req: Request, res: Response) => {
   }
 };
 
-export { createCategory, getCategories, getCategoryByName, updateCategory };
+const deactivateCategory = async (req: Request, res: Response) => {
+  try {
+    const category = await CategoriesService.deactivateCategory(
+      req.params.name as string,
+    );
+    res.status(200).json(category);
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+const activateCategory = async (req: Request, res: Response) => {
+  try {
+    const category = await CategoriesService.activateCategory(
+      req.params.name as string,
+    );
+    res.status(200).json(category);
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export {
+  activateCategory,
+  createCategory,
+  deactivateCategory,
+  getCategories,
+  getCategoryByName,
+  updateCategory,
+};
