@@ -15,6 +15,13 @@
       "when": 1793035066516,
       "tag": "0002_spooky_penance",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793233867412,
+      "tag": "0003_old_silk_fever",
+      "breakpoints": true
     }
   ]
 }

@@ -16,14 +16,16 @@
 
 BEGIN;
 
--- 1) Categorias
-INSERT INTO categoria (nombre_categoria, abreviatura)
+-- 1) Categorias, con los porcentajes que heredan sus productos
+INSERT INTO categoria (nombre_categoria, abreviatura, costo_importacion, margen_ganancia)
 VALUES
-  ('Sin categoria', 'SNC'),
-  ('Video Juegos', 'VJS'),
-  ('Legos', 'LEG'),
-  ('Trading Cards', 'TCD')
-ON CONFLICT (nombre_categoria) DO NOTHING;
+  ('Sin categoría', 'SNC', 0.00, 20.00),
+  ('Video Juegos', 'VJS', 20.00, 20.00),
+  ('Legos', 'LEG', 15.00, 18.00),
+  ('Trading Cards', 'TCD', 13.00, 35.00)
+ON CONFLICT (nombre_categoria) DO UPDATE SET
+  costo_importacion = EXCLUDED.costo_importacion,
+  margen_ganancia   = EXCLUDED.margen_ganancia;
 
 -- 2) Productos
 INSERT INTO producto (
@@ -474,7 +476,15 @@ VALUES
   ('YGO-GSAQ-R4M6', 'Trading Cards')
 ON CONFLICT (codigo_interno, nombre_categoria) DO NOTHING;
 
--- 4) Imagen principal.
+-- 4) Porcentajes. Cada producto usa los de su categoria.
+UPDATE producto
+SET costo_importacion = categoria.costo_importacion,
+    margen_ganancia   = categoria.margen_ganancia
+FROM clasifica
+JOIN categoria ON categoria.nombre_categoria = clasifica.nombre_categoria
+WHERE clasifica.codigo_interno = producto.codigo_interno;
+
+-- 5) Imagen principal.
 --    Si el producto ya tenia otra imagen principal, se desmarca primero.
 UPDATE imagen_producto
 SET es_principal = FALSE
