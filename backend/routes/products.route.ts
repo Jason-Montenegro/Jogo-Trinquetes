@@ -48,7 +48,9 @@ ProductsRouter.get("/", getCatalog);
 /*
 GET /api/v1/products/categories
 
-Lists the categories, for filter menus and the product form.
+Lists the active categories, for the store filters and navigation.
+Sorted by name, with "Sin categoría" last. Inactive categories are left out,
+their products are hidden from the store.
 The abbreviation is the prefix of generated internal codes (e.g. "LEG" -> "LEG-012").
 
 Receives: nothing

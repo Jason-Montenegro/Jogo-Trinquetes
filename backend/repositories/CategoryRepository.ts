@@ -1,32 +1,30 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { categoria } from "../db/schema.ts";
+import { type CategoryRecord } from "../models/Category.ts";
 
-export type Category = {
-  name: string;
-  abbreviation: string;
-};
+type CategoryRow = typeof categoria.$inferSelect;
+
+const toRecord = (row: CategoryRow): CategoryRecord => ({
+  name: row.nombreCategoria,
+  abbreviation: row.abreviatura,
+  importationCost: Number(row.costoImportacion),
+  profitMargin: Number(row.margenGanancia),
+  active: row.activa,
+});
 
 const CategoryRepository = {
-  findAll: async (): Promise<Category[]> => {
-    const categoryRows = await db.select().from(categoria);
-    return categoryRows.map((category) => ({
-      name: category.nombreCategoria,
-      abbreviation: category.abreviatura,
-    })) as Category[];
+  findAll: async (): Promise<CategoryRecord[]> => {
+    const rows = await db.select().from(categoria);
+    return rows.map(toRecord);
   },
 
-  findByName: async (name: string): Promise<Category | null> => {
-    const categoryRow = await db
+  findByName: async (name: string): Promise<CategoryRecord | null> => {
+    const [row] = await db
       .select()
       .from(categoria)
       .where(eq(categoria.nombreCategoria, name));
-    return categoryRow
-      ? ({
-          name: categoryRow[0]?.nombreCategoria,
-          abbreviation: categoryRow[0]?.abreviatura,
-        } as Category)
-      : null;
+    return row ? toRecord(row) : null;
   },
 };
 

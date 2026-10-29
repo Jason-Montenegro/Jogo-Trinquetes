@@ -11,6 +11,10 @@ import {
   updateProduct,
 } from "../controllers/ProductsController.ts";
 import { addImage, deleteImage } from "../controllers/ImagesController.ts";
+import {
+  getCategories,
+  getCategoryByName,
+} from "../controllers/CategoriesController.ts";
 
 /*
 Everything under /api/v1/admin needs an admin session.
@@ -166,5 +170,41 @@ Side effects: deletes the file from disk. If it was the primary image and others
               the one with the alphabetically first url becomes primary (not the oldest).
 */
 AdminRouter.delete("/products/:id/images/:imageId", deleteImage);
+
+/*
+GET /api/v1/admin/categories
+
+Every category, active or not, with the percentages its products use.
+Sorted by name, with "Sin categoría" last.
+
+Receives: nothing
+Returns 200: AdminCategoryView[], e.g.
+[
+  {
+    "name": "Legos",
+    "abbreviation": "LEG",
+    "importationCost": 15,
+    "profitMargin": 18,
+    "active": true,
+    "protected": false
+  }
+]
+- importationCost and profitMargin are percentages (15 means 15 %)
+- protected is only true for "Sin categoría", which cannot be renamed, deactivated or deleted
+Side effects: none (read only).
+*/
+AdminRouter.get("/categories", getCategories);
+
+/*
+GET /api/v1/admin/categories/:name
+
+Single category by name. Inactive categories are returned too.
+
+Receives: name in the URL path, URL encoded (e.g. "Trading%20Cards").
+Returns 200: AdminCategoryView
+Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
+Side effects: none (read only).
+*/
+AdminRouter.get("/categories/:name", getCategoryByName);
 
 export default AdminRouter;

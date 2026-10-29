@@ -1,7 +1,4 @@
 import ProductRepository from "../repositories/ProductRepository.ts";
-import CategoryRepository, {
-  type Category,
-} from "../repositories/CategoryRepository.ts";
 import {
   toAdminProductView,
   toPublicProductView,
@@ -96,10 +93,6 @@ const ProductsService = {
   deactivateProduct: async (internalCode: string): Promise<void> => {
     await findExisting(internalCode); // throws if the product does not exist
     await ProductRepository.deactivate(internalCode);
-  },
-
-  getCategories: async (): Promise<Category[]> => {
-    return CategoryRepository.findAll();
   },
 };
 

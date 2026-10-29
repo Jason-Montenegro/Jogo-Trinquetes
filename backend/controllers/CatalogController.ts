@@ -1,5 +1,6 @@
 import { type Request, type Response } from "express";
 import ProductsService from "../services/ProductsService.ts";
+import CategoriesService from "../services/CategoriesService.ts";
 import ProductQuery, { QueryScope } from "../dtos/ProductQuery.ts";
 import { handleError } from "../errors/handleError.ts";
 import { InvalidPopularProductLimitError } from "../errors/ProductQueryErrors.ts";
@@ -47,7 +48,7 @@ const getPopularProducts = async (req: Request, res: Response) => {
 
 const getCategories = async (_req: Request, res: Response) => {
   try {
-    const categories = await ProductsService.getCategories();
+    const categories = await CategoriesService.getPublicCategories();
     res.status(200).json(categories);
   } catch (error) {
     handleError(error, res);

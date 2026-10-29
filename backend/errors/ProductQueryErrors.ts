@@ -67,9 +67,3 @@ export class InvalidPopularProductLimitError extends AppError {
     );
   }
 }
-
-export class UnknownCategoryError extends AppError {
-  constructor(category: string) {
-    super("UNKNOWN_CATEGORY", `Unknown category: ${category}`, 400);
-  }
-}
