@@ -71,10 +71,24 @@ const activateCategory = async (req: Request, res: Response) => {
   }
 };
 
+const deleteCategory = async (req: Request, res: Response) => {
+  try {
+    const deleted = await CategoriesService.deleteCategory(
+      req.params.name as string,
+    );
+    res
+      .status(200)
+      .json({ message: "Category deleted successfully", ...deleted });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
 export {
   activateCategory,
   createCategory,
   deactivateCategory,
+  deleteCategory,
   getCategories,
   getCategoryByName,
   updateCategory,

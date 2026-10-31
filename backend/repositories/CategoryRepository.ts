@@ -73,6 +73,33 @@ const CategoryRepository = {
       .set({ activa: active })
       .where(eq(categoria.nombreCategoria, name));
   },
+
+  // the products move to the fallback category and take its percentages,
+  // all in one transaction; returns how many products were moved
+  delete: async (name: string, fallback: CategoryRecord): Promise<number> => {
+    return db.transaction(async (tx) => {
+      const moved = await tx
+        .update(clasifica)
+        .set({ nombreCategoria: fallback.name })
+        .where(eq(clasifica.nombreCategoria, name))
+        .returning({ code: clasifica.codigoInterno });
+      if (moved.length > 0)
+        await tx
+          .update(producto)
+          .set({
+            costoImportacion: String(fallback.importationCost),
+            margenGanancia: String(fallback.profitMargin),
+          })
+          .where(
+            inArray(
+              producto.codigoInterno,
+              moved.map((row) => row.code),
+            ),
+          );
+      await tx.delete(categoria).where(eq(categoria.nombreCategoria, name));
+      return moved.length;
+    });
+  },
 };
 
 export default CategoryRepository;

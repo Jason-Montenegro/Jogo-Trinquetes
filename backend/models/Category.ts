@@ -13,6 +13,12 @@ export type AdminCategoryView = CategoryRecord & {
 
 export type PublicCategoryView = Pick<CategoryRecord, "name" | "abbreviation">;
 
+export type DeletedCategory = {
+  name: string;
+  reassignedTo: string;
+  reassignedProducts: number;
+};
+
 // products of a deleted category move here, so it can never be renamed,
 // deactivated or deleted; only its percentages change
 export const UNCATEGORIZED = "Sin categoría";

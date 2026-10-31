@@ -32,6 +32,10 @@ export function renameCategoryGenerator(from: string, to: string) {
   internalCodeGenerator.set(to, generate);
 }
 
+export function removeCategoryGenerator(category: string) {
+  internalCodeGenerator.delete(category);
+}
+
 function* productCodeGenerator(
   categoryAbbreviation: string,
   initial: number = 1,

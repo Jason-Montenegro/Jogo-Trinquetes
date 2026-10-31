@@ -15,6 +15,7 @@ import {
   activateCategory,
   createCategory,
   deactivateCategory,
+  deleteCategory,
   getCategories,
   getCategoryByName,
   updateCategory,
@@ -284,5 +285,21 @@ Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
 Side effects: sets active = true. Calling it on an active category still returns 200.
 */
 AdminRouter.patch("/categories/:name/activate", activateCategory);
+
+/*
+DELETE /api/v1/admin/categories/:name
+
+Deletes the category. Its products are not deleted, they move to "Sin categoría".
+
+Receives: name in the URL path (URL encoded).
+Returns 200: { message: "Category deleted successfully", name, reassignedTo: "Sin categoría", reassignedProducts: number }
+Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
+        409 PROTECTED_CATEGORY for "Sin categoría".
+Side effects: moves every product of the category to "Sin categoría" and copies its percentages to them,
+              so their prices are recalculated. Orders keep their unit price, and products keep their own
+              active state (one deactivated by itself stays inactive).
+              The abbreviation is freed; a later category that gets it continues its code numbers.
+*/
+AdminRouter.delete("/categories/:name", deleteCategory);
 
 export default AdminRouter;

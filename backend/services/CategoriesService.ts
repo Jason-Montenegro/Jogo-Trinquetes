@@ -6,12 +6,15 @@ import {
   isSameCategoryName,
   toAdminCategoryView,
   toPublicCategoryView,
+  UNCATEGORIZED,
   type AdminCategoryView,
   type CategoryRecord,
+  type DeletedCategory,
   type PublicCategoryView,
 } from "../models/Category.ts";
 import {
   registerCategoryGenerator,
+  removeCategoryGenerator,
   renameCategoryGenerator,
 } from "../models/ProductCodeGenerator.ts";
 import {
@@ -111,6 +114,25 @@ const CategoriesService = {
     const category = await findExisting(name);
     await CategoryRepository.setActive(category.name, true);
     return toAdminCategoryView(await findExisting(category.name));
+  },
+
+  // products are never left without a category: they move to "Sin categoría"
+  // and take its percentages, keeping their own active state
+  deleteCategory: async (name: string): Promise<DeletedCategory> => {
+    const category = await findExisting(name);
+    if (isProtectedCategory(category.name))
+      throw new ProtectedCategoryError(category.name);
+    const fallback = await findExisting(UNCATEGORIZED);
+    const reassignedProducts = await CategoryRepository.delete(
+      category.name,
+      fallback,
+    );
+    removeCategoryGenerator(category.name);
+    return {
+      name: category.name,
+      reassignedTo: fallback.name,
+      reassignedProducts,
+    };
   },
 
   // inactive categories are hidden from the store
