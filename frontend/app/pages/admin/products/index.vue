@@ -13,7 +13,10 @@ const MOBILE_PAGE_SIZE = 8;
 
 const pageSize = ref(DESKTOP_PAGE_SIZE);
 const products = useAdminProducts();
-await useAsyncData("admin-products", useAdminProductsLoader());
+await Promise.all([
+  useAsyncData("admin-products", useAdminProductsLoader()),
+  useAsyncData("admin-categories", useAdminCategoriesLoader()),
+]);
 const { reactivate } = useAdminProductActions();
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,

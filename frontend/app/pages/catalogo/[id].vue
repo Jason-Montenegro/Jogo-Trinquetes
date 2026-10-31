@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import { categoryFromApiName } from "~/data/products";
-
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 
@@ -9,9 +7,7 @@ const { data, error } = await useFetch<ApiPublicProduct>(
 );
 
 const product = computed(() => (data.value ? fromApiPublic(data.value) : null));
-const category = computed(() =>
-  categoryFromApiName(product.value?.category ?? null),
-);
+const category = computed(() => product.value?.category ?? null);
 
 if (error.value && import.meta.server)
   setResponseStatus(useRequestEvent()!, 404);
@@ -54,10 +50,8 @@ const images = computed(() => product.value?.images ?? []);
         <NuxtLink to="/catalogo">Catálogo</NuxtLink>
         <template v-if="category">
           /
-          <NuxtLink
-            :to="{ path: '/catalogo', query: { categoria: category.slug } }"
-          >
-            {{ category.label }}
+          <NuxtLink :to="catalogCategoryRoute(category)">
+            {{ category }}
           </NuxtLink>
         </template>
       </p>
@@ -102,10 +96,10 @@ const images = computed(() => product.value?.images ?? []);
           </p>
           <NuxtLink
             v-if="category"
-            :to="{ path: '/catalogo', query: { categoria: category.slug } }"
+            :to="catalogCategoryRoute(category)"
             class="info__category"
           >
-            Categoría: {{ category.label }}
+            Categoría: {{ category }}
           </NuxtLink>
           <p class="info__description">{{ product.description }}</p>
           <NuxtLink to="/catalogo" class="info__button">

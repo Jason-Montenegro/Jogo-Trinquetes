@@ -12,6 +12,7 @@ const titleId = useId();
 const categoriesId = useId();
 const closeButton = ref<HTMLButtonElement | null>(null);
 const accountLinks = useAccountLinks();
+const { data: categories } = useStoreCategories();
 
 watch(
   () => props.open,
@@ -88,13 +89,13 @@ function close() {
         <nav :aria-labelledby="categoriesId">
           <p :id="categoriesId" class="mobile-menu__subtitle">Categorías</p>
           <ul class="mobile-menu__list">
-            <li v-for="category in storeCategories" :key="category.slug">
+            <li v-for="category in categories" :key="category.slug">
               <NuxtLink
                 class="mobile-menu__category-link"
-                :to="catalogCategoryRoute(category.slug)"
+                :to="catalogCategoryRoute(category.name)"
                 @click="close"
               >
-                {{ category.label }}
+                {{ category.name }}
               </NuxtLink>
             </li>
           </ul>

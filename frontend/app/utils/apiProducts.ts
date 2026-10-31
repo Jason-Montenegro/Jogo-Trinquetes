@@ -1,8 +1,4 @@
-import type {
-  AdminProduct,
-  AdminProductCategory,
-  AdminProductInput,
-} from "~/data/adminProducts";
+import type { AdminProduct, AdminProductInput } from "~/data/adminProducts";
 
 // What the backend sends for a product (AdminProductView).
 export interface ApiImage {
@@ -36,18 +32,7 @@ export interface ApiPage<T> {
   totalPages: number;
 }
 
-// The backend spells "Videojuegos" as "Video Juegos".
-const CATEGORY_TO_API: Record<AdminProductCategory, string> = {
-  Videojuegos: "Video Juegos",
-  Legos: "Legos",
-  "Trading Cards": "Trading Cards",
-};
-
 export function fromApiProduct(api: ApiProduct): AdminProduct {
-  const category =
-    (Object.keys(CATEGORY_TO_API) as AdminProductCategory[]).find(
-      (key) => CATEGORY_TO_API[key] === api.category,
-    ) ?? "Videojuegos";
   // Principal image first.
   const images = [
     ...(api.primaryImage ? [api.primaryImage] : []),
@@ -58,7 +43,7 @@ export function fromApiProduct(api: ApiProduct): AdminProduct {
     id: api.internalCode,
     name: api.name,
     sku: api.externalCode ?? api.internalCode,
-    category,
+    category: api.category ?? "",
     stock: api.availableQuantity,
     price: api.pricing.price,
     status: api.active ? "Activo" : "Inactivo",
@@ -77,7 +62,7 @@ export function fromApiProduct(api: ApiProduct): AdminProduct {
 export function toApiBody(input: AdminProductInput, creating: boolean) {
   return {
     externalCode: input.sku,
-    category: CATEGORY_TO_API[input.category],
+    category: input.category,
     name: input.name,
     description: input.description ?? "",
     itemCost: input.cost ?? 0,

@@ -1,13 +1,11 @@
 <script lang="ts" setup>
 import {
-  ADMIN_PRODUCT_CATEGORIES,
   ADMIN_PRODUCT_STATUSES,
-  type AdminProductCategory,
   type AdminProductStatus,
 } from "~/data/adminProducts";
 
 export interface AdminProductFilters {
-  category: AdminProductCategory | null;
+  category: string | null;
   status: AdminProductStatus | null;
 }
 
@@ -20,11 +18,13 @@ const emit = defineEmits<{
   clear: [];
 }>();
 
+const categories = useAdminCategories();
+
 // `null` is the "all" choice of each group.
-const categoryOptions = [
+const categoryOptions = computed(() => [
   { value: null, label: "Todas las categorías" },
-  ...ADMIN_PRODUCT_CATEGORIES.map((value) => ({ value, label: value })),
-];
+  ...categories.value.map(({ name }) => ({ value: name, label: name })),
+]);
 const statusOptions = [
   { value: null, label: "Todos" },
   ...ADMIN_PRODUCT_STATUSES.map((value) => ({ value, label: value })),

@@ -21,12 +21,16 @@ export const storeClientLinks = [
   { href: "/logout", label: "Cerrar sesión" },
 ];
 
-export const storeCategories = [
-  { label: "Videojuegos", slug: "videojuegos" },
-  { label: "Legos", slug: "legos" },
-  { label: "Trading Cards", slug: "trading-cards" },
-];
+// "Trading Cards" -> "trading-cards", "Sin categoría" -> "sin-categoria"
+export function categorySlug(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
 
-export function catalogCategoryRoute(slug: string) {
-  return { path: "/catalogo", query: { categoria: slug } };
+export function catalogCategoryRoute(category: string) {
+  return { path: "/catalogo", query: { categoria: categorySlug(category) } };
 }

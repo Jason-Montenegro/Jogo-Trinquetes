@@ -1,7 +1,4 @@
 <script lang="ts" setup>
-import { categoryApiName, categoryOptions } from "~/data/products";
-import type { CategorySlug } from "~/data/products";
-
 definePageMeta({
   name: "Catálogo",
 });
@@ -23,12 +20,14 @@ const query = computed(() =>
   typeof route.query.busqueda === "string" ? route.query.busqueda.trim() : "",
 );
 
-const category = computed<CategorySlug | "">(() => {
-  const value = route.query.categoria;
-  return categoryOptions.some((option) => option.slug === value)
-    ? (value as CategorySlug)
-    : "";
-});
+// Needed before the products, the filter goes to the API by name.
+const { data: categories } = await useStoreCategories();
+
+const category = computed(
+  () =>
+    categories.value.find((option) => option.slug === route.query.categoria) ??
+    null,
+);
 
 const sort = computed<SortKey>(() => {
   const value = route.query.orden;
@@ -56,7 +55,7 @@ const { data, status } = await useFetch<ApiPage<ApiPublicProduct>>(
       page: requestedPage.value,
       pageSize: PAGE_SIZE,
       search: query.value || undefined,
-      category: categoryApiName(category.value),
+      category: category.value?.name,
       ...SORT_PARAMS[sort.value],
     })),
   },
@@ -144,14 +143,14 @@ const isCatalogEmpty = computed(
     <div class="catalog__filters">
       <label class="selector selector--category">
         <span class="visually-hidden">Categoría</span>
-        <select :value="category" @change="onCategoryChange">
+        <select :value="category?.slug ?? ''" @change="onCategoryChange">
           <option value="">Categoría: todas</option>
           <option
-            v-for="option in categoryOptions"
+            v-for="option in categories"
             :key="option.slug"
             :value="option.slug"
           >
-            Categoría: {{ option.label }}
+            Categoría: {{ option.name }}
           </option>
         </select>
         <span class="selector__arrow" aria-hidden="true">⌄</span>

@@ -1,0 +1,27 @@
+import type { AdminCategory } from "~/data/adminCategories";
+
+// What the backend sends for a category in the admin (AdminCategoryView).
+export interface ApiCategory {
+  name: string;
+  abbreviation: string;
+  importationCost: number;
+  profitMargin: number;
+  active: boolean;
+  protected: boolean;
+}
+
+// What the store gets: active categories only.
+export interface ApiPublicCategory {
+  name: string;
+  abbreviation: string;
+}
+
+export function fromApiCategory(api: ApiCategory): AdminCategory {
+  return {
+    name: api.name,
+    importPercent: api.importationCost,
+    profitPercent: api.profitMargin,
+    active: api.active,
+    protected: api.protected,
+  };
+}

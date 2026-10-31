@@ -57,7 +57,7 @@ Receives: nothing
 Returns 200: { name: string, abbreviation: string }[], e.g.
 [
   { "name": "Legos", "abbreviation": "LEG" },
-  { "name": "Video Juegos", "abbreviation": "VJS" }
+  { "name": "Videojuegos", "abbreviation": "VJS" }
 ]
 */
 ProductsRouter.get("/categories", getCategories);

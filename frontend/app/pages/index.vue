@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import { categoryFromApiName } from "~/data/products";
-
 definePageMeta({
   name: "Inicio",
 });
@@ -40,7 +38,7 @@ const featuredProducts = computed(() =>
     return {
       ...product,
       to: `/catalogo/${encodeURIComponent(product.codigo)}`,
-      categoryLabel: categoryFromApiName(product.category)?.label ?? "",
+      categoryLabel: product.category ?? "",
     };
   }),
 );

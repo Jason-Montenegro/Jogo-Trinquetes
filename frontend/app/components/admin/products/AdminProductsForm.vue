@@ -1,10 +1,5 @@
 <script lang="ts" setup>
-import {
-  ADMIN_PRODUCT_CATEGORIES,
-  type AdminProduct,
-  type AdminProductCategory,
-  type AdminProductInput,
-} from "~/data/adminProducts";
+import type { AdminProduct, AdminProductInput } from "~/data/adminProducts";
 import type { AdminProductImage } from "~/components/admin/products/AdminProductsImageGallery.vue";
 
 // Shared by the "new" and "edit" pages. Without `product` it creates.
@@ -17,6 +12,10 @@ const emit = defineEmits<{
 }>();
 
 const products = useAdminProducts();
+const categories = useAdminCategories();
+const categoryNames = computed(() =>
+  categories.value.map((category) => category.name),
+);
 const formEl = ref<HTMLFormElement | null>(null);
 
 const numberText = (value: number | undefined, fallback: string) =>
@@ -165,7 +164,7 @@ async function onSubmit() {
     {
       name: form.name.trim(),
       sku: form.sku.trim(),
-      category: form.category as AdminProductCategory,
+      category: form.category,
       stock: Number(form.stock),
       description: form.description.trim(),
       cost: parseDecimal(form.cost),
@@ -223,7 +222,7 @@ async function onSubmit() {
           :error="errors.category"
           label="Categoría"
           placeholder="Seleccionar categoría"
-          :options="ADMIN_PRODUCT_CATEGORIES"
+          :options="categoryNames"
         />
       </div>
       <div class="product-form__row">
