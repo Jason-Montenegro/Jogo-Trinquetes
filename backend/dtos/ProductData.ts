@@ -10,8 +10,6 @@ import {
   InvalidProductAvailableQuantityError,
   InvalidProductDescriptionError,
   InvalidProductItemCostError,
-  InvalidProductImportationCostError,
-  InvalidProductProfitMarginError,
   InvalidProductStockThresholdError,
   InvalidProductAllowsBackToBackError,
   InvalidProductActiveError,
@@ -112,7 +110,6 @@ abstract class ProductDataBase extends Dto {
   // limits taken from the database schema
   static #MAX_INTEGER = 2_147_483_647; // integer
   static #MAX_MONEY = 9_999_999_999.99; // numeric(12, 2)
-  static #MAX_PERCENT = 999.99; // numeric(5, 2)
   protected validateAvailableQuantity(availableQuantity: unknown): boolean {
     const fail = (message: string) => {
       this.validationErrors.push(
@@ -160,41 +157,6 @@ abstract class ProductDataBase extends Dto {
     if (normalized < 0 || normalized > ProductDataBase.#MAX_MONEY)
       return fail(
         `Item cost must be between 0 and ${ProductDataBase.#MAX_MONEY}`,
-      );
-    return true;
-  }
-
-  protected validateImportationCost(importationCost: unknown): boolean {
-    const fail = (message: string) => {
-      this.validationErrors.push(
-        new InvalidProductImportationCostError(message),
-      );
-      return false;
-    };
-    if (
-      typeof importationCost !== "number" ||
-      !Number.isFinite(importationCost)
-    )
-      return fail("Importation cost must be a number");
-    const normalized = Number(importationCost.toFixed(2));
-    if (normalized < 0 || normalized > ProductDataBase.#MAX_MONEY)
-      return fail(
-        `Importation cost must be between 0 and ${ProductDataBase.#MAX_MONEY}`,
-      );
-    return true;
-  }
-
-  protected validateProfitMargin(profitMargin: unknown): boolean {
-    const fail = (message: string) => {
-      this.validationErrors.push(new InvalidProductProfitMarginError(message));
-      return false;
-    };
-    if (typeof profitMargin !== "number" || !Number.isFinite(profitMargin))
-      return fail("Profit margin must be a number");
-    const normalized = Number(profitMargin.toFixed(2));
-    if (normalized < 0 || normalized > ProductDataBase.#MAX_PERCENT)
-      return fail(
-        `Profit margin must be between 0 and ${ProductDataBase.#MAX_PERCENT}`,
       );
     return true;
   }
@@ -249,8 +211,6 @@ type ProductDataBody = {
   availableQuantity?: unknown; // cantidad_disponible
   description?: unknown; // descripcion
   itemCost?: unknown; // costo_item USD
-  importationCost?: unknown; // % costo_importacion
-  profitMargin?: unknown; // % margen_ganancia
   stockThreshold?: unknown; // umbral_stock
   allowsBackToBack?: unknown; // venta a contra pedido
   active?: unknown; // only used on updates
@@ -262,11 +222,9 @@ export class CreateProductData extends ProductDataBase {
   public readonly category: string; // familia
   public readonly description: string; // descripcion
   public readonly externalCode: string | null; // codigo_item
-  public readonly importationCost: number; // % costo_importacion
   public readonly internalCode: string; // SKU
   public readonly itemCost: number; // costo_item USD
   public readonly name: string; // descripcion_corta
-  public readonly profitMargin: number; // % margen_ganancia
   public readonly stockThreshold: number; // umbral_stock
 
   constructor(body: ProductDataBody) {
@@ -292,12 +250,6 @@ export class CreateProductData extends ProductDataBase {
       : "";
     this.itemCost = this.validateItemCost(body.itemCost)
       ? (body.itemCost as number)
-      : 0;
-    this.importationCost = this.validateImportationCost(body.importationCost)
-      ? (body.importationCost as number)
-      : 0;
-    this.profitMargin = this.validateProfitMargin(body.profitMargin)
-      ? (body.profitMargin as number)
       : 0;
     this.stockThreshold = this.validateStockThreshold(body.stockThreshold)
       ? (body.stockThreshold as number)
@@ -328,11 +280,9 @@ export class UpdateProductData extends ProductDataBase {
   public readonly category: string | null; // familia
   public readonly description: string | null; // descripcion
   public readonly externalCode: string | null; // codigo_item
-  public readonly importationCost: number | null; // % costo_importacion
   public readonly internalCode: string; // SKU
   public readonly itemCost: number | null; // costo_item USD
   public readonly name: string | null; // descripcion_corta
-  public readonly profitMargin: number | null; // % margen_ganancia
   public readonly stockThreshold: number | null; // umbral_stock
   public readonly active: boolean | null; // only used on updates
 
@@ -367,16 +317,6 @@ export class UpdateProductData extends ProductDataBase {
     this.itemCost =
       body.itemCost !== undefined && this.validateItemCost(body.itemCost)
         ? (body.itemCost as number)
-        : null;
-    this.importationCost =
-      body.importationCost !== undefined &&
-      this.validateImportationCost(body.importationCost)
-        ? (body.importationCost as number)
-        : null;
-    this.profitMargin =
-      body.profitMargin !== undefined &&
-      this.validateProfitMargin(body.profitMargin)
-        ? (body.profitMargin as number)
         : null;
     this.stockThreshold =
       body.stockThreshold !== undefined &&

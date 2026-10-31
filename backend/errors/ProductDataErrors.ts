@@ -62,26 +62,6 @@ export class InvalidProductItemCostError extends AppError {
   }
 }
 
-export class InvalidProductImportationCostError extends AppError {
-  constructor(why: string) {
-    super(
-      "INVALID_PRODUCT_IMPORTATION_COST",
-      `Invalid product importation cost: ${why}`,
-      400,
-    );
-  }
-}
-
-export class InvalidProductProfitMarginError extends AppError {
-  constructor(why: string) {
-    super(
-      "INVALID_PRODUCT_PROFIT_MARGIN",
-      `Invalid product profit margin: ${why}`,
-      400,
-    );
-  }
-}
-
 export class InvalidProductStockThresholdError extends AppError {
   constructor(why: string) {
     super(

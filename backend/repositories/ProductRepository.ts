@@ -23,6 +23,7 @@ import {
   detallePedido,
 } from "../db/schema.ts";
 import { type ProductRecord } from "../models/Product.ts";
+import { type CategoryPercentages } from "../models/Category.ts";
 import { toImageIdFromUrl } from "../models/ProductImage.ts";
 import { CreateProductData, UpdateProductData } from "../dtos/ProductData.ts";
 import ProductQuery from "../dtos/ProductQuery.ts";
@@ -31,20 +32,20 @@ const COLUMN_BY_ATTRIBUTE = {
   externalCode: "codigoExterno",
   name: "nombre",
   description: "descripcion",
-  importationCost: "costoImportacion",
   itemCost: "costoItem",
-  profitMargin: "margenGanancia",
   availableQuantity: "cantidadDisponible",
   stockThreshold: "umbralStock",
   allowsBackToBack: "permiteContraPedido",
   active: "activo",
 } as const;
 
-const NUMERIC_ATTRIBUTES = new Set([
-  "profitMargin",
-  "importationCost",
-  "itemCost",
-]);
+const NUMERIC_ATTRIBUTES = new Set(["itemCost"]);
+
+// the percentages always come from the category of the product
+const percentageColumns = (percentages: CategoryPercentages) => ({
+  costoImportacion: String(percentages.importationCost),
+  margenGanancia: String(percentages.profitMargin),
+});
 
 // same formula as Product.calculatePrice
 // a * (1 + b) / 100 * (1 + c)
@@ -245,7 +246,10 @@ const ProductRepository = {
     return (await withRelations(productRows))[0] ?? null;
   },
 
-  create: async (productData: CreateProductData): Promise<string> => {
+  create: async (
+    productData: CreateProductData,
+    percentages: CategoryPercentages,
+  ): Promise<string> => {
     // both rows or neither: a product must not exist without its category
     await db.transaction(async (tx) => {
       await tx.insert(producto).values({
@@ -253,9 +257,8 @@ const ProductRepository = {
         codigoExterno: productData.externalCode!,
         nombre: productData.name!,
         descripcion: productData.description!,
-        costoImportacion: String(productData.importationCost!),
         costoItem: String(productData.itemCost!),
-        margenGanancia: String(productData.profitMargin!),
+        ...percentageColumns(percentages),
         cantidadDisponible: productData.availableQuantity!,
         umbralStock: productData.stockThreshold!,
         permiteContraPedido: productData.allowsBackToBack!,
@@ -269,7 +272,11 @@ const ProductRepository = {
     return productData.internalCode!;
   },
 
-  update: async (productData: UpdateProductData): Promise<void> => {
+  // percentages is null unless the category changes
+  update: async (
+    productData: UpdateProductData,
+    percentages: CategoryPercentages | null,
+  ): Promise<void> => {
     const code = productData.internalCode!;
     const params: Partial<typeof producto.$inferInsert> = {};
     // parses the actual attributes that are going to be updated
@@ -297,6 +304,12 @@ const ProductRepository = {
           codigoInterno: code,
           nombreCategoria: productData.category,
         });
+      }
+      if (percentages) {
+        await tx
+          .update(producto)
+          .set(percentageColumns(percentages))
+          .where(eq(producto.codigoInterno, code));
       }
     });
   },

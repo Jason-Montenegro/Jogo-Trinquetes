@@ -80,6 +80,7 @@ AdminRouter.get("/products/:id", getProductById);
 POST /api/v1/admin/products
 
 Creates a product and its category assignment in one transaction. New products are always active.
+The importation and profit percentages are not sent: the product takes the ones of its category.
 
 Receives (JSON body):
 {
@@ -88,8 +89,6 @@ Receives (JSON body):
   name: string, // required, max 150 chars, no control characters
   description: string, // required, non-empty
   itemCost: number, // required, 0 to 9,999,999,999.99 (USD)
-  importationCost: number, // required, percentage of itemCost, 0 to 9,999,999,999.99
-  profitMargin: number, // required, percentage 0 to 999.99
   availableQuantity: integer, // required, 0 to 2,147,483,647
   stockThreshold: integer, // required, 0 to 2,147,483,647
   allowsBackToBack: boolean, // required
@@ -101,11 +100,10 @@ Receives (JSON body):
 Returns 201: AdminProductView
 Errors: 400 VALIDATION_FAILED, errors has one entry per invalid field:
             INVALID_PRODUCT_CATEGORY, INVALID_PRODUCT_NAME, INVALID_PRODUCT_DESCRIPTION, INVALID_PRODUCT_ITEM_COST,
-            INVALID_PRODUCT_IMPORTATION_COST, INVALID_PRODUCT_PROFIT_MARGIN, INVALID_PRODUCT_AVAILABLE_QUANTITY,
-            INVALID_PRODUCT_STOCK_THRESHOLD, INVALID_PRODUCT_ALLOWS_BACK_TO_BACK,
+            INVALID_PRODUCT_AVAILABLE_QUANTITY, INVALID_PRODUCT_STOCK_THRESHOLD, INVALID_PRODUCT_ALLOWS_BACK_TO_BACK,
             INVALID_PRODUCT_EXTERNAL_CODE, INVALID_PRODUCT_INTERNAL_CODE
         409 PRODUCT_ALREADY_EXISTS if internalCode already exists.
-Side effects: inserts a product row and its category assignment.
+Side effects: inserts a product row and its category assignment, with the percentages of the category.
 */
 AdminRouter.post("/products", createProduct);
 
@@ -123,7 +121,8 @@ Returns 200: AdminProductView
 Errors: 400 VALIDATION_FAILED, errors has the same codes as create, plus INVALID_PRODUCT_ACTIVE,
             NO_FIELDS_TO_UPDATE, and INVALID_PRODUCT_INTERNAL_CODE for a malformed :id.
         404 UNKNOWN_PRODUCT if the product does not exist.
-Side effects: updates the product row. Setting category replaces the old one.
+Side effects: updates the product row. Setting category replaces the old one and copies its percentages
+              (sending the same category also copies them again).
               Sending active: true reactivates a deactivated product.
               availableQuantity is the only stock update path (there is no stock endpoint).
 */

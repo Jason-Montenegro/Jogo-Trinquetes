@@ -7,6 +7,11 @@ export type CategoryRecord = {
   active: boolean;
 };
 
+export type CategoryPercentages = Pick<
+  CategoryRecord,
+  "importationCost" | "profitMargin"
+>;
+
 export type AdminCategoryView = CategoryRecord & {
   protected: boolean;
 };

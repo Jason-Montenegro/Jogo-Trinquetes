@@ -10,10 +10,12 @@ import {
 } from "../models/Product.ts";
 import { CreateProductData, UpdateProductData } from "../dtos/ProductData.ts";
 import ProductQuery from "../dtos/ProductQuery.ts";
+import { type CategoryPercentages } from "../models/Category.ts";
 import {
   UnknownProductError,
   ProductAlreadyExistsError,
 } from "../errors/ProductQueryErrors.ts";
+import { UnknownCategoryError } from "../errors/CategoryErrors.ts";
 
 const toPage = <T>(
   items: T[],
@@ -31,6 +33,18 @@ const findExisting = async (internalCode: string): Promise<ProductRecord> => {
   const product = await ProductRepository.findById(internalCode);
   if (!product) throw new UnknownProductError(internalCode);
   return product;
+};
+
+// a product always uses the importation and profit percentages of its category
+const percentagesOf = async (
+  category: string,
+): Promise<CategoryPercentages> => {
+  const record = await CategoryRepository.findByName(category);
+  if (!record) throw new UnknownCategoryError(category);
+  return {
+    importationCost: record.importationCost,
+    profitMargin: record.profitMargin,
+  };
 };
 
 const ProductsService = {
@@ -80,7 +94,10 @@ const ProductsService = {
     productData.assertValid();
     if (await ProductRepository.findById(productData.internalCode))
       throw new ProductAlreadyExistsError(productData.internalCode);
-    const internalCode = await ProductRepository.create(productData);
+    const internalCode = await ProductRepository.create(
+      productData,
+      await percentagesOf(productData.category),
+    );
     return toAdminProductView(await findExisting(internalCode));
   },
 
@@ -89,7 +106,12 @@ const ProductsService = {
   ): Promise<AdminProductView> => {
     productData.assertValid();
     await findExisting(productData.internalCode!); // throws if the product does not exist
-    await ProductRepository.update(productData);
+    await ProductRepository.update(
+      productData,
+      productData.category !== null
+        ? await percentagesOf(productData.category)
+        : null,
+    );
     return toAdminProductView(await findExisting(productData.internalCode!));
   },
 

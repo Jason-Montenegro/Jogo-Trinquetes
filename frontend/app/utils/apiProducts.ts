@@ -66,8 +66,6 @@ export function toApiBody(input: AdminProductInput, creating: boolean) {
     name: input.name,
     description: input.description ?? "",
     itemCost: input.cost ?? 0,
-    importationCost: input.importPercent ?? 0,
-    profitMargin: input.profitPercent ?? 0,
     availableQuantity: input.stock,
     allowsBackToBack: input.allowsBackToBack ?? false,
     ...(creating ? { stockThreshold: 0 } : {}),

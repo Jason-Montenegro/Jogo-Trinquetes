@@ -20,5 +20,9 @@ export interface AdminProduct {
   allowsBackToBack?: boolean;
 }
 
-// What the product form produces; the page adds `id` and `status`.
-export type AdminProductInput = Omit<AdminProduct, "id" | "status">;
+// What the product form produces; the page adds `id` and `status`. The
+// percentages are not part of it, they come from the category.
+export type AdminProductInput = Omit<
+  AdminProduct,
+  "id" | "status" | "importPercent" | "profitPercent"
+>;
