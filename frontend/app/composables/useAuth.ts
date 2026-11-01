@@ -11,6 +11,8 @@ export function useAuthActions() {
 
   const getSession = () => api<ApiAuthLoginResponse>("/auth/session");
 
+  const getAccount = () => api<ApiAccountResponse>("/auth/account");
+
   const signup = async (
     username: string,
     password: string,
@@ -35,6 +37,7 @@ export function useAuthActions() {
     login,
     logout,
     getSession,
+    getAccount,
     signup,
   };
 }
