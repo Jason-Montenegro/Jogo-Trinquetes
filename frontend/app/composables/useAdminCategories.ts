@@ -17,3 +17,24 @@ export function useAdminCategoriesLoader() {
     return categories.value;
   };
 }
+
+export function useAdminCategoryActions() {
+  const api = useApi();
+  const load = useAdminCategoriesLoader();
+  const path = (name: string) =>
+    `/admin/categories/${encodeURIComponent(name)}`;
+
+  // The list is loaded again after every change, so it keeps the order and
+  // the state the backend has.
+  async function setActive(name: string, active: boolean) {
+    await api(`${path(name)}/${active ? "activate" : "deactivate"}`, {
+      method: "PATCH",
+    });
+    await load();
+  }
+
+  return {
+    deactivate: (name: string) => setActive(name, false),
+    reactivate: (name: string) => setActive(name, true),
+  };
+}
