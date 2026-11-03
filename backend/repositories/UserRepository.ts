@@ -3,6 +3,7 @@ import { eq, or, sql, type SQL } from "drizzle-orm";
 
 import { administrador, usuario, cliente } from "../db/schema.ts";
 import { type User } from "../models/User.ts";
+import { type Client } from "../models/Client.ts";
 
 // passwords are hashed once stored
 const findOneWhere = async (where: SQL | undefined): Promise<User | null> => {
@@ -38,6 +39,25 @@ const UserRepository = {
 
   findByUsername: async (username: string): Promise<User | null> =>
     findOneWhere(eq(usuario.nombreUsuario, username)),
+
+  // null for admins, they have no client row
+  findClientByUsername: async (username: string): Promise<Client | null> => {
+    const [row] = await db
+      .select({
+        username: usuario.nombreUsuario,
+        email: usuario.correo,
+        legalId: cliente.identificacion,
+        fullName: cliente.nombreCompleto,
+        phoneNumber: cliente.telefono,
+        categoryName: cliente.nombreCategoriaCliente,
+      })
+      .from(cliente)
+      .innerJoin(usuario, eq(usuario.nombreUsuario, cliente.nombreUsuario))
+      .where(eq(cliente.nombreUsuario, username))
+      .limit(1);
+    if (!row) return null;
+    return { ...row, phoneNumber: row.phoneNumber ?? "" };
+  },
 
   exists: async (username: string, email: string): Promise<boolean> => {
     return (

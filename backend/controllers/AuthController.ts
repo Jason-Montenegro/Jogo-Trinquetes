@@ -44,6 +44,15 @@ const getSession = async (req: Request, res: Response) => {
   }
 };
 
+const getAccount = async (req: Request, res: Response) => {
+  try {
+    const account = await AuthService.getAccount(req.cookies?.[SESSION_COOKIE]);
+    res.status(200).json({ account });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
 const logout = (req: Request, res: Response) => {
   AuthService.logout(req.cookies?.[SESSION_COOKIE]);
   res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
@@ -64,4 +73,4 @@ const signup = async (req: Request, res: Response) => {
   }
 };
 
-export { getSession, login, logout, signup };
+export { getAccount, getSession, login, logout, signup };

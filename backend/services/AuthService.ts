@@ -9,6 +9,7 @@ import ClientData from "../dtos/ClientData.ts";
 import {
   InvalidCredentialsError,
   NotAuthenticatedError,
+  NotClientError,
   UserAlreadyExistsError,
 } from "../errors/AuthErrors.ts";
 
@@ -46,6 +47,14 @@ const AuthService = {
     if (!user) throw new NotAuthenticatedError();
 
     return toSessionUser(user);
+  },
+
+  getAccount: async (token: string | undefined): Promise<Client> => {
+    const user = await AuthService.getSession(token);
+    const client = await UserRepository.findClientByUsername(user.username);
+    if (!client) throw new NotClientError();
+
+    return client;
   },
 
   logout: (token: string | undefined): void => {
