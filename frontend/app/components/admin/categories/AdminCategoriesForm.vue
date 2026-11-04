@@ -82,61 +82,55 @@ async function onSubmit() {
 </script>
 
 <template>
-  <form
-    ref="formEl"
-    class="category-form"
-    novalidate
-    @submit.prevent="onSubmit"
-  >
-    <AdminFormReadonlyField
-      v-if="category?.protected"
-      label="Nombre"
-      :value="category.name"
-    />
-    <AdminFormTextField
-      v-else
-      v-model="form.name"
-      :error="errors.name"
-      label="Nombre"
-      placeholder="Nombre de la categoría"
-    />
-    <AdminFormTextField
-      v-model="form.importPercent"
-      :error="errors.importPercent"
-      label="Importación (%)"
-      inputmode="decimal"
-    />
-    <AdminFormTextField
-      v-model="form.profitPercent"
-      :error="errors.profitPercent"
-      label="Ganancia sobre el costo (%)"
-      inputmode="decimal"
-    />
-    <AdminNotice v-if="category?.protected">
-      Esta categoría no puede eliminarse ni desactivarse. Sus porcentajes son
-      editables.
-    </AdminNotice>
-    <AdminNotice v-else-if="category">
-      Los precios de los productos se recalcularán al cambiar estos porcentajes.
-      Los pedidos anteriores conservarán sus precios.
-    </AdminNotice>
-    <div class="category-form__actions">
-      <AdminButton
-        type="submit"
-        class="category-form__action"
-        :disabled="saving"
-      >
-        Guardar categoría
-      </AdminButton>
-      <AdminButton
-        to="/admin/categories"
-        variant="light"
-        class="category-form__action"
-      >
-        Cancelar
-      </AdminButton>
-    </div>
-  </form>
+  <AdminCategoriesPanel>
+    <form
+      ref="formEl"
+      class="category-form"
+      novalidate
+      @submit.prevent="onSubmit"
+    >
+      <AdminFormReadonlyField
+        v-if="category?.protected"
+        label="Nombre"
+        :value="category.name"
+      />
+      <AdminFormTextField
+        v-else
+        v-model="form.name"
+        :error="errors.name"
+        label="Nombre"
+        placeholder="Nombre de la categoría"
+      />
+      <AdminFormTextField
+        v-model="form.importPercent"
+        :error="errors.importPercent"
+        label="Importación (%)"
+        inputmode="decimal"
+      />
+      <AdminFormTextField
+        v-model="form.profitPercent"
+        :error="errors.profitPercent"
+        label="Ganancia sobre el costo (%)"
+        inputmode="decimal"
+      />
+      <AdminNotice v-if="category?.protected">
+        Esta categoría no puede eliminarse ni desactivarse. Sus porcentajes son
+        editables.
+      </AdminNotice>
+      <AdminNotice v-else-if="category">
+        Los precios de los productos se recalcularán al cambiar estos
+        porcentajes. Los pedidos anteriores conservarán sus precios.
+      </AdminNotice>
+      <AdminCategoriesActions>
+        <AdminButton type="submit" :disabled="saving">
+          Guardar categoría
+        </AdminButton>
+        <AdminButton to="/admin/categories" variant="light">
+          Cancelar
+        </AdminButton>
+      </AdminCategoriesActions>
+    </form>
+  </AdminCategoriesPanel>
 </template>
 
 <style scoped>
@@ -144,34 +138,5 @@ async function onSubmit() {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  width: 760px;
-  max-width: 100%;
-  padding: var(--space-5);
-  background-color: var(--jogo-white);
-  border: 1px solid var(--jogo-border);
-  border-radius: var(--radius-lg);
-}
-
-.category-form__actions {
-  display: flex;
-  gap: var(--space-3);
-}
-
-.category-form__action {
-  width: 300px;
-}
-
-@media (max-width: 768px) {
-  .category-form {
-    width: auto;
-  }
-
-  .category-form__actions {
-    flex-direction: column;
-  }
-
-  .category-form__action {
-    width: 100%;
-  }
 }
 </style>
