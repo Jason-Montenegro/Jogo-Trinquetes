@@ -21,16 +21,13 @@ async function onReactivate(name: string) {
 </script>
 
 <template>
-  <AdminCategoriesPage title="Categorías">
+  <AdminCategoriesPage title="Categorías" :error="error">
     <p class="admin-categories__subtitle">
       Administra los porcentajes que determinan los precios de tus productos.
     </p>
     <AdminButton to="/admin/categories/new" class="admin-categories__add">
       ＋ Agregar categoría
     </AdminButton>
-    <p v-if="error" class="admin-categories__error" role="alert">
-      {{ error }}
-    </p>
     <ul class="admin-categories__list">
       <li v-for="category in categories" :key="category.name">
         <AdminCategoriesCard
@@ -51,12 +48,6 @@ async function onReactivate(name: string) {
 
 .admin-categories__add {
   width: 240px;
-}
-
-.admin-categories__error {
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--color-danger);
 }
 
 .admin-categories__list {

@@ -1,4 +1,4 @@
-import type { AdminCategory } from "~/data/adminCategories";
+import type { AdminCategory, AdminCategoryInput } from "~/data/adminCategories";
 
 // What the backend sends for a category in the admin (AdminCategoryView).
 export interface ApiCategory {
@@ -23,5 +23,13 @@ export function fromApiCategory(api: ApiCategory): AdminCategory {
     profitPercent: api.profitMargin,
     active: api.active,
     protected: api.protected,
+  };
+}
+
+export function toApiCategoryBody(input: AdminCategoryInput) {
+  return {
+    name: input.name,
+    importationCost: input.importPercent,
+    profitMargin: input.profitPercent,
   };
 }
