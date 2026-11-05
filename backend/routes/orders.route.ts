@@ -5,12 +5,25 @@ import {
   getClientOrders,
   getOrderByTrackingNumber,
   getProductOrders,
+  getOrders,
 } from "../controllers/OrdersController.ts";
 
 const OrderRouter: Router = Router();
 
 OrderRouter.use(requireAdmin);
 OrderRouter.use(express.json());
+
+/*
+GET /api/v1/orders
+
+Admin-only list, newest orders first, tracking number as a stable tie-breaker.
+Query: page (positive integer, default 1), pageSize (1-100, default 12).
+Returns 200: { items: Order[], total, page, pageSize, totalPages }.
+Empty or out-of-range pages return items: [].
+Errors: 400 VALIDATION_FAILED with INVALID_QUERY_PAGE / INVALID_QUERY_PAGE_SIZE.
+The existing client, product and tracking-number routes keep their responses.
+*/
+OrderRouter.get("/", getOrders);
 
 OrderRouter.get("/all/client/:clientUsername", getClientOrders);
 

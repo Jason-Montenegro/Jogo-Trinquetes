@@ -10,11 +10,16 @@ import {
   type ProductRecord,
   type PublicProductView,
 } from "../models/Product.ts";
-import { CreateProductData, UpdateProductData } from "../dtos/ProductData.ts";
+import {
+  CreateProductData,
+  UpdateProductData,
+  ProductIdData,
+} from "../dtos/ProductData.ts";
 import ProductQuery from "../dtos/ProductQuery.ts";
 import {
   UnknownProductError,
   ProductAlreadyExistsError,
+  ProductHasOrdersError,
 } from "../errors/ProductQueryErrors.ts";
 
 const toPage = <T>(
@@ -91,15 +96,26 @@ const ProductsService = {
     return toAdminProductView(await findExisting(productData.internalCode!));
   },
 
-  // products are never deleted, so future orders keep their history
-  // orders are not yet implemented for sprint 0, but will in the next sprint
+  // Logical deletion keeps the product available to existing orders.
   deactivateProduct: async (internalCode: string): Promise<void> => {
     await findExisting(internalCode); // throws if the product does not exist
     await ProductRepository.deactivate(internalCode);
   },
 
   getCategories: async (): Promise<Category[]> => {
-    return CategoryRepository.findAll();
+    return CategoryRepository.findAll(true);
+  },
+
+  deleteProduct: async (
+    data: ProductIdData,
+    deletedBy: string,
+  ): Promise<void> => {
+    data.assertValid();
+    const result = await ProductRepository.remove(data.internalCode, deletedBy);
+    if (result === "not_found")
+      throw new UnknownProductError(data.internalCode);
+    if (result === "has_orders")
+      throw new ProductHasOrdersError(data.internalCode);
   },
 };
 

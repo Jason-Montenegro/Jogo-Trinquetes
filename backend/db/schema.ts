@@ -12,6 +12,7 @@ import {
   boolean,
   date,
   timestamp,
+  jsonb,
   primaryKey,
   uniqueIndex,
   foreignKey,
@@ -157,6 +158,7 @@ export const categoria = pgTable(
   {
     nombreCategoria: varchar("nombre_categoria", { length: 50 }).primaryKey(),
     abreviatura: varchar("abreviatura", { length: 10 }).notNull(),
+    activo: boolean("activo").notNull().default(true),
   },
   (table) => [
     check("rvw_categoria_nombre", sql`${table.nombreCategoria} <> ''`),
@@ -202,6 +204,34 @@ export const producto = pgTable(
     check("rvw_umbral_stock", sql`${table.umbralStock} >= 0`),
   ],
 );
+
+// Independent snapshot: deleting the original product must not delete its history.
+export const productoEliminado = pgTable("producto_eliminado", {
+  id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+  codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
+  codigoExterno: varchar("codigo_externo", { length: 50 }),
+  nombre: varchar("nombre", { length: 150 }).notNull(),
+  descripcion: text("descripcion").notNull(),
+  costoImportacion: numeric("costo_importacion", { precision: 12, scale: 2 }),
+  costoItem: numeric("costo_item", { precision: 12, scale: 2 }).notNull(),
+  margenGanancia: numeric("margen_ganancia", {
+    precision: 5,
+    scale: 2,
+  }).notNull(),
+  cantidadDisponible: integer("cantidad_disponible").notNull(),
+  umbralStock: integer("umbral_stock").notNull(),
+  permiteContraPedido: boolean("permite_contra_pedido").notNull(),
+  activo: boolean("activo").notNull(),
+  fechaCreacion: timestamp("fecha_creacion", { mode: "string" }).notNull(),
+  categorias: jsonb("categorias").$type<string[]>().notNull(),
+  imagenes: jsonb("imagenes")
+    .$type<{ url: string; altText: string; isPrimary: boolean }[]>()
+    .notNull(),
+  fechaEliminacion: timestamp("fecha_eliminacion", { mode: "string" })
+    .notNull()
+    .defaultNow(),
+  eliminadoPor: varchar("eliminado_por", { length: 30 }).notNull(),
+});
 
 export const promocion = pgTable(
   "promocion",
