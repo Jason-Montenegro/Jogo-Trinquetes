@@ -12,7 +12,15 @@ import {
   updateProduct,
 } from "../controllers/ProductsController.ts";
 import { addImage, deleteImage } from "../controllers/ImagesController.ts";
-import { deactivateCategory } from "../controllers/CategoriesController.ts";
+import {
+  activateCategory,
+  createCategory,
+  deactivateCategory,
+  deleteCategory,
+  getCategories,
+  getCategoryByName,
+  updateCategory,
+} from "../controllers/CategoriesController.ts";
 
 /*
 Everything under /api/v1/admin needs an admin session.
@@ -73,6 +81,7 @@ AdminRouter.get("/products/:id", getProductById);
 POST /api/v1/admin/products
 
 Creates a product and its category assignment in one transaction. New products are always active.
+The importation and profit percentages are not sent: the product takes the ones of its category.
 
 Receives (JSON body):
 {
@@ -81,8 +90,6 @@ Receives (JSON body):
   name: string, // required, max 150 chars, no control characters
   description: string, // required, non-empty
   itemCost: number, // required, 0 to 9,999,999,999.99 (USD)
-  importationCost: number, // required, percentage of itemCost, 0 to 9,999,999,999.99
-  profitMargin: number, // required, percentage 0 to 999.99
   availableQuantity: integer, // required, 0 to 2,147,483,647
   stockThreshold: integer, // required, 0 to 2,147,483,647
   allowsBackToBack: boolean, // required
@@ -94,11 +101,10 @@ Receives (JSON body):
 Returns 201: AdminProductView
 Errors: 400 VALIDATION_FAILED, errors has one entry per invalid field:
             INVALID_PRODUCT_CATEGORY, INVALID_PRODUCT_NAME, INVALID_PRODUCT_DESCRIPTION, INVALID_PRODUCT_ITEM_COST,
-            INVALID_PRODUCT_IMPORTATION_COST, INVALID_PRODUCT_PROFIT_MARGIN, INVALID_PRODUCT_AVAILABLE_QUANTITY,
-            INVALID_PRODUCT_STOCK_THRESHOLD, INVALID_PRODUCT_ALLOWS_BACK_TO_BACK,
+            INVALID_PRODUCT_AVAILABLE_QUANTITY, INVALID_PRODUCT_STOCK_THRESHOLD, INVALID_PRODUCT_ALLOWS_BACK_TO_BACK,
             INVALID_PRODUCT_EXTERNAL_CODE, INVALID_PRODUCT_INTERNAL_CODE
-        409 PRODUCT_ALREADY_EXISTS if internalCode already exists, CATEGORY_INACTIVE for an inactive category.
-Side effects: inserts a product row and its category assignment.
+        409 PRODUCT_ALREADY_EXISTS if internalCode already exists.
+Side effects: inserts a product row and its category assignment, with the percentages of the category.
 */
 AdminRouter.post("/products", createProduct);
 
@@ -116,8 +122,8 @@ Returns 200: AdminProductView
 Errors: 400 VALIDATION_FAILED, errors has the same codes as create, plus INVALID_PRODUCT_ACTIVE,
             NO_FIELDS_TO_UPDATE, and INVALID_PRODUCT_INTERNAL_CODE for a malformed :id.
         404 UNKNOWN_PRODUCT if the product does not exist.
-        409 CATEGORY_INACTIVE when assigning an inactive category or reactivating its products.
-Side effects: updates the product row. Setting category replaces the old one.
+Side effects: updates the product row. Setting category replaces the old one and copies its percentages
+              (sending the same category also copies them again).
               Sending active: true reactivates a deactivated product.
               availableQuantity is the only stock update path (there is no stock endpoint).
 */
@@ -194,5 +200,129 @@ Side effects: deletes the file from disk. If it was the primary image and others
               the one with the alphabetically first url becomes primary (not the oldest).
 */
 AdminRouter.delete("/products/:id/images/:imageId", deleteImage);
+
+/*
+GET /api/v1/admin/categories
+
+Every category, active or not, with the percentages its products use.
+Sorted by name.
+
+Receives: nothing
+Returns 200: AdminCategoryView[], e.g.
+[
+  {
+    "name": "Legos",
+    "abbreviation": "LEG",
+    "importationCost": 15,
+    "profitMargin": 18,
+    "active": true,
+    "products": 42
+  }
+]
+- importationCost and profitMargin are percentages (15 means 15 %)
+- products counts every product of the category, active or not; only categories with 0 can be deleted
+Side effects: none (read only).
+*/
+AdminRouter.get("/categories", getCategories);
+
+/*
+GET /api/v1/admin/categories/:name
+
+Single category by name. Inactive categories are returned too.
+
+Receives: name in the URL path, URL encoded (e.g. "Trading%20Cards").
+Returns 200: AdminCategoryView
+Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
+Side effects: none (read only).
+*/
+AdminRouter.get("/categories/:name", getCategoryByName);
+
+/*
+POST /api/v1/admin/categories
+
+Creates a category. New categories are always active.
+
+Receives (JSON body):
+{
+  name: string, // required, max 50 chars, no control characters
+  importationCost: number, // required, percentage of the item cost, 0 to 9,999,999,999.99
+  profitMargin: number, // required, percentage 0 to 999.99
+}
+
+Returns 201: AdminCategoryView
+Errors: 400 VALIDATION_FAILED, errors has one entry per invalid field:
+            INVALID_CATEGORY_NAME, INVALID_CATEGORY_IMPORTATION_COST, INVALID_CATEGORY_PROFIT_MARGIN
+        409 CATEGORY_ALREADY_EXISTS if another category has the same name, ignoring case and accents.
+Side effects: inserts the category. Its abbreviation is generated from the name ("Juegos de mesa" -> "JUE",
+              "JUE2" when taken) and products created in it get codes like "JUE-001".
+*/
+AdminRouter.post("/categories", createCategory);
+
+/*
+PUT /api/v1/admin/categories/:name
+
+Partial update. Send only the fields you want to change.
+
+Receives: the current name in the URL path (URL encoded) and a JSON body with any of:
+{
+  name: string, // new name, same rules as create
+  importationCost: number, // same rules as create
+  profitMargin: number, // same rules as create
+}
+- at least one field is required, an empty body is 400 with NO_FIELDS_TO_UPDATE in errors
+
+Returns 200: AdminCategoryView
+Errors: 400 VALIDATION_FAILED, errors has INVALID_CATEGORY_NAME, INVALID_CATEGORY_IMPORTATION_COST,
+            INVALID_CATEGORY_PROFIT_MARGIN or NO_FIELDS_TO_UPDATE.
+        404 UNKNOWN_CATEGORY if the category does not exist.
+        409 CATEGORY_ALREADY_EXISTS if another category has the new name, ignoring case and accents.
+Side effects: updates the category. Its products move to the new name and take its percentages,
+              so their prices are recalculated. Orders keep the unit price they were placed with.
+*/
+AdminRouter.put("/categories/:name", updateCategory);
+
+/*
+PATCH /api/v1/admin/categories/:name/deactivate
+
+Deactivates the category. Its products are hidden from the store, but they keep their own
+active state and still show up in the admin lists.
+
+Receives: name in the URL path (URL encoded).
+Returns 200: AdminCategoryView
+Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
+Side effects: sets active = false. The category leaves GET /api/v1/products/categories and its products
+              leave the public list, the popular list and the public detail.
+              Calling it on an already inactive category still returns 200.
+*/
+AdminRouter.patch("/categories/:name/deactivate", deactivateCategory);
+
+/*
+PATCH /api/v1/admin/categories/:name/activate
+
+Reactivates a deactivated category. Its products show up in the store again, except the ones
+that were deactivated one by one.
+
+Receives: name in the URL path (URL encoded).
+Returns 200: AdminCategoryView
+Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
+Side effects: sets active = true. Calling it on an active category still returns 200.
+*/
+AdminRouter.patch("/categories/:name/activate", activateCategory);
+
+/*
+DELETE /api/v1/admin/categories/:name
+
+Deletes a category without products. Every product must have a category, so a category with
+products (active or not) cannot be deleted: move them to another category first, or deactivate
+the category to hide them from the store.
+
+Receives: name in the URL path (URL encoded).
+Returns 200: { message: "Category deleted successfully", name }
+Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
+        409 CATEGORY_HAS_PRODUCTS if the category still has products.
+Side effects: deletes the category. The abbreviation is freed; a later category that gets it
+              continues its code numbers.
+*/
+AdminRouter.delete("/categories/:name", deleteCategory);
 
 export default AdminRouter;

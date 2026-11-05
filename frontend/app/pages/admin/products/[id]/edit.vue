@@ -10,7 +10,10 @@ definePageMeta({
 const products = useAdminProducts();
 const route = useRoute();
 
-await useAsyncData("admin-products", useAdminProductsLoader());
+await Promise.all([
+  useAsyncData("admin-products", useAdminProductsLoader()),
+  useAsyncData("admin-categories", useAdminCategoriesLoader()),
+]);
 const { update } = useAdminProductActions();
 const error = ref("");
 

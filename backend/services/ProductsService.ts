@@ -1,7 +1,5 @@
 import ProductRepository from "../repositories/ProductRepository.ts";
-import CategoryRepository, {
-  type Category,
-} from "../repositories/CategoryRepository.ts";
+import CategoryRepository from "../repositories/CategoryRepository.ts";
 import {
   toAdminProductView,
   toPublicProductView,
@@ -16,11 +14,13 @@ import {
   ProductIdData,
 } from "../dtos/ProductData.ts";
 import ProductQuery from "../dtos/ProductQuery.ts";
+import { type CategoryPercentages } from "../models/Category.ts";
 import {
   UnknownProductError,
   ProductAlreadyExistsError,
   ProductHasOrdersError,
 } from "../errors/ProductQueryErrors.ts";
+import { UnknownCategoryError } from "../errors/CategoryErrors.ts";
 
 const toPage = <T>(
   items: T[],
@@ -38,6 +38,18 @@ const findExisting = async (internalCode: string): Promise<ProductRecord> => {
   const product = await ProductRepository.findById(internalCode);
   if (!product) throw new UnknownProductError(internalCode);
   return product;
+};
+
+// a product always uses the importation and profit percentages of its category
+const percentagesOf = async (
+  category: string,
+): Promise<CategoryPercentages> => {
+  const record = await CategoryRepository.findByName(category);
+  if (!record) throw new UnknownCategoryError(category);
+  return {
+    importationCost: record.importationCost,
+    profitMargin: record.profitMargin,
+  };
 };
 
 const ProductsService = {
@@ -67,13 +79,17 @@ const ProductsService = {
     return toAdminProductView(await findExisting(internalCode));
   },
 
-  // inactive products do not exist for the public catalog
-  // admin users set the product status
+  // inactive products, and the ones in an inactive category, do not exist
+  // for the public catalog; admin users set both states
   getCatalogProduct: async (
     internalCode: string,
   ): Promise<PublicProductView> => {
     const product = await findExisting(internalCode);
-    if (!product.active) throw new UnknownProductError(internalCode);
+    const category = product.category
+      ? await CategoryRepository.findByName(product.category)
+      : null;
+    if (!product.active || !category?.active)
+      throw new UnknownProductError(internalCode);
     return toPublicProductView(product);
   },
 
@@ -83,7 +99,10 @@ const ProductsService = {
     productData.assertValid();
     if (await ProductRepository.findById(productData.internalCode))
       throw new ProductAlreadyExistsError(productData.internalCode);
-    const internalCode = await ProductRepository.create(productData);
+    const internalCode = await ProductRepository.create(
+      productData,
+      await percentagesOf(productData.category),
+    );
     return toAdminProductView(await findExisting(internalCode));
   },
 
@@ -92,7 +111,12 @@ const ProductsService = {
   ): Promise<AdminProductView> => {
     productData.assertValid();
     await findExisting(productData.internalCode!); // throws if the product does not exist
-    await ProductRepository.update(productData);
+    await ProductRepository.update(
+      productData,
+      productData.category !== null
+        ? await percentagesOf(productData.category)
+        : null,
+    );
     return toAdminProductView(await findExisting(productData.internalCode!));
   },
 
@@ -100,22 +124,6 @@ const ProductsService = {
   deactivateProduct: async (internalCode: string): Promise<void> => {
     await findExisting(internalCode); // throws if the product does not exist
     await ProductRepository.deactivate(internalCode);
-  },
-
-  getCategories: async (): Promise<Category[]> => {
-    return CategoryRepository.findAll(true);
-  },
-
-  deleteProduct: async (
-    data: ProductIdData,
-    deletedBy: string,
-  ): Promise<void> => {
-    data.assertValid();
-    const result = await ProductRepository.remove(data.internalCode, deletedBy);
-    if (result === "not_found")
-      throw new UnknownProductError(data.internalCode);
-    if (result === "has_orders")
-      throw new ProductHasOrdersError(data.internalCode);
   },
 };
 

@@ -7,8 +7,11 @@ definePageMeta({
   middleware: "admin",
 });
 
-// The form checks SKU uniqueness against this list.
-await useAsyncData("admin-products", useAdminProductsLoader());
+// The form checks SKU uniqueness against the products and lists the categories.
+await Promise.all([
+  useAsyncData("admin-products", useAdminProductsLoader()),
+  useAsyncData("admin-categories", useAdminCategoriesLoader()),
+]);
 const { create } = useAdminProductActions();
 const error = ref("");
 

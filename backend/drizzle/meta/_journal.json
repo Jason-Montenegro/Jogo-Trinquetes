@@ -19,8 +19,15 @@
     {
       "idx": 3,
       "version": "7",
-      "when": 1793834442723,
-      "tag": "0003_product_history_and_category_status",
+      "when": 1793233867412,
+      "tag": "0003_old_silk_fever",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793855137214,
+      "tag": "0004_producto_con_categoria",
       "breakpoints": true
     }
   ]

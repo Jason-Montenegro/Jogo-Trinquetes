@@ -33,7 +33,7 @@ Receives (query, all optional):
   sort: string, // createdAt | name | price (default: createdAt)
   order: string, // asc | desc (default: desc for createdAt, asc otherwise)
 }
-- only active products are listed, a status value is ignored here
+- only active products of active categories are listed, a status value is ignored here
 
 Returns 200:
 { items: PublicProductView[], total, page, pageSize, totalPages }
@@ -48,14 +48,15 @@ ProductsRouter.get("/", getCatalog);
 /*
 GET /api/v1/products/categories
 
-Lists active categories, for filter menus and the product form.
+Lists the active categories, for the store filters and navigation.
+Sorted by name. Inactive categories are left out, their products are hidden from the store.
 The abbreviation is the prefix of generated internal codes (e.g. "LEG" -> "LEG-012").
 
 Receives: nothing
 Returns 200: { name: string, abbreviation: string }[], e.g.
 [
   { "name": "Legos", "abbreviation": "LEG" },
-  { "name": "Video Juegos", "abbreviation": "VJS" }
+  { "name": "Videojuegos", "abbreviation": "VJS" }
 ]
 */
 ProductsRouter.get("/categories", getCategories);
@@ -63,7 +64,7 @@ ProductsRouter.get("/categories", getCategories);
 /*
 GET /api/v1/products/popular
 
-Most bought active products, for the landing page. Units are summed over
+Most bought active products of active categories, for the landing page. Units are summed over
 every order except cancelled ones. Products with the same units sold
 (e.g. none sold yet) keep the order in which they were inserted.
 
@@ -84,7 +85,7 @@ Single active product, looked up by internalCode (e.g. "VJS-001").
 
 Receives: id in the URL path (internalCode)
 Returns 200: PublicProductView (price already includes IVA in pricing.price)
-Errors: 404 UNKNOWN_PRODUCT for unknown or inactive products
+Errors: 404 UNKNOWN_PRODUCT for unknown or inactive products, and for products of an inactive category
 */
 ProductsRouter.get("/:id", getCatalogProduct);
 

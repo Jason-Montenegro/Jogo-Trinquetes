@@ -1,5 +1,5 @@
 {
-  "id": "aa720557-49f5-4916-9a97-be9ef1714780",
+  "id": "14395553-133c-4545-8aa1-2c2ffa3a2f9d",
   "prevId": "5b2b662c-f6aa-485e-a28a-eccaa88db108",
   "version": "7",
   "dialect": "postgresql",
@@ -190,8 +190,22 @@
           "primaryKey": false,
           "notNull": true
         },
-        "activo": {
-          "name": "activo",
+        "costo_importacion": {
+          "name": "costo_importacion",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "margen_ganancia": {
+          "name": "margen_ganancia",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "activa": {
+          "name": "activa",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -201,7 +215,15 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "categoria_abreviatura_key": {
+          "name": "categoria_abreviatura_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "abreviatura"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "rvw_categoria_nombre": {
@@ -211,6 +233,14 @@
         "rvw_categoria_abreviatura": {
           "name": "rvw_categoria_abreviatura",
           "value": "\"categoria\".\"abreviatura\" <> ''"
+        },
+        "rvw_categoria_costo_importacion": {
+          "name": "rvw_categoria_costo_importacion",
+          "value": "\"categoria\".\"costo_importacion\" >= 0"
+        },
+        "rvw_categoria_margen_ganancia": {
+          "name": "rvw_categoria_margen_ganancia",
+          "value": "\"categoria\".\"margen_ganancia\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -983,133 +1013,6 @@
           "value": "\"producto\".\"umbral_stock\" >= 0"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.producto_eliminado": {
-      "name": "producto_eliminado",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "producto_eliminado_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "2147483647",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "codigo_interno": {
-          "name": "codigo_interno",
-          "type": "varchar(50)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "codigo_externo": {
-          "name": "codigo_externo",
-          "type": "varchar(50)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nombre": {
-          "name": "nombre",
-          "type": "varchar(150)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "descripcion": {
-          "name": "descripcion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "costo_importacion": {
-          "name": "costo_importacion",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "costo_item": {
-          "name": "costo_item",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "margen_ganancia": {
-          "name": "margen_ganancia",
-          "type": "numeric(5, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cantidad_disponible": {
-          "name": "cantidad_disponible",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "umbral_stock": {
-          "name": "umbral_stock",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "permite_contra_pedido": {
-          "name": "permite_contra_pedido",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "activo": {
-          "name": "activo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fecha_creacion": {
-          "name": "fecha_creacion",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "categorias": {
-          "name": "categorias",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "imagenes": {
-          "name": "imagenes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fecha_eliminacion": {
-          "name": "fecha_eliminacion",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "eliminado_por": {
-          "name": "eliminado_por",
-          "type": "varchar(30)",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.promocion": {

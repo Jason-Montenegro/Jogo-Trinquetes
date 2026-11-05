@@ -153,16 +153,30 @@ export const distrito = pgTable(
   ],
 );
 
+// los porcentajes de la categoría se copian a sus productos
 export const categoria = pgTable(
   "categoria",
   {
     nombreCategoria: varchar("nombre_categoria", { length: 50 }).primaryKey(),
-    abreviatura: varchar("abreviatura", { length: 10 }).notNull(),
-    activo: boolean("activo").notNull().default(true),
+    abreviatura: varchar("abreviatura", { length: 10 })
+      .notNull()
+      .unique("categoria_abreviatura_key"),
+    costoImportacion: numeric("costo_importacion", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
+    margenGanancia: numeric("margen_ganancia", { precision: 5, scale: 2 })
+      .notNull()
+      .default("0"),
+    activa: boolean("activa").notNull().default(true),
   },
   (table) => [
     check("rvw_categoria_nombre", sql`${table.nombreCategoria} <> ''`),
     check("rvw_categoria_abreviatura", sql`${table.abreviatura} <> ''`),
+    check(
+      "rvw_categoria_costo_importacion",
+      sql`${table.costoImportacion} >= 0`,
+    ),
+    check("rvw_categoria_margen_ganancia", sql`${table.margenGanancia} >= 0`),
   ],
 );
 
@@ -412,6 +426,8 @@ export const detallePedido = pgTable(
   ],
 );
 
+// every product needs a row here: the constraint triggers rvw_producto_categoria
+// and rvw_clasifica_categoria (migration 0004) check it when the transaction commits
 export const clasifica = pgTable(
   "clasifica",
   {

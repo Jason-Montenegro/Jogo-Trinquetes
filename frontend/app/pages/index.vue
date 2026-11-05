@@ -1,11 +1,9 @@
 <script lang="ts" setup>
-import { categoryFromApiName } from "~/data/products";
-
 definePageMeta({
   name: "Inicio",
 });
 
-const categories = [
+const featuredCategories = [
   {
     name: "Videojuegos",
     tagline: "Tu próxima aventura",
@@ -26,6 +24,14 @@ const categories = [
   },
 ];
 
+// Tiles of categories that are inactive or were renamed are left out.
+const { data: storeCategories } = useStoreCategories();
+const categories = computed(() =>
+  featuredCategories.filter((tile) =>
+    storeCategories.value.some((category) => category.name === tile.name),
+  ),
+);
+
 // Most bought products first; the most popular one is the hero.
 const { data } = await useFetch<ApiPublicProduct[]>(
   "/api/v1/products/popular",
@@ -40,7 +46,7 @@ const featuredProducts = computed(() =>
     return {
       ...product,
       to: `/catalogo/${encodeURIComponent(product.codigo)}`,
-      categoryLabel: categoryFromApiName(product.category)?.label ?? "",
+      categoryLabel: product.category ?? "",
     };
   }),
 );

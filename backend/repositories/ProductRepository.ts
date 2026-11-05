@@ -17,6 +17,7 @@ import { db } from "../db/index.ts";
 import {
   producto,
   imagenProducto,
+  categoria,
   clasifica,
   pedido,
   detallePedido,
@@ -24,6 +25,7 @@ import {
   productoEliminado,
 } from "../db/schema.ts";
 import { type ProductRecord } from "../models/Product.ts";
+import { type CategoryPercentages } from "../models/Category.ts";
 import { toImageIdFromUrl } from "../models/ProductImage.ts";
 import { CreateProductData, UpdateProductData } from "../dtos/ProductData.ts";
 import ProductQuery from "../dtos/ProductQuery.ts";
@@ -52,20 +54,20 @@ const COLUMN_BY_ATTRIBUTE = {
   externalCode: "codigoExterno",
   name: "nombre",
   description: "descripcion",
-  importationCost: "costoImportacion",
   itemCost: "costoItem",
-  profitMargin: "margenGanancia",
   availableQuantity: "cantidadDisponible",
   stockThreshold: "umbralStock",
   allowsBackToBack: "permiteContraPedido",
   active: "activo",
 } as const;
 
-const NUMERIC_ATTRIBUTES = new Set([
-  "profitMargin",
-  "importationCost",
-  "itemCost",
-]);
+const NUMERIC_ATTRIBUTES = new Set(["itemCost"]);
+
+// the percentages always come from the category of the product
+const percentageColumns = (percentages: CategoryPercentages) => ({
+  costoImportacion: String(percentages.importationCost),
+  margenGanancia: String(percentages.profitMargin),
+});
 
 // same formula as Product.calculatePrice
 // a * (1 + b) / 100 * (1 + c)
@@ -78,6 +80,21 @@ const SORT_COLUMNS = {
   price: salePriceOrder,
   availableQuantity: producto.cantidadDisponible,
 };
+
+// products whose category is active; deactivating a category hides them
+// from the store without changing their own active column
+const inActiveCategory = () =>
+  inArray(
+    producto.codigoInterno,
+    db
+      .select({ code: clasifica.codigoInterno })
+      .from(clasifica)
+      .innerJoin(
+        categoria,
+        eq(categoria.nombreCategoria, clasifica.nombreCategoria),
+      )
+      .where(eq(categoria.activa, true)),
+  );
 
 // escape % and _ for SQL LIKE queries
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
@@ -160,6 +177,7 @@ const ProductRepository = {
     if (query.status !== "all") {
       conditions.push(eq(producto.activo, query.status === "active"));
     }
+    if (query.hideInactiveCategories) conditions.push(inActiveCategory());
     if (query.search) {
       const pattern = `%${escapeLike(query.search)}%`;
       conditions.push(
@@ -212,7 +230,7 @@ const ProductRepository = {
     };
   },
 
-  // active products ordered by units sold, cancelled orders excluded
+  // active products of active categories ordered by units sold, cancelled orders excluded
   // ties (e.g. no orders yet) keep the order in which products were inserted:
   // creation date, then physical row order (ctid), as a plain SELECT shows them
   findPopular: async (limit: number): Promise<ProductRecord[]> => {
@@ -231,7 +249,7 @@ const ProductRepository = {
       .select({ product: producto })
       .from(producto)
       .leftJoin(sold, eq(sold.code, producto.codigoInterno))
-      .where(eq(producto.activo, true))
+      .where(and(eq(producto.activo, true), inActiveCategory()))
       .orderBy(
         desc(sql`coalesce(${sold.units}, 0)`),
         asc(producto.fechaCreacion),
@@ -250,7 +268,10 @@ const ProductRepository = {
     return (await withRelations(productRows))[0] ?? null;
   },
 
-  create: async (productData: CreateProductData): Promise<string> => {
+  create: async (
+    productData: CreateProductData,
+    percentages: CategoryPercentages,
+  ): Promise<string> => {
     // both rows or neither: a product must not exist without its category
     await db.transaction(async (tx) => {
       await requireActiveCategory(tx, productData.category!);
@@ -259,9 +280,8 @@ const ProductRepository = {
         codigoExterno: productData.externalCode!,
         nombre: productData.name!,
         descripcion: productData.description!,
-        costoImportacion: String(productData.importationCost!),
         costoItem: String(productData.itemCost!),
-        margenGanancia: String(productData.profitMargin!),
+        ...percentageColumns(percentages),
         cantidadDisponible: productData.availableQuantity!,
         umbralStock: productData.stockThreshold!,
         permiteContraPedido: productData.allowsBackToBack!,
@@ -275,7 +295,11 @@ const ProductRepository = {
     return productData.internalCode!;
   },
 
-  update: async (productData: UpdateProductData): Promise<void> => {
+  // percentages is null unless the category changes
+  update: async (
+    productData: UpdateProductData,
+    percentages: CategoryPercentages | null,
+  ): Promise<void> => {
     const code = productData.internalCode!;
     const params: Partial<typeof producto.$inferInsert> = {};
     // parses the actual attributes that are going to be updated
@@ -322,6 +346,12 @@ const ProductRepository = {
           codigoInterno: code,
           nombreCategoria: productData.category,
         });
+      }
+      if (percentages) {
+        await tx
+          .update(producto)
+          .set(percentageColumns(percentages))
+          .where(eq(producto.codigoInterno, code));
       }
     });
   },

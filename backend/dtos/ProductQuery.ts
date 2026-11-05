@@ -37,6 +37,7 @@ export default class ProductQuery extends Dto {
   public readonly searchByCode: boolean;
   public readonly category: string | undefined;
   public readonly status: ProductStatus; // the public catalog only sees active products
+  public readonly hideInactiveCategories: boolean; // and only the ones in active categories
   public readonly sort: ProductSort;
   public readonly order: SortOrder;
 
@@ -78,6 +79,7 @@ export default class ProductQuery extends Dto {
         ? (body.category as string).normalize("NFKC").trim()
         : "";
     this.searchByCode = scope === QueryScope.Admin; // admins can search by product code, but the public catalog cannot
+    this.hideInactiveCategories = scope === QueryScope.Public;
     this.status =
       scope === QueryScope.Admin &&
       body.status !== undefined &&

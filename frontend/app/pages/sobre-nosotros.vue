@@ -7,7 +7,7 @@ useHead({
   title: "Sobre nosotros · Jogo Trinquetes",
 });
 
-const categories = [
+const featuredCategories = [
   {
     name: "Videojuegos",
     image: "/images/landing/god-of-war-ragnarok.jpg",
@@ -24,6 +24,14 @@ const categories = [
     to: "/catalogo?categoria=trading-cards",
   },
 ];
+
+// Tiles of categories that are inactive or were renamed are left out.
+const { data: storeCategories } = useStoreCategories();
+const categories = computed(() =>
+  featuredCategories.filter((tile) =>
+    storeCategories.value.some((category) => category.name === tile.name),
+  ),
+);
 </script>
 
 <template>

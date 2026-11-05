@@ -175,7 +175,7 @@ person before merging. After merging, delete the feature branch.
 │   │   ├── components/     # Vue components
 │   │   ├── composables/    # shared logic (API access)
 │   │   ├── utils/          # API helpers, price formatting, navigation
-│   │   ├── data/           # static product data and category options
+│   │   ├── data/           # admin types and sample order data
 │   │   └── assets/css/     # global styles and design tokens
 │   ├── nuxt.config.ts      # Nuxt project configuration
 │   ├── Dockerfile

@@ -1,13 +1,4 @@
 <script lang="ts" setup>
-const links = [
-  { href: "/admin/products", label: "Productos", iconClass: "fa-solid fa-box" },
-  {
-    href: "/admin/orders",
-    label: "Pedidos",
-    iconClass: "fa-solid fa-receipt",
-  },
-];
-
 const mainSiteURL = "/";
 
 // solo en telefono
@@ -51,7 +42,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
       <nav class="admin-nav">
         <div class="admin-nav__links-container">
           <AdminSidebarLink
-            v-for="link in links"
+            v-for="link in adminSections"
             :key="link.href"
             :href="link.href"
             :label="link.label"

@@ -5,6 +5,7 @@ const isMenuOpen = ref(false);
 <template>
   <div class="admin-layout">
     <AdminHeader :menu-open="isMenuOpen" @open-menu="isMenuOpen = true" />
+    <AdminMobileNav />
     <div class="admin-body">
       <div class="admin-header">
         <AdminSidebar v-model="isMenuOpen" />
