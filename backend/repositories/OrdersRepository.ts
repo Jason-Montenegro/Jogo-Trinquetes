@@ -1,11 +1,12 @@
 import { db } from "../db/index.ts";
-import { eq, inArray } from "drizzle-orm";
+import { asc, count, desc, eq, inArray } from "drizzle-orm";
 import { pedido, detallePedido } from "../db/schema.ts";
 import {
   type Order,
   type OrderStatus,
   type PaymentMethod,
 } from "../models/Order.ts";
+import OrdersPageQuery from "../dtos/OrdersPageQuery.ts";
 
 const statusFromDb: Record<typeof pedido.$inferSelect.estado, OrderStatus> = {
   Pendiente: "pending",
@@ -26,6 +27,60 @@ const paymentMethodFromDb: Record<
 };
 
 const OrdersRepository = {
+  findPage: async (
+    query: OrdersPageQuery,
+  ): Promise<{ items: Order[]; total: number }> => {
+    return db.transaction(
+      async (tx) => {
+        const [countRow] = await tx.select({ total: count() }).from(pedido);
+        const orders = await tx
+          .select()
+          .from(pedido)
+          .orderBy(desc(pedido.fechaSolicitud), asc(pedido.numeroGuia))
+          .limit(query.pageSize)
+          .offset((query.page - 1) * query.pageSize);
+        if (orders.length === 0)
+          return { items: [], total: countRow?.total ?? 0 };
+        const items = await tx
+          .select()
+          .from(detallePedido)
+          .where(
+            inArray(
+              detallePedido.numeroGuia,
+              orders.map((order) => order.numeroGuia),
+            ),
+          );
+        return {
+          total: countRow?.total ?? 0,
+          items: orders.map((order): Order => ({
+            trackingNumber: order.numeroGuia,
+            customerUser: order.nombreUsuario,
+            orderDate: new Date(order.fechaSolicitud),
+            deliveryDate: order.fechaEntrega
+              ? new Date(order.fechaEntrega)
+              : null,
+            status: statusFromDb[order.estado],
+            paymentMethod: paymentMethodFromDb[order.metodoPago],
+            address: {
+              canton: order.nombreCanton,
+              district: order.nombreDistrito,
+              addressLine1: order.senias,
+            },
+            items: items
+              .filter((item) => item.numeroGuia === order.numeroGuia)
+              .map((item) => ({
+                productInternalCode: item.codigoInterno,
+                quantity: item.cantidad,
+                unitPrice: Number(item.precioUnitario),
+                allowsBackToBack: item.contraPedido,
+              })),
+          })),
+        };
+      },
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
+  },
+
   findAllOrdersByClient: async (clientUsername: string): Promise<Order[]> => {
     return db.transaction(async (tx) => {
       const orders = await tx

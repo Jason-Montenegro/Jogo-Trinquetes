@@ -6,6 +6,7 @@ import uploadProductImage from "../middlewares/uploadProductImage.ts";
 import {
   createProduct,
   deactivateProduct,
+  deleteProduct,
   getProductById,
   getProducts,
   updateProduct,
@@ -140,6 +141,31 @@ Side effects: sets active = false. The product disappears from the public catalo
               Calling it on an already inactive product still returns 200.
 */
 AdminRouter.delete("/products/:id", deactivateProduct);
+
+/*
+DELETE /api/v1/admin/products/:id/permanent
+
+Permanently removes a product without orders and archives its data, categories
+and image metadata. Stored image files remain available to the history.
+Returns 200: { message: "Product deleted successfully", internalCode }
+Errors: 400 VALIDATION_FAILED for an invalid code, 404 UNKNOWN_PRODUCT,
+        409 PRODUCT_HAS_ORDERS (deactivate the product instead).
+The archive and deletion run in one transaction. The existing DELETE above
+still only deactivates a product.
+*/
+AdminRouter.delete("/products/:id/permanent", deleteProduct);
+
+/*
+PATCH /api/v1/admin/categories/:name/deactivate
+
+Deactivates the category and all of its products in one transaction.
+Use the URL-encoded category name. Repeated requests are allowed.
+Returns 200: { name, active: false, deactivatedProducts }
+- deactivatedProducts counts products changed from active to inactive
+Errors: 400 VALIDATION_FAILED for an invalid name, 404 UNKNOWN_CATEGORY.
+Inactive categories cannot receive new products or have their products reactivated.
+*/
+AdminRouter.patch("/categories/:name/deactivate", deactivateCategory);
 
 /*
 POST /api/v1/admin/products/:id/images

@@ -28,6 +28,7 @@ type AuthErrorCode =
   | "NOT_AUTHENTICATED"
   | "USER_ALREADY_EXISTS"
   | "NOT_ADMIN"
+  | "NOT_CLIENT"
   | "INVALID_CREDENTIALS";
 
 type ProductQueryErrorCode =

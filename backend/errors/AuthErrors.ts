@@ -6,6 +6,12 @@ export class NotAdminError extends AppError {
   }
 }
 
+export class NotClientError extends AppError {
+  constructor() {
+    super("NOT_CLIENT", "User is not a client", 403);
+  }
+}
+
 export class InvalidCredentialsError extends AppError {
   constructor() {
     super("INVALID_CREDENTIALS", "Invalid username or password", 401);

@@ -21,12 +21,34 @@ import {
   clasifica,
   pedido,
   detallePedido,
+  categoria,
+  productoEliminado,
 } from "../db/schema.ts";
 import { type ProductRecord } from "../models/Product.ts";
 import { type CategoryPercentages } from "../models/Category.ts";
 import { toImageIdFromUrl } from "../models/ProductImage.ts";
 import { CreateProductData, UpdateProductData } from "../dtos/ProductData.ts";
 import ProductQuery from "../dtos/ProductQuery.ts";
+import { CategoryInactiveError } from "../errors/CategoryErrors.ts";
+import {
+  UnknownCategoryError,
+  UnknownProductError,
+} from "../errors/ProductQueryErrors.ts";
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+const requireActiveCategory = async (
+  tx: Transaction,
+  name: string,
+): Promise<void> => {
+  const [row] = await tx
+    .select()
+    .from(categoria)
+    .where(eq(categoria.nombreCategoria, name))
+    .for("share");
+  if (!row) throw new UnknownCategoryError(name);
+  if (!row.activo) throw new CategoryInactiveError(name);
+};
 
 const COLUMN_BY_ATTRIBUTE = {
   externalCode: "codigoExterno",
@@ -252,6 +274,7 @@ const ProductRepository = {
   ): Promise<string> => {
     // both rows or neither: a product must not exist without its category
     await db.transaction(async (tx) => {
+      await requireActiveCategory(tx, productData.category!);
       await tx.insert(producto).values({
         codigoInterno: productData.internalCode!,
         codigoExterno: productData.externalCode!,
@@ -291,6 +314,25 @@ const ProductRepository = {
 
     // the internal code never changes, even if the category does
     await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(producto)
+        .where(eq(producto.codigoInterno, code))
+        .for("update");
+      if (!existing) throw new UnknownProductError(code);
+      const categories = await tx
+        .select()
+        .from(clasifica)
+        .where(eq(clasifica.codigoInterno, code))
+        .orderBy(asc(clasifica.nombreCategoria));
+      const names = categories.map((category) => category.nombreCategoria);
+      const targetNames =
+        productData.category !== null ? [productData.category] : names;
+      for (const name of targetNames) {
+        if ((productData.active ?? existing.activo) || !names.includes(name)) {
+          await requireActiveCategory(tx, name);
+        }
+      }
       if (Object.keys(params).length > 0) {
         await tx
           .update(producto)
@@ -319,6 +361,51 @@ const ProductRepository = {
       .update(producto)
       .set({ activo: false })
       .where(eq(producto.codigoInterno, code));
+  },
+
+  remove: async (
+    code: string,
+    deletedBy: string,
+  ): Promise<"deleted" | "not_found" | "has_orders"> => {
+    return db.transaction(async (tx) => {
+      // The lock also prevents a new order item from referencing the product
+      // between checking its orders and deleting it.
+      const [product] = await tx
+        .select()
+        .from(producto)
+        .where(eq(producto.codigoInterno, code))
+        .for("update");
+      if (!product) return "not_found";
+      const [order] = await tx
+        .select({ code: detallePedido.codigoInterno })
+        .from(detallePedido)
+        .where(eq(detallePedido.codigoInterno, code))
+        .limit(1);
+      if (order) return "has_orders";
+
+      const categories = await tx
+        .select()
+        .from(clasifica)
+        .where(eq(clasifica.codigoInterno, code))
+        .for("update");
+      const images = await tx
+        .select()
+        .from(imagenProducto)
+        .where(eq(imagenProducto.codigoInterno, code))
+        .for("update");
+      await tx.insert(productoEliminado).values({
+        ...product,
+        categorias: categories.map((category) => category.nombreCategoria),
+        imagenes: images.map((image) => ({
+          url: image.url,
+          altText: image.altText,
+          isPrimary: image.esPrincipal,
+        })),
+        eliminadoPor: deletedBy,
+      });
+      await tx.delete(producto).where(eq(producto.codigoInterno, code));
+      return "deleted";
+    });
   },
 };
 

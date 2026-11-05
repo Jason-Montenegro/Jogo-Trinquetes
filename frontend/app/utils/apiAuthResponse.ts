@@ -6,6 +6,18 @@ export interface ApiAuthLoginResponse {
   };
 }
 
+// GET /auth/account, only for clients
+export interface ApiAccountResponse {
+  account: {
+    username: string;
+    email: string;
+    legalId: string;
+    fullName: string;
+    phoneNumber: string; // "" when the client has none
+    categoryName: string; // "regular" | "frecuente"
+  };
+}
+
 // every backend error has this shape, "errors" only comes with VALIDATION_FAILED
 export interface ApiAuthError {
   error: {

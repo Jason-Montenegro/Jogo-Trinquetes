@@ -216,6 +216,17 @@ type ProductDataBody = {
   active?: unknown; // only used on updates
 };
 
+export class ProductIdData extends ProductDataBase {
+  public readonly internalCode: string;
+
+  constructor(internalCode: unknown) {
+    super();
+    this.internalCode = this.validateInternalCode(internalCode)
+      ? (internalCode as string).normalize("NFKC").trim()
+      : "";
+  }
+}
+
 export class CreateProductData extends ProductDataBase {
   public readonly allowsBackToBack: boolean; // venta a contra pedido
   public readonly availableQuantity: number; // cantidad_disponible

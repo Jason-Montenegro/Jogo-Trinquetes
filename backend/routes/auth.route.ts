@@ -2,6 +2,7 @@ import express from "express";
 import { Router } from "express";
 
 import {
+  getAccount,
   getSession,
   login,
   logout,
@@ -9,7 +10,7 @@ import {
 } from "../controllers/AuthController.ts";
 
 /*
-Auth routes. All public, no session needed to call them.
+Auth routes. All public except GET /account, which needs a client session.
 Sessions live in an httpOnly cookie named "session".
 
 Every error response has the shape:
@@ -55,6 +56,20 @@ Errors: 401 NOT_AUTHENTICATED if there is no valid session (missing, expired, lo
 Side effects: none (read only).
 */
 AuthRouter.get("/session", getSession);
+
+/*
+GET /api/v1/auth/account
+
+Profile of the logged-in client, for the "Mi cuenta" page.
+
+Receives: the session cookie as a header (no body).
+Returns 200: { account: { username, email, legalId, fullName, phoneNumber, categoryName } }
+         phoneNumber is "" when the client has none, categoryName is "regular" | "frecuente".
+Errors: 401 NOT_AUTHENTICATED if there is no valid session.
+        403 NOT_CLIENT if the session belongs to an admin.
+Side effects: none (read only).
+*/
+AuthRouter.get("/account", getAccount);
 
 /*
 POST /api/v1/auth/logout
