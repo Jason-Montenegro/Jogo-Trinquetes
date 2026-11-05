@@ -2,14 +2,11 @@ import CategoryRepository from "../repositories/CategoryRepository.ts";
 import {
   byCategoryName,
   generateAbbreviation,
-  isProtectedCategory,
   isSameCategoryName,
   toAdminCategoryView,
   toPublicCategoryView,
-  UNCATEGORIZED,
   type AdminCategoryView,
   type CategoryRecord,
-  type DeletedCategory,
   type PublicCategoryView,
 } from "../models/Category.ts";
 import {
@@ -23,7 +20,7 @@ import {
 } from "../dtos/CategoryData.ts";
 import {
   CategoryAlreadyExistsError,
-  ProtectedCategoryError,
+  CategoryHasProductsError,
   UnknownCategoryError,
 } from "../errors/CategoryErrors.ts";
 
@@ -35,14 +32,28 @@ const findExisting = async (name: string): Promise<CategoryRecord> => {
   return category;
 };
 
+const adminView = async (name: string): Promise<AdminCategoryView> =>
+  toAdminCategoryView(
+    await findExisting(name),
+    await CategoryRepository.countProductsOf(name),
+  );
+
 const CategoriesService = {
   getCategories: async (): Promise<AdminCategoryView[]> => {
-    const categories = await CategoryRepository.findAll();
-    return categories.sort(byCategoryName).map(toAdminCategoryView);
+    const [categories, products] = await Promise.all([
+      CategoryRepository.findAll(),
+      CategoryRepository.countProducts(),
+    ]);
+    return categories
+      .sort(byCategoryName)
+      .map((category) =>
+        toAdminCategoryView(category, products.get(category.name) ?? 0),
+      );
   },
 
   getCategory: async (name: string): Promise<AdminCategoryView> => {
-    return toAdminCategoryView(await findExisting(name));
+    const category = await findExisting(name);
+    return adminView(category.name);
   },
 
   // the abbreviation is generated from the name and never changes, so the
@@ -67,7 +78,7 @@ const CategoriesService = {
       profitMargin: categoryData.profitMargin,
     });
     await registerCategoryGenerator(categoryData.name, abbreviation);
-    return toAdminCategoryView(await findExisting(categoryData.name));
+    return adminView(categoryData.name);
   },
 
   // products follow the category to its new name and take its percentages,
@@ -79,8 +90,6 @@ const CategoriesService = {
     const category = await findExisting(categoryData.currentName);
     const name = categoryData.name ?? category.name;
     if (name !== category.name) {
-      if (isProtectedCategory(category.name))
-        throw new ProtectedCategoryError(category.name);
       const categories = await CategoryRepository.findAll();
       if (
         categories.some(
@@ -97,42 +106,33 @@ const CategoriesService = {
       profitMargin: categoryData.profitMargin ?? category.profitMargin,
     });
     renameCategoryGenerator(category.name, name);
-    return toAdminCategoryView(await findExisting(name));
+    return adminView(name);
   },
 
   // hides the products of the category from the store without touching
   // their own active state, so reactivating it brings back the same ones
   deactivateCategory: async (name: string): Promise<AdminCategoryView> => {
     const category = await findExisting(name);
-    if (isProtectedCategory(category.name))
-      throw new ProtectedCategoryError(category.name);
     await CategoryRepository.setActive(category.name, false);
-    return toAdminCategoryView(await findExisting(category.name));
+    return adminView(category.name);
   },
 
   activateCategory: async (name: string): Promise<AdminCategoryView> => {
     const category = await findExisting(name);
     await CategoryRepository.setActive(category.name, true);
-    return toAdminCategoryView(await findExisting(category.name));
+    return adminView(category.name);
   },
 
-  // products are never left without a category: they move to "Sin categoría"
-  // and take its percentages, keeping their own active state
-  deleteCategory: async (name: string): Promise<DeletedCategory> => {
+  // every product needs a category, so only a category without products
+  // (active or not) can be deleted; the others can be deactivated instead
+  deleteCategory: async (name: string): Promise<{ name: string }> => {
     const category = await findExisting(name);
-    if (isProtectedCategory(category.name))
-      throw new ProtectedCategoryError(category.name);
-    const fallback = await findExisting(UNCATEGORIZED);
-    const reassignedProducts = await CategoryRepository.delete(
-      category.name,
-      fallback,
-    );
+    const products = await CategoryRepository.countProductsOf(category.name);
+    if (products > 0)
+      throw new CategoryHasProductsError(category.name, products);
+    await CategoryRepository.delete(category.name);
     removeCategoryGenerator(category.name);
-    return {
-      name: category.name,
-      reassignedTo: fallback.name,
-      reassignedProducts,
-    };
+    return { name: category.name };
   },
 
   // inactive categories are hidden from the store

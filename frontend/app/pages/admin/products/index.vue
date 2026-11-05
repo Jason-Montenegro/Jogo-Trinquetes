@@ -29,7 +29,7 @@ const sortOptions = [
 ];
 const sort = ref("name-asc");
 const search = ref("");
-// ?categoria= comes from "Ver productos reasignados" on the categories page.
+// ?categoria= comes from "Ver productos" on the delete page of a category.
 const requestedCategory = categories.value.find(
   (category) => category.name === route.query.categoria,
 );

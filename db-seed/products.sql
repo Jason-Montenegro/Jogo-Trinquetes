@@ -19,7 +19,6 @@ BEGIN;
 -- 1) Categorias, con los porcentajes que heredan sus productos
 INSERT INTO categoria (nombre_categoria, abreviatura, costo_importacion, margen_ganancia)
 VALUES
-  ('Sin categoría', 'SNC', 0.00, 20.00),
   ('Videojuegos', 'VJS', 20.00, 20.00),
   ('Legos', 'LEG', 15.00, 18.00),
   ('Trading Cards', 'TCD', 13.00, 35.00)

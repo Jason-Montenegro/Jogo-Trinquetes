@@ -12,8 +12,8 @@ export function categoryErrorMessage(error: unknown): string {
     ?.code;
   if (code === "CATEGORY_ALREADY_EXISTS")
     return "Ya existe una categoría con este nombre.";
-  if (code === "PROTECTED_CATEGORY")
-    return "Sin categoría no puede renombrarse, desactivarse ni eliminarse.";
+  if (code === "CATEGORY_HAS_PRODUCTS")
+    return "No se puede eliminar una categoría que tiene productos.";
   if (code === "UNKNOWN_CATEGORY") return "Esta categoría ya no existe.";
   if (code === "VALIDATION_FAILED")
     return "Datos inválidos: revisa los campos de la categoría.";

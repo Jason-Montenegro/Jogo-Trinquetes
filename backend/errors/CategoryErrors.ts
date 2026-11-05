@@ -42,11 +42,11 @@ export class CategoryAlreadyExistsError extends AppError {
   }
 }
 
-export class ProtectedCategoryError extends AppError {
-  constructor(name: string) {
+export class CategoryHasProductsError extends AppError {
+  constructor(name: string, products: number) {
     super(
-      "PROTECTED_CATEGORY",
-      `Category ${name} is protected: it cannot be renamed, deactivated or deleted`,
+      "CATEGORY_HAS_PRODUCTS",
+      `Category ${name} cannot be deleted: it has ${products} product(s)`,
       409,
     );
   }

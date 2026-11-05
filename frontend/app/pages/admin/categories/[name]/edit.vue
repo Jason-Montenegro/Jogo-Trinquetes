@@ -15,9 +15,6 @@ const error = ref("");
 const saving = ref(false);
 
 const category = categories.value.find((c) => c.name === route.params.name);
-const title = category?.protected
-  ? `Modificar ${category.name}`
-  : "Modificar categoría";
 
 async function updateCategory(input: AdminCategoryInput) {
   error.value = "";
@@ -34,7 +31,11 @@ async function updateCategory(input: AdminCategoryInput) {
 </script>
 
 <template>
-  <AdminCategoriesPage :title="title" :error="error" :not-found="!category">
+  <AdminCategoriesPage
+    title="Modificar categoría"
+    :error="error"
+    :not-found="!category"
+  >
     <AdminCategoriesForm
       :category="category"
       :saving="saving"

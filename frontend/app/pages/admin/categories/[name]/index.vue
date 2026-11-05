@@ -12,15 +12,10 @@ await useAsyncData("admin-categories", useAdminCategoriesLoader());
 const category = computed(() =>
   categories.value.find((c) => c.name === route.params.name),
 );
-const title = computed(() =>
-  category.value?.protected
-    ? `Detalle de ${category.value.name}`
-    : "Detalle de categoría",
-);
 </script>
 
 <template>
-  <AdminCategoriesPage :title="title" :not-found="!category">
+  <AdminCategoriesPage title="Detalle de categoría" :not-found="!category">
     <AdminCategoriesPanel v-if="category">
       <AdminFormReadonlyField label="Nombre" :value="category.name" />
       <AdminFormReadonlyField
@@ -31,16 +26,13 @@ const title = computed(() =>
         label="Ganancia sobre el costo (%)"
         :value="String(category.profitPercent)"
       />
-      <AdminNotice v-if="category.protected">
-        Esta categoría no puede eliminarse ni desactivarse.
-      </AdminNotice>
-      <AdminNotice v-else>
+      <AdminNotice>
         Los precios de los productos se recalcularán al cambiar estos
         porcentajes. Los pedidos anteriores conservarán sus precios.
       </AdminNotice>
       <AdminCategoriesActions>
         <AdminButton :to="adminCategoryPath(category.name, 'edit')">
-          {{ category.protected ? "Editar porcentajes" : "Editar categoría" }}
+          Editar categoría
         </AdminButton>
         <AdminButton to="/admin/categories" variant="light">Volver</AdminButton>
       </AdminCategoriesActions>

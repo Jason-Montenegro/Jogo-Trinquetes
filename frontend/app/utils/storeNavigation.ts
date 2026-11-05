@@ -21,7 +21,7 @@ export const storeClientLinks = [
   { href: "/logout", label: "Cerrar sesión" },
 ];
 
-// "Trading Cards" -> "trading-cards", "Sin categoría" -> "sin-categoria"
+// "Trading Cards" -> "trading-cards", "Juegos de mesa" -> "juegos-de-mesa"
 export function categorySlug(name: string) {
   return name
     .normalize("NFD")

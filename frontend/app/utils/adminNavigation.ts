@@ -9,7 +9,7 @@ export const adminSections = [
   { href: "/admin/orders", label: "Pedidos", iconClass: "fa-solid fa-receipt" },
 ];
 
-// Category names go in the URL encoded ("Sin categoría" -> "Sin%20categor%C3%ADa").
+// Category names go in the URL encoded ("Trading Cards" -> "Trading%20Cards").
 export function adminCategoryPath(
   name: string,
   page?: "edit" | "deactivate" | "delete",

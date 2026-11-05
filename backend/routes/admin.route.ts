@@ -179,7 +179,7 @@ AdminRouter.delete("/products/:id/images/:imageId", deleteImage);
 GET /api/v1/admin/categories
 
 Every category, active or not, with the percentages its products use.
-Sorted by name, with "Sin categoría" last.
+Sorted by name.
 
 Receives: nothing
 Returns 200: AdminCategoryView[], e.g.
@@ -190,11 +190,11 @@ Returns 200: AdminCategoryView[], e.g.
     "importationCost": 15,
     "profitMargin": 18,
     "active": true,
-    "protected": false
+    "products": 42
   }
 ]
 - importationCost and profitMargin are percentages (15 means 15 %)
-- protected is only true for "Sin categoría", which cannot be renamed, deactivated or deleted
+- products counts every product of the category, active or not; only categories with 0 can be deleted
 Side effects: none (read only).
 */
 AdminRouter.get("/categories", getCategories);
@@ -250,7 +250,6 @@ Errors: 400 VALIDATION_FAILED, errors has INVALID_CATEGORY_NAME, INVALID_CATEGOR
             INVALID_CATEGORY_PROFIT_MARGIN or NO_FIELDS_TO_UPDATE.
         404 UNKNOWN_CATEGORY if the category does not exist.
         409 CATEGORY_ALREADY_EXISTS if another category has the new name, ignoring case and accents.
-        409 PROTECTED_CATEGORY when renaming "Sin categoría" (its percentages can change).
 Side effects: updates the category. Its products move to the new name and take its percentages,
               so their prices are recalculated. Orders keep the unit price they were placed with.
 */
@@ -265,7 +264,6 @@ active state and still show up in the admin lists.
 Receives: name in the URL path (URL encoded).
 Returns 200: AdminCategoryView
 Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
-        409 PROTECTED_CATEGORY for "Sin categoría".
 Side effects: sets active = false. The category leaves GET /api/v1/products/categories and its products
               leave the public list, the popular list and the public detail.
               Calling it on an already inactive category still returns 200.
@@ -288,16 +286,16 @@ AdminRouter.patch("/categories/:name/activate", activateCategory);
 /*
 DELETE /api/v1/admin/categories/:name
 
-Deletes the category. Its products are not deleted, they move to "Sin categoría".
+Deletes a category without products. Every product must have a category, so a category with
+products (active or not) cannot be deleted: move them to another category first, or deactivate
+the category to hide them from the store.
 
 Receives: name in the URL path (URL encoded).
-Returns 200: { message: "Category deleted successfully", name, reassignedTo: "Sin categoría", reassignedProducts: number }
+Returns 200: { message: "Category deleted successfully", name }
 Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
-        409 PROTECTED_CATEGORY for "Sin categoría".
-Side effects: moves every product of the category to "Sin categoría" and copies its percentages to them,
-              so their prices are recalculated. Orders keep their unit price, and products keep their own
-              active state (one deactivated by itself stays inactive).
-              The abbreviation is freed; a later category that gets it continues its code numbers.
+        409 CATEGORY_HAS_PRODUCTS if the category still has products.
+Side effects: deletes the category. The abbreviation is freed; a later category that gets it
+              continues its code numbers.
 */
 AdminRouter.delete("/categories/:name", deleteCategory);
 

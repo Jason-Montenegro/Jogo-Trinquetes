@@ -397,6 +397,8 @@ export const detallePedido = pgTable(
   ],
 );
 
+// every product needs a row here: the constraint triggers rvw_producto_categoria
+// and rvw_clasifica_categoria (migration 0004) check it when the transaction commits
 export const clasifica = pgTable(
   "clasifica",
   {

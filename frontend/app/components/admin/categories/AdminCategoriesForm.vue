@@ -89,13 +89,7 @@ async function onSubmit() {
       novalidate
       @submit.prevent="onSubmit"
     >
-      <AdminFormReadonlyField
-        v-if="category?.protected"
-        label="Nombre"
-        :value="category.name"
-      />
       <AdminFormTextField
-        v-else
         v-model="form.name"
         :error="errors.name"
         label="Nombre"
@@ -113,11 +107,7 @@ async function onSubmit() {
         label="Ganancia sobre el costo (%)"
         inputmode="decimal"
       />
-      <AdminNotice v-if="category?.protected">
-        Esta categoría no puede eliminarse ni desactivarse. Sus porcentajes son
-        editables.
-      </AdminNotice>
-      <AdminNotice v-else-if="category">
+      <AdminNotice v-if="category">
         Los precios de los productos se recalcularán al cambiar estos
         porcentajes. Los pedidos anteriores conservarán sus precios.
       </AdminNotice>

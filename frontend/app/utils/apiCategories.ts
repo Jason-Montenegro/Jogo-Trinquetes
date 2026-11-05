@@ -7,7 +7,7 @@ export interface ApiCategory {
   importationCost: number;
   profitMargin: number;
   active: boolean;
-  protected: boolean;
+  products: number;
 }
 
 // What the store gets: active categories only.
@@ -16,20 +16,13 @@ export interface ApiPublicCategory {
   abbreviation: string;
 }
 
-// What the backend answers after deleting a category.
-export interface ApiDeletedCategory {
-  name: string;
-  reassignedTo: string;
-  reassignedProducts: number;
-}
-
 export function fromApiCategory(api: ApiCategory): AdminCategory {
   return {
     name: api.name,
     importPercent: api.importationCost,
     profitPercent: api.profitMargin,
     active: api.active,
-    protected: api.protected,
+    products: api.products,
   };
 }
 

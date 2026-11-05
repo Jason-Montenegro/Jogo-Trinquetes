@@ -49,24 +49,8 @@ async function onReactivate(name: string) {
           {{ notice.name }} está desactivada. Sus productos no aparecen en el
           catálogo.
         </template>
-        <template v-else-if="notice.reassigned > 0">
-          {{ notice.name }} se eliminó. Sus productos están en “{{
-            notice.reassignedTo
-          }}” y sus precios se recalcularon.
-        </template>
         <template v-else>{{ notice.name }} se eliminó.</template>
       </AdminNotice>
-      <AdminButton
-        v-if="notice.kind === 'deleted' && notice.reassigned > 0"
-        :to="{
-          path: '/admin/products',
-          query: { categoria: notice.reassignedTo },
-        }"
-        variant="light"
-        class="admin-categories__reassigned"
-      >
-        Ver productos reasignados
-      </AdminButton>
     </template>
   </AdminCategoriesPage>
 </template>
@@ -82,10 +66,6 @@ async function onReactivate(name: string) {
   width: 240px;
 }
 
-.admin-categories__reassigned {
-  width: 300px;
-}
-
 .admin-categories__list {
   display: flex;
   flex-direction: column;
@@ -93,8 +73,7 @@ async function onReactivate(name: string) {
 }
 
 @media (max-width: 768px) {
-  .admin-categories__add,
-  .admin-categories__reassigned {
+  .admin-categories__add {
     width: 100%;
   }
 }

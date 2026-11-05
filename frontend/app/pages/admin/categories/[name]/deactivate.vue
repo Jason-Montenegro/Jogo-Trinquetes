@@ -36,20 +36,8 @@ async function confirm() {
     :error="error"
     :not-found="!category"
   >
-    <template v-if="category?.protected">
-      <AdminNotice>
-        Esta categoría no puede eliminarse ni desactivarse.
-      </AdminNotice>
-      <AdminButton
-        to="/admin/categories"
-        variant="light"
-        class="category-protected__back"
-      >
-        Volver
-      </AdminButton>
-    </template>
     <AdminCategoriesConfirm
-      v-else-if="category"
+      v-if="category"
       :name="category.name"
       confirm-label="Desactivar categoría"
       :pending="pending"
@@ -60,15 +48,3 @@ async function confirm() {
     </AdminCategoriesConfirm>
   </AdminCategoriesPage>
 </template>
-
-<style scoped>
-.category-protected__back {
-  width: 300px;
-}
-
-@media (max-width: 768px) {
-  .category-protected__back {
-    width: 100%;
-  }
-}
-</style>

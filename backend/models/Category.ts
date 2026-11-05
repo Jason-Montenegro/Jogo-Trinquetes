@@ -13,22 +13,10 @@ export type CategoryPercentages = Pick<
 >;
 
 export type AdminCategoryView = CategoryRecord & {
-  protected: boolean;
+  products: number; // active or not; a category with products cannot be deleted
 };
 
 export type PublicCategoryView = Pick<CategoryRecord, "name" | "abbreviation">;
-
-export type DeletedCategory = {
-  name: string;
-  reassignedTo: string;
-  reassignedProducts: number;
-};
-
-// products of a deleted category move here, so it can never be renamed,
-// deactivated or deleted; only its percentages change
-export const UNCATEGORIZED = "Sin categoría";
-
-export const isProtectedCategory = (name: string) => name === UNCATEGORIZED;
 
 // names that only differ in case or accents count as the same category
 export const isSameCategoryName = (a: string, b: string) =>
@@ -50,13 +38,14 @@ export function generateAbbreviation(name: string, taken: Set<string>) {
   return abbreviation;
 }
 
-// alphabetical, with the protected category at the end
 export const byCategoryName = (a: CategoryRecord, b: CategoryRecord) =>
-  Number(isProtectedCategory(a.name)) - Number(isProtectedCategory(b.name)) ||
   a.name.localeCompare(b.name, "es");
 
-export function toAdminCategoryView(record: CategoryRecord): AdminCategoryView {
-  return { ...record, protected: isProtectedCategory(record.name) };
+export function toAdminCategoryView(
+  record: CategoryRecord,
+  products: number,
+): AdminCategoryView {
+  return { ...record, products };
 }
 
 export function toPublicCategoryView(

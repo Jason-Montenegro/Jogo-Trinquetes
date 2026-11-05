@@ -57,13 +57,10 @@ export function useAdminCategoryActions() {
     await load();
   }
 
-  // Its products move to "Sin categoría"; the answer says how many.
+  // The backend refuses it while the category has products.
   async function remove(name: string) {
-    const deleted = await api<ApiDeletedCategory>(path(name), {
-      method: "DELETE",
-    });
+    await api(path(name), { method: "DELETE" });
     await load();
-    return deleted;
   }
 
   return {

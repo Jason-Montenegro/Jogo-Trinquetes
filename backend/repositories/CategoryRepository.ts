@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { count, eq, inArray } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { categoria, clasifica, producto } from "../db/schema.ts";
 import { type CategoryRecord } from "../models/Category.ts";
@@ -17,6 +17,24 @@ const CategoryRepository = {
   findAll: async (): Promise<CategoryRecord[]> => {
     const rows = await db.select().from(categoria);
     return rows.map(toRecord);
+  },
+
+  // products of every category, active or not; categories without
+  // products are left out
+  countProducts: async (): Promise<Map<string, number>> => {
+    const rows = await db
+      .select({ name: clasifica.nombreCategoria, products: count() })
+      .from(clasifica)
+      .groupBy(clasifica.nombreCategoria);
+    return new Map(rows.map((row) => [row.name, row.products]));
+  },
+
+  countProductsOf: async (name: string): Promise<number> => {
+    const [row] = await db
+      .select({ products: count() })
+      .from(clasifica)
+      .where(eq(clasifica.nombreCategoria, name));
+    return row?.products ?? 0;
   },
 
   findByName: async (name: string): Promise<CategoryRecord | null> => {
@@ -74,31 +92,10 @@ const CategoryRepository = {
       .where(eq(categoria.nombreCategoria, name));
   },
 
-  // the products move to the fallback category and take its percentages,
-  // all in one transaction; returns how many products were moved
-  delete: async (name: string, fallback: CategoryRecord): Promise<number> => {
-    return db.transaction(async (tx) => {
-      const moved = await tx
-        .update(clasifica)
-        .set({ nombreCategoria: fallback.name })
-        .where(eq(clasifica.nombreCategoria, name))
-        .returning({ code: clasifica.codigoInterno });
-      if (moved.length > 0)
-        await tx
-          .update(producto)
-          .set({
-            costoImportacion: String(fallback.importationCost),
-            margenGanancia: String(fallback.profitMargin),
-          })
-          .where(
-            inArray(
-              producto.codigoInterno,
-              moved.map((row) => row.code),
-            ),
-          );
-      await tx.delete(categoria).where(eq(categoria.nombreCategoria, name));
-      return moved.length;
-    });
+  // fk_clasifica_categoria is ON DELETE RESTRICT, so the database refuses
+  // to delete a category that still has products
+  delete: async (name: string): Promise<void> => {
+    await db.delete(categoria).where(eq(categoria.nombreCategoria, name));
   },
 };
 

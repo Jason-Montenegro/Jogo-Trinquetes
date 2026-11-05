@@ -9,10 +9,7 @@ defineEmits<{
   reactivate: [];
 }>();
 
-const status = computed(() => {
-  if (props.category.protected) return "Activa · protegida";
-  return props.category.active ? "Activa" : "Inactiva";
-});
+const status = computed(() => (props.category.active ? "Activa" : "Inactiva"));
 </script>
 
 <template>
@@ -49,48 +46,45 @@ const status = computed(() => {
           height="20"
         />
       </NuxtLink>
-      <!-- "Sin categoría" is protected: no deactivate or delete. -->
-      <template v-if="!category.protected">
-        <NuxtLink
-          v-if="category.active"
-          :to="adminCategoryPath(category.name, 'deactivate')"
-          class="category-card__action"
-          :aria-label="`Desactivar ${category.name}`"
-        >
-          <img
-            src="/images/admin/icons/power.svg"
-            alt=""
-            width="20"
-            height="20"
-          />
-        </NuxtLink>
-        <button
-          v-else
-          type="button"
-          class="category-card__action"
-          :aria-label="`Reactivar ${category.name}`"
-          @click="$emit('reactivate')"
-        >
-          <img
-            src="/images/admin/icons/power.svg"
-            alt=""
-            width="20"
-            height="20"
-          />
-        </button>
-        <NuxtLink
-          :to="adminCategoryPath(category.name, 'delete')"
-          class="category-card__action"
-          :aria-label="`Eliminar ${category.name}`"
-        >
-          <img
-            src="/images/admin/icons/trash.svg"
-            alt=""
-            width="20"
-            height="20"
-          />
-        </NuxtLink>
-      </template>
+      <NuxtLink
+        v-if="category.active"
+        :to="adminCategoryPath(category.name, 'deactivate')"
+        class="category-card__action"
+        :aria-label="`Desactivar ${category.name}`"
+      >
+        <img
+          src="/images/admin/icons/power.svg"
+          alt=""
+          width="20"
+          height="20"
+        />
+      </NuxtLink>
+      <button
+        v-else
+        type="button"
+        class="category-card__action"
+        :aria-label="`Reactivar ${category.name}`"
+        @click="$emit('reactivate')"
+      >
+        <img
+          src="/images/admin/icons/power.svg"
+          alt=""
+          width="20"
+          height="20"
+        />
+      </button>
+      <NuxtLink
+        :to="adminCategoryPath(category.name, 'delete')"
+        class="category-card__action"
+        :aria-label="`Eliminar ${category.name}`"
+      >
+        <img
+          src="/images/admin/icons/trash.svg"
+          alt=""
+          width="20"
+          height="20"
+        />
+      </NuxtLink>
     </div>
   </article>
 </template>
