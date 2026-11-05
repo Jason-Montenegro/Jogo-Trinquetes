@@ -1,7 +1,12 @@
 import { type Request, type Response } from "express";
 import ProductQuery, { QueryScope } from "../dtos/ProductQuery.ts";
 import ProductsService from "../services/ProductsService.ts";
-import { CreateProductData, UpdateProductData } from "../dtos/ProductData.ts";
+import {
+  CreateProductData,
+  UpdateProductData,
+  ProductIdData,
+} from "../dtos/ProductData.ts";
+import { type SessionUser } from "../models/SessionToken.ts";
 import { handleError } from "../errors/handleError.ts";
 
 const getProducts = async (req: Request, res: Response) => {
@@ -57,7 +62,22 @@ const deactivateProduct = async (req: Request, res: Response) => {
   }
 };
 
+const deleteProduct = async (req: Request, res: Response) => {
+  try {
+    const data = new ProductIdData(req.params.id);
+    const admin = res.locals.user as SessionUser;
+    await ProductsService.deleteProduct(data, admin.username);
+    res.status(200).json({
+      message: "Product deleted successfully",
+      internalCode: data.internalCode,
+    });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
 export {
+  deleteProduct,
   createProduct,
   deactivateProduct,
   getProductById,

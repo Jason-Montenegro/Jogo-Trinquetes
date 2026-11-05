@@ -6,11 +6,13 @@ import uploadProductImage from "../middlewares/uploadProductImage.ts";
 import {
   createProduct,
   deactivateProduct,
+  deleteProduct,
   getProductById,
   getProducts,
   updateProduct,
 } from "../controllers/ProductsController.ts";
 import { addImage, deleteImage } from "../controllers/ImagesController.ts";
+import { deactivateCategory } from "../controllers/CategoriesController.ts";
 
 /*
 Everything under /api/v1/admin needs an admin session.
@@ -95,7 +97,7 @@ Errors: 400 VALIDATION_FAILED, errors has one entry per invalid field:
             INVALID_PRODUCT_IMPORTATION_COST, INVALID_PRODUCT_PROFIT_MARGIN, INVALID_PRODUCT_AVAILABLE_QUANTITY,
             INVALID_PRODUCT_STOCK_THRESHOLD, INVALID_PRODUCT_ALLOWS_BACK_TO_BACK,
             INVALID_PRODUCT_EXTERNAL_CODE, INVALID_PRODUCT_INTERNAL_CODE
-        409 PRODUCT_ALREADY_EXISTS if internalCode already exists.
+        409 PRODUCT_ALREADY_EXISTS if internalCode already exists, CATEGORY_INACTIVE for an inactive category.
 Side effects: inserts a product row and its category assignment.
 */
 AdminRouter.post("/products", createProduct);
@@ -114,6 +116,7 @@ Returns 200: AdminProductView
 Errors: 400 VALIDATION_FAILED, errors has the same codes as create, plus INVALID_PRODUCT_ACTIVE,
             NO_FIELDS_TO_UPDATE, and INVALID_PRODUCT_INTERNAL_CODE for a malformed :id.
         404 UNKNOWN_PRODUCT if the product does not exist.
+        409 CATEGORY_INACTIVE when assigning an inactive category or reactivating its products.
 Side effects: updates the product row. Setting category replaces the old one.
               Sending active: true reactivates a deactivated product.
               availableQuantity is the only stock update path (there is no stock endpoint).
@@ -132,6 +135,31 @@ Side effects: sets active = false. The product disappears from the public catalo
               Calling it on an already inactive product still returns 200.
 */
 AdminRouter.delete("/products/:id", deactivateProduct);
+
+/*
+DELETE /api/v1/admin/products/:id/permanent
+
+Permanently removes a product without orders and archives its data, categories
+and image metadata. Stored image files remain available to the history.
+Returns 200: { message: "Product deleted successfully", internalCode }
+Errors: 400 VALIDATION_FAILED for an invalid code, 404 UNKNOWN_PRODUCT,
+        409 PRODUCT_HAS_ORDERS (deactivate the product instead).
+The archive and deletion run in one transaction. The existing DELETE above
+still only deactivates a product.
+*/
+AdminRouter.delete("/products/:id/permanent", deleteProduct);
+
+/*
+PATCH /api/v1/admin/categories/:name/deactivate
+
+Deactivates the category and all of its products in one transaction.
+Use the URL-encoded category name. Repeated requests are allowed.
+Returns 200: { name, active: false, deactivatedProducts }
+- deactivatedProducts counts products changed from active to inactive
+Errors: 400 VALIDATION_FAILED for an invalid name, 404 UNKNOWN_CATEGORY.
+Inactive categories cannot receive new products or have their products reactivated.
+*/
+AdminRouter.patch("/categories/:name/deactivate", deactivateCategory);
 
 /*
 POST /api/v1/admin/products/:id/images

@@ -48,7 +48,7 @@ ProductsRouter.get("/", getCatalog);
 /*
 GET /api/v1/products/categories
 
-Lists the categories, for filter menus and the product form.
+Lists active categories, for filter menus and the product form.
 The abbreviation is the prefix of generated internal codes (e.g. "LEG" -> "LEG-012").
 
 Receives: nothing

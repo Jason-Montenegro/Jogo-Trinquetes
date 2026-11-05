@@ -2,6 +2,17 @@ import { type Request, type Response } from "express";
 import OrdersService from "../services/OrdersService.ts";
 import { handleError } from "../errors/handleError.ts";
 import OrderQuery from "../dtos/OrderQuery.ts";
+import OrdersPageQuery from "../dtos/OrdersPageQuery.ts";
+
+const getOrders = async (req: Request, res: Response) => {
+  try {
+    const query = new OrdersPageQuery(req.query);
+    const page = await OrdersService.getPage(query);
+    res.status(200).json(page);
+  } catch (error) {
+    handleError(error, res);
+  }
+};
 
 const getClientOrders = async (req: Request, res: Response) => {
   try {
@@ -42,4 +53,9 @@ const getOrderByTrackingNumber = async (req: Request, res: Response) => {
   }
 };
 
-export { getClientOrders, getProductOrders, getOrderByTrackingNumber };
+export {
+  getOrders,
+  getClientOrders,
+  getProductOrders,
+  getOrderByTrackingNumber,
+};

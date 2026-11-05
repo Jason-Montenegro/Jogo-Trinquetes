@@ -44,7 +44,10 @@ type ProductQueryErrorCode =
   | "UNKNOWN_PRODUCT"
   | "PRODUCT_ALREADY_EXISTS"
   | "INVALID_POPULAR_PRODUCT_LIMIT"
-  | "UNKNOWN_CATEGORY";
+  | "UNKNOWN_CATEGORY"
+  | "PRODUCT_HAS_ORDERS";
+
+type CategoryErrorCode = "INVALID_CATEGORY_NAME" | "CATEGORY_INACTIVE";
 
 type OrderErrorCode =
   | "INVALID_ORDER_TRACKING_NUMBER"
@@ -68,6 +71,7 @@ type ErrorCode =
   | ProductErrorCode
   | AuthErrorCode
   | OrderErrorCode
+  | CategoryErrorCode
   | ProductQueryErrorCode;
 
 export type { ErrorCode as default };
