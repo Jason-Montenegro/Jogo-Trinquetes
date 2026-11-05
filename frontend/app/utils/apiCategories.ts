@@ -16,6 +16,13 @@ export interface ApiPublicCategory {
   abbreviation: string;
 }
 
+// What the backend answers after deleting a category.
+export interface ApiDeletedCategory {
+  name: string;
+  reassignedTo: string;
+  reassignedProducts: number;
+}
+
 export function fromApiCategory(api: ApiCategory): AdminCategory {
   return {
     name: api.name,

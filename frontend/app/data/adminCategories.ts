@@ -12,3 +12,8 @@ export type AdminCategoryInput = Pick<
   AdminCategory,
   "name" | "importPercent" | "profitPercent"
 >;
+
+// Shown on the list right after deactivating or deleting a category.
+export type AdminCategoryNotice =
+  | { kind: "deactivated"; name: string }
+  | { kind: "deleted"; name: string; reassignedTo: string; reassigned: number };

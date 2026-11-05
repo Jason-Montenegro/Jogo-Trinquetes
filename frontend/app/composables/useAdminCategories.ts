@@ -1,4 +1,8 @@
-import type { AdminCategory, AdminCategoryInput } from "~/data/adminCategories";
+import type {
+  AdminCategory,
+  AdminCategoryInput,
+  AdminCategoryNotice,
+} from "~/data/adminCategories";
 
 // Shared between the categories pages and the product form. Filled by
 // useAdminCategoriesLoader().
@@ -16,6 +20,13 @@ export function useAdminCategoriesLoader() {
     categories.value = all.map(fromApiCategory);
     return categories.value;
   };
+}
+
+export function useAdminCategoryNotice() {
+  return useState<AdminCategoryNotice | null>(
+    "admin-category-notice",
+    () => null,
+  );
 }
 
 export function useAdminCategoryActions() {
@@ -46,9 +57,19 @@ export function useAdminCategoryActions() {
     await load();
   }
 
+  // Its products move to "Sin categoría"; the answer says how many.
+  async function remove(name: string) {
+    const deleted = await api<ApiDeletedCategory>(path(name), {
+      method: "DELETE",
+    });
+    await load();
+    return deleted;
+  }
+
   return {
     create,
     update,
+    remove,
     deactivate: (name: string) => setActive(name, false),
     reactivate: (name: string) => setActive(name, true),
   };

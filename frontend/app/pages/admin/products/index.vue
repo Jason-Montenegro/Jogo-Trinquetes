@@ -11,8 +11,10 @@ definePageMeta({
 const DESKTOP_PAGE_SIZE = 12;
 const MOBILE_PAGE_SIZE = 8;
 
+const route = useRoute();
 const pageSize = ref(DESKTOP_PAGE_SIZE);
 const products = useAdminProducts();
+const categories = useAdminCategories();
 await Promise.all([
   useAsyncData("admin-products", useAdminProductsLoader()),
   useAsyncData("admin-categories", useAdminCategoriesLoader()),
@@ -27,7 +29,14 @@ const sortOptions = [
 ];
 const sort = ref("name-asc");
 const search = ref("");
-const filters = ref<AdminProductFilters>({ category: null, status: null });
+// ?categoria= comes from "Ver productos reasignados" on the categories page.
+const requestedCategory = categories.value.find(
+  (category) => category.name === route.query.categoria,
+);
+const filters = ref<AdminProductFilters>({
+  category: requestedCategory?.name ?? null,
+  status: null,
+});
 const currentPage = ref(1);
 const filterPanel = ref<{ open: () => void } | null>(null);
 
