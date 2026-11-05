@@ -3,7 +3,7 @@ definePageMeta({
   name: "Inicio",
 });
 
-const categories = [
+const featuredCategories = [
   {
     name: "Videojuegos",
     tagline: "Tu próxima aventura",
@@ -23,6 +23,14 @@ const categories = [
     to: "/catalogo?categoria=trading-cards",
   },
 ];
+
+// Tiles of categories that are inactive or were renamed are left out.
+const { data: storeCategories } = useStoreCategories();
+const categories = computed(() =>
+  featuredCategories.filter((tile) =>
+    storeCategories.value.some((category) => category.name === tile.name),
+  ),
+);
 
 // Most bought products first; the most popular one is the hero.
 const { data } = await useFetch<ApiPublicProduct[]>(
