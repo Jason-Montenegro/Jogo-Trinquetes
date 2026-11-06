@@ -17,5 +17,3 @@ CREATE TABLE "producto_eliminado" (
 	"fecha_eliminacion" timestamp DEFAULT now() NOT NULL,
 	"eliminado_por" varchar(30) NOT NULL
 );
---> statement-breakpoint
-ALTER TABLE "categoria" ADD COLUMN "activo" boolean DEFAULT true NOT NULL;
