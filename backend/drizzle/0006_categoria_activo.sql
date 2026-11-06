@@ -1,0 +1,1 @@
+ALTER TABLE "categoria" RENAME COLUMN "activa" TO "activo";

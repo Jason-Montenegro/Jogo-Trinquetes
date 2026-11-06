@@ -9,9 +9,9 @@ import postgres from "postgres";
 import { type Order } from "../models/Order.ts";
 import { type AdminProductView, type Page } from "../models/Product.ts";
 import type {
-  Category,
-  CategoryDeactivation,
-} from "../repositories/CategoryRepository.ts";
+  AdminCategoryView,
+  PublicCategoryView,
+} from "../models/Category.ts";
 
 // Requires a PostgreSQL test connection with permission to create a schema.
 // Only the temporary schema created here is populated, truncated and removed.
@@ -113,9 +113,12 @@ beforeEach(async () => {
     ["DELETE-001", "Games", true],
     ["ROLL-001", "Rollback", true],
   ] as const) {
-    await sql`INSERT INTO producto (codigo_interno, codigo_externo, nombre, descripcion, costo_importacion, costo_item, margen_ganancia, cantidad_disponible, umbral_stock, permite_contra_pedido, activo)
-      VALUES (${code}, 'EXT-1', ${code}, 'Test product', 10.25, 20.50, 30.75, 4, 1, true, ${active})`;
-    await sql`INSERT INTO clasifica VALUES (${code}, ${category})`;
+    // one transaction: every product needs its category when it commits
+    await sql.begin(async (tx) => {
+      await tx`INSERT INTO producto (codigo_interno, codigo_externo, nombre, descripcion, costo_importacion, costo_item, margen_ganancia, cantidad_disponible, umbral_stock, permite_contra_pedido, activo)
+        VALUES (${code}, 'EXT-1', ${code}, 'Test product', 10.25, 20.50, 30.75, 4, 1, true, ${active})`;
+      await tx`INSERT INTO clasifica VALUES (${code}, ${category})`;
+    });
   }
   await sql`INSERT INTO imagen_producto VALUES ('DELETE-001', '/uploads/products/history-test.png', 'Historical image', true)`;
   await sql`INSERT INTO carrito VALUES ('testclient')`;
@@ -346,77 +349,71 @@ test("product deletion validates codes and reports missing products", async () =
   );
 });
 
-test("category deactivation affects only its active products and is repeatable", async () => {
-  const result = await request<CategoryDeactivation>(
+test("category deactivation hides its products without changing them and is repeatable", async () => {
+  const result = await request<AdminCategoryView>(
     "/admin/categories/Games/deactivate",
     "PATCH",
   );
   assert.equal(result.status, 200);
-  assert.deepEqual(result.body, {
-    name: "Games",
-    active: false,
-    deactivatedProducts: 3,
-  });
+  assert.equal(result.body.name, "Games");
+  assert.equal(result.body.active, false);
+  assert.equal(result.body.products, 4);
   const products =
-    await sql`SELECT activo FROM producto INNER JOIN clasifica USING (codigo_interno) WHERE nombre_categoria = 'Games'`;
-  assert.ok(products.every((product) => product.activo === false));
-  assert.equal(
-    (
-      await sql`SELECT activo FROM producto WHERE codigo_interno = 'OTH-001'`
-    )[0]!.activo,
-    true,
+    await sql`SELECT codigo_interno, activo FROM producto INNER JOIN clasifica USING (codigo_interno) WHERE nombre_categoria = 'Games' ORDER BY codigo_interno`;
+  assert.deepEqual(
+    products.map((product) => [product.codigo_interno, product.activo]),
+    [
+      ["DELETE-001", true],
+      ["GAM-001", true],
+      ["GAM-002", false],
+      ["ORDERED-001", true],
+    ],
   );
+  assert.equal((await request("/products/GAM-001", "GET", "")).status, 404);
   assert.equal(
     (await sql`SELECT count(*)::int AS total FROM detalle_pedido`)[0]!.total,
     3,
   );
-  assert.equal(
-    (
-      await request<CategoryDeactivation>(
-        "/admin/categories/Games/deactivate",
-        "PATCH",
-      )
-    ).body.deactivatedProducts,
-    0,
+  const again = await request<AdminCategoryView>(
+    "/admin/categories/Games/deactivate",
+    "PATCH",
   );
-  const categories = await request<Category[]>("/products/categories");
-  assert.ok(
-    !categories.body.some(
-      (category: { name: string }) => category.name === "Games",
-    ),
+  assert.equal(again.status, 200);
+  assert.equal(again.body.active, false);
+  const categories = await request<PublicCategoryView[]>(
+    "/products/categories",
   );
+  assert.ok(!categories.body.some((category) => category.name === "Games"));
 });
 
 test("empty and unknown categories have controlled responses", async () => {
-  assert.deepEqual(
-    (await request("/admin/categories/Empty/deactivate", "PATCH")).body,
-    { name: "Empty", active: false, deactivatedProducts: 0 },
+  const empty = await request<AdminCategoryView>(
+    "/admin/categories/Empty/deactivate",
+    "PATCH",
   );
+  assert.equal(empty.status, 200);
+  assert.equal(empty.body.active, false);
+  assert.equal(empty.body.products, 0);
   assert.equal(
     (await request("/admin/categories/Missing/deactivate", "PATCH")).status,
     404,
   );
   assert.equal(
     (await request("/admin/categories/%20/deactivate", "PATCH")).status,
-    400,
+    404,
   );
   const { default: categories } =
     await import("../repositories/CategoryRepository.ts");
   assert.equal(await categories.findByName("Missing"), null);
 });
 
-test("inactive categories reject new products and reactivation but allow inactive edits", async () => {
-  await request<CategoryDeactivation>(
-    "/admin/categories/Games/deactivate",
-    "PATCH",
-  );
+test("inactive categories reject new products but allow edits of their own", async () => {
+  await request("/admin/categories/Games/deactivate", "PATCH");
   const input = {
     category: "Games",
     name: "New product",
     description: "New description",
     itemCost: 20,
-    importationCost: 0,
-    profitMargin: 10,
     availableQuantity: 2,
     stockThreshold: 1,
     allowsBackToBack: false,
@@ -425,36 +422,35 @@ test("inactive categories reject new products and reactivation but allow inactiv
   const create = await request("/admin/products", "POST", adminCookie, input);
   assert.equal(create.status, 409);
   assert.equal(create.body.error.code, "CATEGORY_INACTIVE");
-  const reactivate = await request(
-    "/admin/products/GAM-001",
+  const movedIn = await request("/admin/products/OTH-001", "PUT", adminCookie, {
+    category: "Games",
+  });
+  assert.equal(movedIn.status, 409);
+  assert.equal(movedIn.body.error.code, "CATEGORY_INACTIVE");
+  const reactivate = await request<AdminProductView>(
+    "/admin/products/GAM-002",
     "PUT",
     adminCookie,
     { active: true },
   );
-  assert.equal(reactivate.status, 409);
+  assert.equal(reactivate.status, 200);
+  assert.equal(reactivate.body.active, true);
   const edit = await request<AdminProductView>(
     "/admin/products/GAM-001",
     "PUT",
     adminCookie,
-    {
-      category: "Games",
-      description: "Still inactive",
-    },
+    { category: "Games", description: "Still hidden" },
   );
   assert.equal(edit.status, 200);
-  assert.equal(edit.body.active, false);
-  const moved = await request<AdminProductView>(
+  assert.equal(edit.body.description, "Still hidden");
+  const movedOut = await request<AdminProductView>(
     "/admin/products/GAM-001",
     "PUT",
     adminCookie,
-    {
-      category: "Other",
-      active: true,
-    },
+    { category: "Other" },
   );
-  assert.equal(moved.status, 200);
-  assert.equal(moved.body.category, "Other");
-  assert.equal(moved.body.active, true);
+  assert.equal(movedOut.status, 200);
+  assert.equal(movedOut.body.category, "Other");
 });
 
 test("an error after archiving rolls back both archive and deletion", async () => {
@@ -485,33 +481,6 @@ test("an error after archiving rolls back both archive and deletion", async () =
   } finally {
     await sql.unsafe(
       `DROP TRIGGER fail_product_delete ON producto; DROP FUNCTION fail_product_delete()`,
-    );
-  }
-});
-
-test("a product update failure also rolls back category deactivation", async () => {
-  await sql.unsafe(`CREATE FUNCTION fail_product_update() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced update failure'; END $$;
-    CREATE TRIGGER fail_product_update BEFORE UPDATE ON producto FOR EACH ROW WHEN (OLD.codigo_interno = 'ROLL-001') EXECUTE FUNCTION fail_product_update()`);
-  try {
-    assert.equal(
-      (await request("/admin/categories/Rollback/deactivate", "PATCH")).status,
-      500,
-    );
-    assert.equal(
-      (
-        await sql`SELECT activo FROM categoria WHERE nombre_categoria = 'Rollback'`
-      )[0]!.activo,
-      true,
-    );
-    assert.equal(
-      (
-        await sql`SELECT activo FROM producto WHERE codigo_interno = 'ROLL-001'`
-      )[0]!.activo,
-      true,
-    );
-  } finally {
-    await sql.unsafe(
-      `DROP TRIGGER fail_product_update ON producto; DROP FUNCTION fail_product_update()`,
     );
   }
 });

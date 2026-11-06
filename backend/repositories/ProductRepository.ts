@@ -21,7 +21,6 @@ import {
   clasifica,
   pedido,
   detallePedido,
-  categoria,
   productoEliminado,
 } from "../db/schema.ts";
 import { type ProductRecord } from "../models/Product.ts";
@@ -29,14 +28,16 @@ import { type CategoryPercentages } from "../models/Category.ts";
 import { toImageIdFromUrl } from "../models/ProductImage.ts";
 import { CreateProductData, UpdateProductData } from "../dtos/ProductData.ts";
 import ProductQuery from "../dtos/ProductQuery.ts";
-import { CategoryInactiveError } from "../errors/CategoryErrors.ts";
 import {
+  CategoryInactiveError,
   UnknownCategoryError,
-  UnknownProductError,
-} from "../errors/ProductQueryErrors.ts";
+} from "../errors/CategoryErrors.ts";
+import { UnknownProductError } from "../errors/ProductQueryErrors.ts";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+// the share lock keeps the category from being deactivated or deleted
+// until the product is stored
 const requireActiveCategory = async (
   tx: Transaction,
   name: string,
@@ -93,7 +94,7 @@ const inActiveCategory = () =>
         categoria,
         eq(categoria.nombreCategoria, clasifica.nombreCategoria),
       )
-      .where(eq(categoria.activa, true)),
+      .where(eq(categoria.activo, true)),
   );
 
 // escape % and _ for SQL LIKE queries
@@ -320,18 +321,15 @@ const ProductRepository = {
         .where(eq(producto.codigoInterno, code))
         .for("update");
       if (!existing) throw new UnknownProductError(code);
-      const categories = await tx
-        .select()
-        .from(clasifica)
-        .where(eq(clasifica.codigoInterno, code))
-        .orderBy(asc(clasifica.nombreCategoria));
-      const names = categories.map((category) => category.nombreCategoria);
-      const targetNames =
-        productData.category !== null ? [productData.category] : names;
-      for (const name of targetNames) {
-        if ((productData.active ?? existing.activo) || !names.includes(name)) {
-          await requireActiveCategory(tx, name);
-        }
+      // an inactive category cannot receive products; the ones already in it
+      // can still be edited and (de)activated, they stay hidden from the store
+      if (productData.category !== null) {
+        const [current] = await tx
+          .select()
+          .from(clasifica)
+          .where(eq(clasifica.codigoInterno, code));
+        if (current?.nombreCategoria !== productData.category)
+          await requireActiveCategory(tx, productData.category);
       }
       if (Object.keys(params).length > 0) {
         await tx

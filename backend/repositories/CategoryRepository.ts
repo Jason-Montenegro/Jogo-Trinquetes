@@ -10,14 +10,8 @@ const toRecord = (row: CategoryRow): CategoryRecord => ({
   abbreviation: row.abreviatura,
   importationCost: Number(row.costoImportacion),
   profitMargin: Number(row.margenGanancia),
-  active: row.activa,
+  active: row.activo,
 });
-
-export type CategoryDeactivation = {
-  name: string;
-  active: false;
-  deactivatedProducts: number;
-};
 
 const CategoryRepository = {
   findAll: async (): Promise<CategoryRecord[]> => {
@@ -94,7 +88,7 @@ const CategoryRepository = {
   setActive: async (name: string, active: boolean): Promise<void> => {
     await db
       .update(categoria)
-      .set({ activa: active })
+      .set({ activo: active })
       .where(eq(categoria.nombreCategoria, name));
   },
 
@@ -102,45 +96,6 @@ const CategoryRepository = {
   // to delete a category that still has products
   delete: async (name: string): Promise<void> => {
     await db.delete(categoria).where(eq(categoria.nombreCategoria, name));
-  },
-
-  deactivate: async (name: string): Promise<CategoryDeactivation | null> => {
-    return db.transaction(async (tx) => {
-      const codes = tx
-        .select({ code: clasifica.codigoInterno })
-        .from(clasifica)
-        .where(eq(clasifica.nombreCategoria, name));
-
-      // Product updates use the same lock order: products first, category second.
-      await tx
-        .select({ code: producto.codigoInterno })
-        .from(producto)
-        .where(inArray(producto.codigoInterno, codes))
-        .orderBy(asc(producto.codigoInterno))
-        .for("update");
-      const [category] = await tx
-        .select()
-        .from(categoria)
-        .where(eq(categoria.nombreCategoria, name))
-        .for("update");
-      if (!category) return null;
-
-      await tx
-        .update(categoria)
-        .set({ activo: false })
-        .where(eq(categoria.nombreCategoria, name));
-      const changed = await tx
-        .update(producto)
-        .set({ activo: false })
-        .where(
-          and(
-            eq(producto.activo, true),
-            inArray(producto.codigoInterno, codes),
-          ),
-        )
-        .returning({ code: producto.codigoInterno });
-      return { name, active: false, deactivatedProducts: changed.length };
-    });
   },
 };
 

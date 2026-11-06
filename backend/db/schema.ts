@@ -167,7 +167,7 @@ export const categoria = pgTable(
     margenGanancia: numeric("margen_ganancia", { precision: 5, scale: 2 })
       .notNull()
       .default("0"),
-    activa: boolean("activa").notNull().default(true),
+    activo: boolean("activo").notNull().default(true),
   },
   (table) => [
     check("rvw_categoria_nombre", sql`${table.nombreCategoria} <> ''`),

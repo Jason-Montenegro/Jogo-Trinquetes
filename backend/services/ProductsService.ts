@@ -125,6 +125,19 @@ const ProductsService = {
     await findExisting(internalCode); // throws if the product does not exist
     await ProductRepository.deactivate(internalCode);
   },
+
+  // only products without orders; the others must be deactivated instead
+  deleteProduct: async (
+    data: ProductIdData,
+    deletedBy: string,
+  ): Promise<void> => {
+    data.assertValid();
+    const result = await ProductRepository.remove(data.internalCode, deletedBy);
+    if (result === "not_found")
+      throw new UnknownProductError(data.internalCode);
+    if (result === "has_orders")
+      throw new ProductHasOrdersError(data.internalCode);
+  },
 };
 
 export default ProductsService;

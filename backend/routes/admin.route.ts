@@ -103,7 +103,8 @@ Errors: 400 VALIDATION_FAILED, errors has one entry per invalid field:
             INVALID_PRODUCT_CATEGORY, INVALID_PRODUCT_NAME, INVALID_PRODUCT_DESCRIPTION, INVALID_PRODUCT_ITEM_COST,
             INVALID_PRODUCT_AVAILABLE_QUANTITY, INVALID_PRODUCT_STOCK_THRESHOLD, INVALID_PRODUCT_ALLOWS_BACK_TO_BACK,
             INVALID_PRODUCT_EXTERNAL_CODE, INVALID_PRODUCT_INTERNAL_CODE
-        409 PRODUCT_ALREADY_EXISTS if internalCode already exists.
+        404 UNKNOWN_CATEGORY if the category was deleted meanwhile.
+        409 PRODUCT_ALREADY_EXISTS if internalCode already exists, CATEGORY_INACTIVE for an inactive category.
 Side effects: inserts a product row and its category assignment, with the percentages of the category.
 */
 AdminRouter.post("/products", createProduct);
@@ -122,6 +123,8 @@ Returns 200: AdminProductView
 Errors: 400 VALIDATION_FAILED, errors has the same codes as create, plus INVALID_PRODUCT_ACTIVE,
             NO_FIELDS_TO_UPDATE, and INVALID_PRODUCT_INTERNAL_CODE for a malformed :id.
         404 UNKNOWN_PRODUCT if the product does not exist.
+        409 CATEGORY_INACTIVE when moving the product to an inactive category. Products already in an
+            inactive category can still be edited and (de)activated; they stay hidden from the store.
 Side effects: updates the product row. Setting category replaces the old one and copies its percentages
               (sending the same category also copies them again).
               Sending active: true reactivates a deactivated product.
@@ -154,18 +157,6 @@ The archive and deletion run in one transaction. The existing DELETE above
 still only deactivates a product.
 */
 AdminRouter.delete("/products/:id/permanent", deleteProduct);
-
-/*
-PATCH /api/v1/admin/categories/:name/deactivate
-
-Deactivates the category and all of its products in one transaction.
-Use the URL-encoded category name. Repeated requests are allowed.
-Returns 200: { name, active: false, deactivatedProducts }
-- deactivatedProducts counts products changed from active to inactive
-Errors: 400 VALIDATION_FAILED for an invalid name, 404 UNKNOWN_CATEGORY.
-Inactive categories cannot receive new products or have their products reactivated.
-*/
-AdminRouter.patch("/categories/:name/deactivate", deactivateCategory);
 
 /*
 POST /api/v1/admin/products/:id/images
@@ -291,7 +282,8 @@ Receives: name in the URL path (URL encoded).
 Returns 200: AdminCategoryView
 Errors: 404 UNKNOWN_CATEGORY if the category does not exist.
 Side effects: sets active = false. The category leaves GET /api/v1/products/categories and its products
-              leave the public list, the popular list and the public detail.
+              leave the public list, the popular list and the public detail. While inactive, products
+              cannot be created in it or moved to it (409 CATEGORY_INACTIVE).
               Calling it on an already inactive category still returns 200.
 */
 AdminRouter.patch("/categories/:name/deactivate", deactivateCategory);

@@ -51,3 +51,9 @@ export class CategoryHasProductsError extends AppError {
     );
   }
 }
+
+export class CategoryInactiveError extends AppError {
+  constructor(name: string) {
+    super("CATEGORY_INACTIVE", `Category ${name} is inactive`, 409);
+  }
+}
