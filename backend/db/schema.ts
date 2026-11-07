@@ -15,6 +15,7 @@ import {
   jsonb,
   primaryKey,
   uniqueIndex,
+  index,
   foreignKey,
   check,
 } from "drizzle-orm/pg-core";
@@ -246,6 +247,52 @@ export const productoEliminado = pgTable("producto_eliminado", {
     .defaultNow(),
   eliminadoPor: varchar("eliminado_por", { length: 30 }).notNull(),
 });
+export const actualizacionStock = pgTable(
+  "actualizacion_stock",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
+    operacion: varchar("operacion", {
+      length: 10,
+      enum: ["Entrada", "Salida"],
+    }).notNull(),
+    cantidad: integer("cantidad").notNull(),
+    // date the stock actually moved, chosen by the admin
+    fechaActualizacion: date("fecha_actualizacion", {
+      mode: "string",
+    }).notNull(),
+    // when it was recorded and by whom, set by the server
+    fechaRegistro: timestamp("fecha_registro", { mode: "string" })
+      .notNull()
+      .defaultNow(),
+    registradoPor: varchar("registrado_por", { length: 30 }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "fk_actualizacion_stock_producto",
+      columns: [table.codigoInterno],
+      foreignColumns: [producto.codigoInterno],
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    foreignKey({
+      name: "fk_actualizacion_stock_administrador",
+      columns: [table.registradoPor],
+      foreignColumns: [administrador.nombreUsuario],
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    check(
+      "rvw_actualizacion_stock_operacion",
+      sql`${table.operacion} IN ('Entrada', 'Salida')`,
+    ),
+    check("rvw_actualizacion_stock_cantidad", sql`${table.cantidad} > 0`),
+    index("actualizacion_stock_producto_idx").on(
+      table.codigoInterno,
+      table.fechaActualizacion,
+    ),
+  ],
+);
 
 export const promocion = pgTable(
   "promocion",
