@@ -33,13 +33,18 @@ watch(id, () => {
 });
 const images = computed(() => product.value?.images ?? []);
 
-// add to cart: only logged-in clients buy, guests are asked to log in
+// add to cart: only logged-in for now
 const { currentUser } = useCurrentUser();
-const { addItem } = useCart();
+const { cart, addItem, updateQuantity, removeItem } = useCart();
 const isClient = computed(() => currentUser.value?.role === "client");
-const quantityId = useId();
-const quantity = ref(1);
-const adding = ref(false);
+
+// units already in cart
+const units = computed(
+  () =>
+    cart.value.items.find((item) => item.internalCode === product.value?.codigo)
+      ?.quantity ?? 0,
+);
+const changing = ref(false);
 const cartMessage = ref("");
 const cartMessageIsError = ref(false);
 
@@ -57,35 +62,38 @@ const canBuy = computed(
 );
 
 watch(id, () => {
-  quantity.value = 1;
   cartMessage.value = "";
 });
 
-async function addToCart() {
-  const amount = Number(quantity.value);
+const canIncrease = computed(
+  () => maxQuantity.value === null || units.value < maxQuantity.value,
+);
+
+async function changeUnits(action: () => Promise<unknown>) {
+  if (changing.value) return;
+  changing.value = true;
   cartMessage.value = "";
   cartMessageIsError.value = false;
-  const overLimit = maxQuantity.value !== null && amount > maxQuantity.value;
-  if (!Number.isInteger(amount) || amount < 1 || overLimit) {
-    cartMessage.value =
-      maxQuantity.value === null
-        ? "Elige una cantidad válida."
-        : `Elige entre 1 y ${maxQuantity.value} unidades.`;
-    cartMessageIsError.value = true;
-    return;
-  }
-
-  adding.value = true;
   try {
-    await addItem(product.value!.codigo, amount);
-    cartMessage.value = "Producto agregado al carrito.";
+    await action();
   } catch (failure) {
     cartMessage.value = cartErrorMessage(failure);
     cartMessageIsError.value = true;
   } finally {
-    adding.value = false;
+    changing.value = false;
   }
 }
+
+const code = () => product.value!.codigo;
+const decreaseUnits = () =>
+  changeUnits(() => updateQuantity(code(), units.value - 1));
+const increaseUnits = () =>
+  changeUnits(() =>
+    units.value === 0
+      ? addItem(code(), 1)
+      : updateQuantity(code(), units.value + 1),
+  );
+const removeUnits = () => changeUnits(() => removeItem(code()));
 </script>
 
 <template>
@@ -156,47 +164,55 @@ async function addToCart() {
             Categoría: {{ category }}
           </NuxtLink>
           <p class="info__description">{{ product.description }}</p>
-          <template v-if="isClient && canBuy">
-            <div class="buy">
-              <label class="buy__label" :for="quantityId">Cantidad</label>
-              <input
-                :id="quantityId"
-                v-model.number="quantity"
-                type="number"
-                min="1"
-                :max="maxQuantity ?? undefined"
-                inputmode="numeric"
-                class="buy__input"
-              />
-              <div class="buy__actions">
-                <button
-                  type="button"
-                  class="buy__add"
-                  :disabled="adding"
-                  @click="addToCart"
-                >
-                  Agregar al carrito
-                </button>
-                <NuxtLink to="/carrito" class="buy__view">Ver carrito</NuxtLink>
-              </div>
-              <p
-                v-if="cartMessage"
-                class="buy__message"
-                :class="{ 'buy__message--error': cartMessageIsError }"
-                role="status"
+          <div v-if="isClient && canBuy" class="buy">
+            <div class="stepper">
+              <button
+                type="button"
+                class="qty-button"
+                :aria-label="`Quitar una unidad de ${product.name}`"
+                :disabled="changing || units <= 1"
+                @click="decreaseUnits"
               >
-                {{ cartMessage }}
-              </p>
+                -
+              </button>
+              <span class="stepper__quantity" aria-live="polite">
+                {{ units }}
+              </span>
+              <button
+                type="button"
+                class="qty-button"
+                :aria-label="`Agregar una unidad de ${product.name}`"
+                :disabled="changing || !canIncrease"
+                @click="increaseUnits"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                class="trash-button"
+                :aria-label="`Quitar ${product.name} del carrito`"
+                :disabled="changing || units === 0"
+                @click="removeUnits"
+              >
+                <i class="fa-regular fa-trash-can" aria-hidden="true" />
+              </button>
             </div>
-          </template>
+
+            <NuxtLink to="/carrito" class="buy__view">Ver carrito</NuxtLink>
+
+            <p
+              v-if="cartMessage"
+              class="buy__message"
+              :class="{ 'buy__message--error': cartMessageIsError }"
+              role="status"
+            >
+              {{ cartMessage }}
+            </p>
+          </div>
           <p v-else-if="!currentUser && canBuy" class="buy__login">
             <NuxtLink to="/login">Inicia sesión</NuxtLink> para agregar este
             producto al carrito.
           </p>
-
-          <NuxtLink to="/catalogo" class="info__button">
-            Volver al catálogo
-          </NuxtLink>
         </div>
       </section>
     </template>
@@ -374,43 +390,6 @@ button:focus-visible {
   gap: 8px;
 }
 
-.buy__label {
-  font-size: 13px;
-  color: var(--jogo-muted);
-}
-
-.buy__input {
-  width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--jogo-border);
-  border-radius: 6px;
-  font: inherit;
-  color: var(--jogo-text);
-}
-
-.buy__actions {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-
-.buy__add {
-  flex: 1;
-  padding: 14px 16px;
-  border: 0;
-  border-radius: 6px;
-  background-color: var(--jogo-purple);
-  color: var(--jogo-white);
-  font: inherit;
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-
-.buy__add:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
 .buy__view {
   flex: 1;
   color: var(--jogo-purple);
@@ -436,6 +415,52 @@ button:focus-visible {
   color: var(--color-danger);
 }
 
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stepper__quantity {
+  min-width: 24px;
+  text-align: center;
+  color: var(--jogo-purple);
+  font-size: 16px;
+}
+
+.qty-button,
+.trash-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--jogo-purple);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.trash-button {
+  border-color: var(--jogo-border);
+  background-color: var(--jogo-white);
+}
+
+.qty-button:disabled,
+.trash-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.qty-button:focus-visible,
+.trash-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .buy__login {
   font-size: 14px;
   color: var(--jogo-muted);
@@ -444,21 +469,6 @@ button:focus-visible {
 .buy__login a {
   color: var(--jogo-purple);
   font-weight: var(--font-weight-semibold);
-}
-
-.info__button {
-  width: 240px;
-  max-width: 100%;
-  padding: 14px 16px;
-  border-radius: 6px;
-  background-color: var(--jogo-purple);
-  color: var(--jogo-white);
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.info__button:hover {
-  opacity: 0.9;
 }
 
 @media (max-width: 768px) {
