@@ -35,6 +35,14 @@ export const toColones = (usd: number) =>
   Math.round(usd * USD_TO_CRC * 100) / 100;
 
 // 37.416,40 style, as on the product detail page
+// total of the purchasable items in colones, the same figure the cart page shows
+export function cartTotalColones(items: ApiCartItem[]): number {
+  const total = items
+    .filter((item) => item.available)
+    .reduce((sum, item) => sum + toColones(item.unitPrice) * item.quantity, 0);
+  return Math.round(total * 100) / 100;
+}
+
 export function formatCartPrice(colones: number): string {
   const [whole = "0", cents = "00"] = colones.toFixed(2).split(".");
   return `₡${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${cents}`;

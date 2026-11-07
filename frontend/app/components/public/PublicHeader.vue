@@ -19,6 +19,9 @@ const headerAuthLinks = useAccountLinks();
 const { currentUser } = useCurrentUser();
 const { cart } = useCart();
 const isClient = computed(() => currentUser.value?.role === "client");
+const cartTotal = computed(() =>
+  formatCartPrice(cartTotalColones(cart.value.items)),
+);
 </script>
 
 <template>
@@ -48,10 +51,10 @@ const isClient = computed(() => currentUser.value?.role === "client");
         v-if="isClient"
         to="/carrito"
         class="public-header__cart"
-        :aria-label="`Carrito, ${cart.itemCount} unidades`"
+        :aria-label="`Carrito, total ${cartTotal}`"
       >
         <i class="fa-solid fa-cart-shopping" aria-hidden="true" />
-        <span>Carrito · {{ cart.itemCount }}</span>
+        <span>Carrito · {{ cartTotal }}</span>
       </NuxtLink>
 
       <nav

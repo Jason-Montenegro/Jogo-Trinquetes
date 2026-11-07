@@ -49,14 +49,7 @@ const increase = (code: string, quantity: number) =>
 const remove = (code: string) => change(code, () => removeItem(code));
 
 const hasUnavailable = computed(() => cart.value.hasUnavailableItems);
-const sum = (values: number[]) =>
-  Math.round(values.reduce((total, value) => total + value, 0) * 100) / 100;
-const purchasable = computed(() =>
-  items.value.filter((item) => item.available),
-);
-const totalColones = computed(() =>
-  sum(purchasable.value.map((item) => item.subtotalColones)),
-);
+const totalColones = computed(() => cartTotalColones(cart.value.items));
 const unavailableNames = computed(() =>
   items.value.filter((item) => !item.available).map((item) => item.name),
 );
