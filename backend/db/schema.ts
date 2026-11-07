@@ -251,7 +251,11 @@ export const actualizacionStock = pgTable(
   "actualizacion_stock",
   {
     id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
-    codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
+    // null once the product is permanently deleted
+    codigoInterno: varchar("codigo_interno", { length: 50 }),
+    // the archive of the deleted product; codes can be reused after a
+    // deletion, so the archive is linked by id, not by code
+    idProductoEliminado: integer("id_producto_eliminado"),
     operacion: varchar("operacion", {
       length: 10,
       enum: ["Entrada", "Salida"],
@@ -274,6 +278,13 @@ export const actualizacionStock = pgTable(
       foreignColumns: [producto.codigoInterno],
     })
       .onUpdate("cascade")
+      .onDelete("set null"),
+    foreignKey({
+      name: "fk_actualizacion_stock_producto_eliminado",
+      columns: [table.idProductoEliminado],
+      foreignColumns: [productoEliminado.id],
+    })
+      .onUpdate("restrict")
       .onDelete("restrict"),
     foreignKey({
       name: "fk_actualizacion_stock_administrador",
@@ -287,9 +298,16 @@ export const actualizacionStock = pgTable(
       sql`${table.operacion} IN ('Entrada', 'Salida')`,
     ),
     check("rvw_actualizacion_stock_cantidad", sql`${table.cantidad} > 0`),
+    check(
+      "rvw_actualizacion_stock_producto",
+      sql`num_nonnulls(${table.codigoInterno}, ${table.idProductoEliminado}) >= 1`,
+    ),
     index("actualizacion_stock_producto_idx").on(
       table.codigoInterno,
       table.fechaActualizacion,
+    ),
+    index("actualizacion_stock_producto_eliminado_idx").on(
+      table.idProductoEliminado,
     ),
   ],
 );

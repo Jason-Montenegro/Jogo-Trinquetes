@@ -22,6 +22,7 @@ import {
   pedido,
   detallePedido,
   productoEliminado,
+  actualizacionStock,
 } from "../db/schema.ts";
 import { type ProductRecord } from "../models/Product.ts";
 import { type CategoryPercentages } from "../models/Category.ts";
@@ -391,16 +392,25 @@ const ProductRepository = {
         .from(imagenProducto)
         .where(eq(imagenProducto.codigoInterno, code))
         .for("update");
-      await tx.insert(productoEliminado).values({
-        ...product,
-        categorias: categories.map((category) => category.nombreCategoria),
-        imagenes: images.map((image) => ({
-          url: image.url,
-          altText: image.altText,
-          isPrimary: image.esPrincipal,
-        })),
-        eliminadoPor: deletedBy,
-      });
+      const [archive] = await tx
+        .insert(productoEliminado)
+        .values({
+          ...product,
+          categorias: categories.map((category) => category.nombreCategoria),
+          imagenes: images.map((image) => ({
+            url: image.url,
+            altText: image.altText,
+            isPrimary: image.esPrincipal,
+          })),
+          eliminadoPor: deletedBy,
+        })
+        .returning({ id: productoEliminado.id });
+      // the stock history moves to the archive; deleting the product then
+      // empties codigo_interno through ON DELETE SET NULL
+      await tx
+        .update(actualizacionStock)
+        .set({ idProductoEliminado: archive!.id })
+        .where(eq(actualizacionStock.codigoInterno, code));
       await tx.delete(producto).where(eq(producto.codigoInterno, code));
       return "deleted";
     });

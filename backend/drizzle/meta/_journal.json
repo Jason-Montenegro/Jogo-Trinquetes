@@ -43,6 +43,13 @@
       "when": 1793925980342,
       "tag": "0006_categoria_activo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794094226855,
+      "tag": "0007_actualizacion_stock",
+      "breakpoints": true
     }
   ]
 }
