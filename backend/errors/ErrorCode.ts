@@ -58,6 +58,12 @@ type OrderErrorCode =
   | "INVALID_ORDER_QUERY_BODY"
   | "UNKNOWN_ORDER";
 
+type CartErrorCode =
+  | "INVALID_CART_QUANTITY"
+  | "CART_ITEM_NOT_FOUND"
+  | "PRODUCT_UNAVAILABLE"
+  | "INSUFFICIENT_STOCK";
+
 type GeneralErrorCode =
   | "VALIDATION_FAILED"
   | "MALFORMED_JSON"
@@ -76,6 +82,7 @@ type ErrorCode =
   | AuthErrorCode
   | OrderErrorCode
   | ProductQueryErrorCode
-  | CategoryErrorCode;
+  | CategoryErrorCode
+  | CartErrorCode;
 
 export type { ErrorCode as default };

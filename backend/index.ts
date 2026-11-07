@@ -10,6 +10,7 @@ import ProductsRouter from "./routes/products.route.ts";
 import AdminRouter from "./routes/admin.route.ts";
 import AuthRouter from "./routes/auth.route.ts";
 import OrdersRouter from "./routes/orders.route.ts";
+import CartRouter from "./routes/cart.route.ts";
 
 import { initializeGenerators } from "./models/ProductCodeGenerator.ts";
 import { UPLOADS_ROOT } from "./models/ProductImage.ts";
@@ -44,6 +45,7 @@ app.use("/api/v1/auth", AuthRouter);
 app.use("/api/v1/products", ProductsRouter);
 app.use("/api/v1/admin", AdminRouter);
 app.use("/api/v1/orders", OrdersRouter);
+app.use("/api/v1/cart", CartRouter);
 
 // unknown routes, malformed JSON, upload errors and anything not caught in
 // a controller

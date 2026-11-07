@@ -1,5 +1,15 @@
 <script setup lang="ts">
-await useCurrentUser().fetchCurrentUser();
+const { currentUser, fetchCurrentUser } = useCurrentUser();
+const { cart, fetchCart } = useCart();
+await fetchCurrentUser();
+
+// the header counter follows the logged-in client; another user starts with an empty cart
+const refreshCart = async () => {
+  if (currentUser.value?.role === "client") await fetchCart();
+  else cart.value = EMPTY_CART;
+};
+await refreshCart();
+watch(() => currentUser.value?.username, refreshCart);
 </script>
 
 <template>

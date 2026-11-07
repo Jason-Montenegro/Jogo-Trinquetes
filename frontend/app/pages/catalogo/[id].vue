@@ -32,6 +32,60 @@ watch(id, () => {
   selectedImage.value = 0;
 });
 const images = computed(() => product.value?.images ?? []);
+
+// add to cart: only logged-in clients buy, guests are asked to log in
+const { currentUser } = useCurrentUser();
+const { addItem } = useCart();
+const isClient = computed(() => currentUser.value?.role === "client");
+const quantityId = useId();
+const quantity = ref(1);
+const adding = ref(false);
+const cartMessage = ref("");
+const cartMessageIsError = ref(false);
+
+// null means no limit: products sold back to back can be bought in any amount.
+// Otherwise the limit is the units on hand.
+const maxQuantity = computed<number | null>(() => {
+  const current = product.value;
+  if (!current || current.allowsBackToBack) return null;
+  return current.stock;
+});
+const canBuy = computed(
+  () =>
+    product.value !== null &&
+    (product.value.allowsBackToBack || product.value.stock > 0),
+);
+
+watch(id, () => {
+  quantity.value = 1;
+  cartMessage.value = "";
+});
+
+async function addToCart() {
+  const amount = Number(quantity.value);
+  cartMessage.value = "";
+  cartMessageIsError.value = false;
+  const overLimit = maxQuantity.value !== null && amount > maxQuantity.value;
+  if (!Number.isInteger(amount) || amount < 1 || overLimit) {
+    cartMessage.value =
+      maxQuantity.value === null
+        ? "Elige una cantidad válida."
+        : `Elige entre 1 y ${maxQuantity.value} unidades.`;
+    cartMessageIsError.value = true;
+    return;
+  }
+
+  adding.value = true;
+  try {
+    await addItem(product.value!.codigo, amount);
+    cartMessage.value = "Producto agregado al carrito.";
+  } catch (failure) {
+    cartMessage.value = cartErrorMessage(failure);
+    cartMessageIsError.value = true;
+  } finally {
+    adding.value = false;
+  }
+}
 </script>
 
 <template>
@@ -102,6 +156,44 @@ const images = computed(() => product.value?.images ?? []);
             Categoría: {{ category }}
           </NuxtLink>
           <p class="info__description">{{ product.description }}</p>
+          <template v-if="isClient && canBuy">
+            <div class="buy">
+              <label class="buy__label" :for="quantityId">Cantidad</label>
+              <input
+                :id="quantityId"
+                v-model.number="quantity"
+                type="number"
+                min="1"
+                :max="maxQuantity ?? undefined"
+                inputmode="numeric"
+                class="buy__input"
+              />
+              <div class="buy__actions">
+                <button
+                  type="button"
+                  class="buy__add"
+                  :disabled="adding"
+                  @click="addToCart"
+                >
+                  Agregar al carrito
+                </button>
+                <NuxtLink to="/carrito" class="buy__view">Ver carrito</NuxtLink>
+              </div>
+              <p
+                v-if="cartMessage"
+                class="buy__message"
+                :class="{ 'buy__message--error': cartMessageIsError }"
+                role="status"
+              >
+                {{ cartMessage }}
+              </p>
+            </div>
+          </template>
+          <p v-else-if="!currentUser && canBuy" class="buy__login">
+            <NuxtLink to="/login">Inicia sesión</NuxtLink> para agregar este
+            producto al carrito.
+          </p>
+
           <NuxtLink to="/catalogo" class="info__button">
             Volver al catálogo
           </NuxtLink>
@@ -274,6 +366,84 @@ button:focus-visible {
 
 .info__category:hover {
   text-decoration: underline;
+}
+
+.buy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.buy__label {
+  font-size: 13px;
+  color: var(--jogo-muted);
+}
+
+.buy__input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--jogo-border);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--jogo-text);
+}
+
+.buy__actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.buy__add {
+  flex: 1;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--jogo-purple);
+  color: var(--jogo-white);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.buy__add:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.buy__view {
+  flex: 1;
+  color: var(--jogo-purple);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+  text-decoration: none;
+}
+
+.buy__view:hover {
+  text-decoration: underline;
+}
+
+.buy__message {
+  padding: 12px 14px;
+  border-radius: 6px;
+  background-color: var(--jogo-surface);
+  color: var(--jogo-purple);
+  font-size: 14px;
+}
+
+.buy__message--error {
+  background-color: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+.buy__login {
+  font-size: 14px;
+  color: var(--jogo-muted);
+}
+
+.buy__login a {
+  color: var(--jogo-purple);
+  font-weight: var(--font-weight-semibold);
 }
 
 .info__button {

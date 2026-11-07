@@ -14,6 +14,11 @@ function closeMenu() {
 }
 
 const headerAuthLinks = useAccountLinks();
+
+// only logged-in clients have a cart
+const { currentUser } = useCurrentUser();
+const { cart } = useCart();
+const isClient = computed(() => currentUser.value?.role === "client");
 </script>
 
 <template>
@@ -38,6 +43,16 @@ const headerAuthLinks = useAccountLinks();
         class="public-header__search public-header__search--desktop"
         placeholder="Buscar videojuegos, Legos o Trading Cards…"
       />
+
+      <NuxtLink
+        v-if="isClient"
+        to="/carrito"
+        class="public-header__cart"
+        :aria-label="`Carrito, ${cart.itemCount} unidades`"
+      >
+        <i class="fa-solid fa-cart-shopping" aria-hidden="true" />
+        <span>Carrito · {{ cart.itemCount }}</span>
+      </NuxtLink>
 
       <nav
         class="public-header__nav"
@@ -133,6 +148,30 @@ const headerAuthLinks = useAccountLinks();
   flex: 1;
 }
 
+.public-header__cart {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 12px 16px;
+  border-radius: 8px;
+  background-color: var(--jogo-surface);
+  color: var(--jogo-purple);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.public-header__cart:hover,
+.public-header__cart.router-link-exact-active {
+  background-color: #e9e0f6;
+}
+
+.public-header__cart:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .public-header__search--mobile,
 .public-header__menu-button {
   display: none;
@@ -177,6 +216,12 @@ const headerAuthLinks = useAccountLinks();
 
   .public-header__search--mobile {
     margin-inline: 18px;
+  }
+
+  .public-header__cart {
+    margin-left: auto;
+    padding: 8px 10px;
+    font-size: var(--font-size-sm);
   }
 }
 </style>
