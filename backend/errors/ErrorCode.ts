@@ -58,6 +58,13 @@ type OrderErrorCode =
   | "INVALID_ORDER_QUERY_BODY"
   | "UNKNOWN_ORDER";
 
+type CheckoutErrorCode =
+  | "EMPTY_CART"
+  | "UNKNOWN_DELIVERY_DISTRICT"
+  | "INVALID_DELIVERY_CANTON"
+  | "INVALID_DELIVERY_DISTRICT"
+  | "INVALID_DELIVERY_DETAILS";
+
 type CartErrorCode =
   | "INVALID_CART_QUANTITY"
   | "CART_ITEM_NOT_FOUND"
@@ -83,6 +90,7 @@ type ErrorCode =
   | OrderErrorCode
   | ProductQueryErrorCode
   | CategoryErrorCode
-  | CartErrorCode;
+  | CartErrorCode
+  | CheckoutErrorCode;
 
 export type { ErrorCode as default };

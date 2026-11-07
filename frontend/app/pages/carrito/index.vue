@@ -165,16 +165,19 @@ const unavailableNames = computed(() =>
           Total · {{ formatCartPrice(totalColones) }}
         </p>
         <p class="summary__tax">IVA del 13 % incluido</p>
-        <!-- checkout is not built yet, so this stays disabled -->
+        <NuxtLink
+          v-if="!hasUnavailable"
+          to="/finalizar-compra"
+          class="summary__primary"
+        >
+          Continuar compra
+        </NuxtLink>
         <button
+          v-else
           type="button"
           class="summary__primary"
           disabled
-          :title="
-            hasUnavailable
-              ? 'Quita los productos no disponibles'
-              : 'Próximamente'
-          "
+          title="Quita los productos no disponibles"
         >
           Continuar compra
         </button>
@@ -393,8 +396,14 @@ const unavailableNames = computed(() =>
   background-color: var(--jogo-purple);
   color: var(--jogo-white);
   font-weight: var(--font-weight-semibold);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.summary__primary:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
 .summary__secondary {
