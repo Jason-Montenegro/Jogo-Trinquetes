@@ -24,7 +24,7 @@ CartRouter.use(express.json());
 /*
 GET /api/v1/cart
 Returns 200: { items: CartItem[], itemCount, total, taxIncluded, hasUnavailableItems }
-  CartItem: { internalCode, name, image, unitPrice, unitTax, quantity, subtotal, maxQuantity (null = no limit), available }
+  CartItem: { internalCode, name, image, unitPrice, unitTax, quantity, subtotal, maxQuantity (null = no limit), backorderQuantity, available }
   total and taxIncluded only count available items. Money is in USD, like the product prices.
 */
 CartRouter.get("/", getCart);

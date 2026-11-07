@@ -136,6 +136,11 @@ const unavailableNames = computed(() =>
               <p class="item__subtotal">
                 Subtotal: {{ formatCartPrice(item.subtotalColones) }}
               </p>
+              <p v-if="item.backorderQuantity > 0" class="item__backorder">
+                {{ item.backorderQuantity }}
+                {{ item.backorderQuantity === 1 ? "unidad" : "unidades" }}
+                a contrapedido
+              </p>
             </template>
 
             <template v-else>
@@ -335,6 +340,11 @@ const unavailableNames = computed(() =>
 .empty__button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+.item__backorder {
+  font-size: 14px;
+  color: var(--jogo-muted);
 }
 
 .item__subtotal {

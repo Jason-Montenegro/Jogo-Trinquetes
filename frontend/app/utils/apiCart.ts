@@ -11,6 +11,7 @@ export interface ApiCartItem {
   quantity: number;
   subtotal: number;
   maxQuantity: number | null; // null: no limit
+  backorderQuantity: number; // units ordered back to back (contrapedido)
   available: boolean;
 }
 

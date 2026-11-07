@@ -19,6 +19,7 @@ export type CartItemView = {
   quantity: number;
   subtotal: number;
   maxQuantity: number | null; // null: no limit (sold back to back)
+  backorderQuantity: number; // units above the stock on hand, sold back to back
   available: boolean;
 };
 
@@ -46,6 +47,12 @@ const purchasability = async (product: ProductRecord) => {
     : product.availableQuantity;
   const hasUnits = product.allowsBackToBack || product.availableQuantity > 0;
   return { available: listed && hasUnits, maxQuantity };
+};
+
+// units that go past the stock on hand; they are ordered back to back (contrapedido)
+const backorderUnits = (product: ProductRecord, quantity: number): number => {
+  if (!product.allowsBackToBack) return 0;
+  return Math.max(0, quantity - Math.max(0, product.availableQuantity));
 };
 
 const findPurchasableProduct = async (internalCode: string) => {
@@ -88,6 +95,7 @@ const CartService = {
         quantity: row.quantity,
         subtotal: roundCents(view.pricing.price * row.quantity),
         maxQuantity,
+        backorderQuantity: backorderUnits(product, row.quantity),
         available,
       });
     }
