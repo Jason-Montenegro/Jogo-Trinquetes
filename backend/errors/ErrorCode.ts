@@ -58,6 +58,9 @@ type OrderErrorCode =
   | "INVALID_ORDER_QUERY_BODY"
   | "UNKNOWN_ORDER";
 
+type OrderUpdateErrorCode =
+  "ORDER_LOCKED" | "INVALID_ORDER_STATUS" | "INVALID_DELIVERY_DATE";
+
 type CheckoutErrorCode =
   | "EMPTY_CART"
   | "UNKNOWN_DELIVERY_DISTRICT"
@@ -91,6 +94,7 @@ type ErrorCode =
   | ProductQueryErrorCode
   | CategoryErrorCode
   | CartErrorCode
-  | CheckoutErrorCode;
+  | CheckoutErrorCode
+  | OrderUpdateErrorCode;
 
 export type { ErrorCode as default };

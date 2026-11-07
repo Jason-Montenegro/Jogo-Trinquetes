@@ -38,3 +38,18 @@ export function checkoutErrorMessage(error: unknown): string {
   if (code === "UNKNOWN_ORDER") return "No encontramos este pedido.";
   return cartErrorMessage(error);
 }
+
+export interface ApiOrderSummary {
+  trackingNumber: string;
+  status: string;
+  orderDate: string; // YYYY-MM-DD
+  itemCount: number;
+  total: number; // USD, IVA included
+  hasBackorder: boolean;
+}
+
+// 25/11/2026 style
+export function formatOrderDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-");
+  return year && month && day ? `${day}/${month}/${year}` : isoDate;
+}

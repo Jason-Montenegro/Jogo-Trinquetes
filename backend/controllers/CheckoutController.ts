@@ -39,4 +39,12 @@ const getOrder = async (req: Request, res: Response) => {
   }
 };
 
-export { getLocations, placeOrder, getOrder };
+const listOrders = async (req: Request, res: Response) => {
+  try {
+    res.status(200).json(await CheckoutService.listOrders(usernameOf(res)));
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export { getLocations, placeOrder, listOrders, getOrder };

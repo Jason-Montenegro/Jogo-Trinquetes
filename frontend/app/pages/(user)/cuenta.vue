@@ -1,4 +1,8 @@
 <script lang="ts" setup>
+import type { ApiOrderSummary } from "~/utils/apiCheckout";
+import { formatOrderDate } from "~/utils/apiCheckout";
+import { formatCartPrice, toColones } from "~/utils/apiCart";
+
 definePageMeta({
   name: "Mi cuenta",
   middleware: "client",
@@ -12,6 +16,13 @@ const auth = useAuthActions();
 const { data, error } = await useAsyncData("account", () => auth.getAccount());
 
 const account = computed(() => data.value?.account ?? null);
+
+// order summary: the client's orders and their current status
+const api = useApi();
+const { data: orders, error: ordersError } = await useAsyncData(
+  "account-orders",
+  () => api<ApiOrderSummary[]>("/checkout/orders"),
+);
 
 const CATEGORY_LABELS: Record<string, string> = {
   regular: "Cliente regular",
@@ -100,6 +111,41 @@ const legalId = computed(() => {
           </div>
         </section>
       </div>
+
+      <section class="panel orders" aria-labelledby="account-orders-title">
+        <h2 id="account-orders-title" class="panel__title">Mis pedidos</h2>
+
+        <p v-if="ordersError" class="account__error" role="alert">
+          No pudimos cargar tus pedidos.
+        </p>
+        <p v-else-if="!orders?.length" class="orders__empty">
+          Aún no tienes pedidos.
+        </p>
+        <ul v-else class="orders__list">
+          <li v-for="order in orders" :key="order.trackingNumber">
+            <NuxtLink
+              :to="`/compra-confirmada/${encodeURIComponent(order.trackingNumber)}`"
+              class="order"
+            >
+              <div class="order__main">
+                <span class="order__number">{{ order.trackingNumber }}</span>
+                <span class="order__meta">
+                  {{ formatOrderDate(order.orderDate) }} ·
+                  {{ order.itemCount }}
+                  {{ order.itemCount === 1 ? "unidad" : "unidades" }}
+                  <template v-if="order.hasBackorder"
+                    >· incluye contrapedido</template
+                  >
+                </span>
+              </div>
+              <span class="order__total">
+                {{ formatCartPrice(toColones(order.total)) }}
+              </span>
+              <span class="order__status">{{ order.status }}</span>
+            </NuxtLink>
+          </li>
+        </ul>
+      </section>
     </template>
 
     <div class="actions">
@@ -163,6 +209,64 @@ const legalId = computed(() => {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   color: var(--jogo-purple);
+}
+
+.orders__empty {
+  font-size: 14px;
+  color: var(--jogo-muted);
+}
+
+.orders__list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.order {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--jogo-border);
+  color: var(--jogo-text);
+  text-decoration: none;
+}
+
+.order:hover .order__number {
+  text-decoration: underline;
+}
+
+.order__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.order__number {
+  font-weight: var(--font-weight-semibold);
+}
+
+.order__meta {
+  font-size: 13px;
+  color: var(--jogo-muted);
+}
+
+.order__total {
+  font-weight: var(--font-weight-semibold);
+  color: var(--jogo-purple);
+  white-space: nowrap;
+}
+
+.order__status {
+  padding: 6px 12px;
+  background-color: var(--jogo-lavender);
+  border-radius: 16px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--jogo-purple);
+  white-space: nowrap;
 }
 
 .account__panels {
