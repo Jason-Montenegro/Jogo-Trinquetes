@@ -42,6 +42,25 @@ watch(
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,
 );
+const deleteDialog = ref<{ open: (product: AdminProduct) => void } | null>(
+  null,
+);
+const deleteError = ref("");
+
+// products with orders can only be deactivated, so the delete action is hidden for them
+const api = useApi();
+const { data: productOrders } = await useAsyncData(
+  () => `product-orders-${route.params.id}`,
+  () =>
+    api<unknown[]>(
+      `/orders/all/${encodeURIComponent(String(route.params.id))}`,
+    ).catch(() => null),
+);
+const hasOrders = computed(() => (productOrders.value?.length ?? 0) > 0);
+
+async function onDeleted() {
+  await navigateTo("/admin/products");
+}
 const stockDialog = ref<{ open: (product: AdminProduct) => void } | null>(null);
 
 const title = computed(() =>
@@ -209,6 +228,13 @@ const summary = computed(() =>
         </p>
       </section>
 
+      <p v-if="hasOrders" class="orders-note">
+        Este producto tiene pedidos. Solo se puede desactivar.
+      </p>
+      <p v-if="deleteError" class="delete-error" role="alert">
+        {{ deleteError }}
+      </p>
+
       <div class="actions">
         <NuxtLink
           :to="`/admin/products/${product.id}/edit`"
@@ -232,15 +258,44 @@ const summary = computed(() =>
         >
           Reactivar producto
         </button>
+        <button
+          v-if="!hasOrders"
+          type="button"
+          class="actions__secondary"
+          @click="deleteDialog?.open(product)"
+        >
+          Eliminar producto
+        </button>
       </div>
     </template>
 
     <AdminProductsDeactivateDialog ref="deactivateDialog" />
+    <AdminProductsDeleteDialog
+      ref="deleteDialog"
+      @deleted="onDeleted"
+      @failed="deleteError = $event"
+    />
     <AdminProductsStockDialog ref="stockDialog" />
   </div>
 </template>
 
 <style scoped>
+.orders-note {
+  padding: var(--space-3);
+  background-color: var(--jogo-surface);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  color: var(--jogo-muted);
+}
+
+.delete-error {
+  padding: var(--space-3);
+  background-color: var(--color-danger-subtle);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  color: var(--color-danger);
+}
+
 .product-detail {
   display: flex;
   flex-direction: column;
