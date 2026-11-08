@@ -9,6 +9,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   submit: [input: AdminProductInput, files: Map<string, File>];
+  editStock: [];
 }>();
 
 const products = useAdminProducts();
@@ -120,7 +121,7 @@ function validate() {
     found.sku = "Ya existe un producto con este SKU.";
   if (!form.name.trim()) found.name = REQUIRED;
   if (!form.category) found.category = "Selecciona una categoría.";
-  if (!/^\d+$/.test(form.stock.trim()))
+  if (!props.product && !/^\d+$/.test(form.stock.trim()))
     found.stock = "Ingresa un número entero, mayor o igual a 0.";
   if (Number.isNaN(parseDecimal(form.cost))) found.cost = INVALID_NUMBER;
 
@@ -221,7 +222,21 @@ async function onSubmit() {
         />
       </div>
       <div class="product-form__row">
+        <div v-if="product" class="product-form__stock">
+          <AdminFormReadonlyField
+            label="Existencias"
+            :value="`${product.stock} unidades`"
+          />
+          <button
+            type="button"
+            class="product-form__button product-form__stock-button"
+            @click="emit('editStock')"
+          >
+            Actualizar existencias
+          </button>
+        </div>
         <AdminFormTextField
+          v-else
           v-model="form.stock"
           :error="errors.stock"
           label="Existencias"
@@ -449,6 +464,22 @@ async function onSubmit() {
   width: 220px;
 }
 
+.product-form__stock {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.product-form__stock > :first-child {
+  flex: 1;
+}
+
+.product-form__stock-button {
+  flex: none;
+  padding: 14px var(--space-4);
+}
+
 .product-form__button--primary {
   width: 240px;
   background-color: var(--jogo-purple);
@@ -480,8 +511,10 @@ async function onSubmit() {
     width: 100%;
   }
 
-  .product-form__actions {
+  .product-form__actions,
+  .product-form__stock {
     flex-direction: column;
+    align-items: stretch;
   }
 }
 </style>

@@ -101,10 +101,21 @@ export function useAdminProductActions() {
     return fetchOne(id);
   }
 
+  async function recordStock(id: string, body: ApiStockUpdateBody) {
+    const res = await api<ApiStockUpdateResponse>(
+      `/admin/products/${id}/stock`,
+      { method: "POST", body },
+    );
+    const product = products.value.find((p) => p.id === id);
+    if (product) replace({ ...product, stock: res.availableQuantity });
+    return res;
+  }
+
   return {
     fetchOne,
     create,
     update,
+    recordStock,
     deactivate: (id: string) => setActive(id, false),
     reactivate: (id: string) => setActive(id, true),
   };

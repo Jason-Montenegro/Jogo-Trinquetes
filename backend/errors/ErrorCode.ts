@@ -58,6 +58,14 @@ type OrderErrorCode =
   | "INVALID_ORDER_QUERY_BODY"
   | "UNKNOWN_ORDER";
 
+type StockErrorCode =
+  | "INVALID_STOCK_OPERATION"
+  | "INVALID_STOCK_QUANTITY"
+  | "INVALID_STOCK_DATE"
+  | "INSUFFICIENT_STOCK"
+  | "STOCK_LIMIT_EXCEEDED"
+  | "AVAILABLE_QUANTITY_READ_ONLY";
+
 type OrderUpdateErrorCode =
   "ORDER_LOCKED" | "INVALID_ORDER_STATUS" | "INVALID_DELIVERY_DATE";
 
@@ -93,6 +101,7 @@ type ErrorCode =
   | OrderErrorCode
   | ProductQueryErrorCode
   | CategoryErrorCode
+  | StockErrorCode
   | CartErrorCode
   | CheckoutErrorCode
   | OrderUpdateErrorCode;

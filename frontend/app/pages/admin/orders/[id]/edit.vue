@@ -45,9 +45,11 @@ const detailRoute = computed(() => ({
 }));
 
 async function save() {
-  const date = deliveryDate.value.trim();
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    error.value = "Usa el formato AAAA-MM-DD.";
+  // the date picker gives YYYY-MM-DD, or "" when empty
+  const date = deliveryDate.value;
+  if (date && order.value && date < order.value.orderDate) {
+    error.value =
+      "La fecha de entrega no puede ser anterior a la fecha del pedido.";
     return;
   }
 
@@ -92,8 +94,8 @@ function orderUpdateErrorMessage(failure: unknown): string {
       <AdminFormTextField
         v-model="deliveryDate"
         label="Fecha de entrega"
-        placeholder="AAAA-MM-DD"
-        inputmode="numeric"
+        type="date"
+        :min="order.orderDate"
         :error="error"
       />
       <p class="closing-notice">

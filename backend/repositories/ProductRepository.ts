@@ -22,6 +22,7 @@ import {
   pedido,
   detallePedido,
   productoEliminado,
+  actualizacionStock,
 } from "../db/schema.ts";
 import { type ProductRecord } from "../models/Product.ts";
 import { type CategoryPercentages } from "../models/Category.ts";
@@ -33,6 +34,7 @@ import {
   UnknownCategoryError,
 } from "../errors/CategoryErrors.ts";
 import { UnknownProductError } from "../errors/ProductQueryErrors.ts";
+import { AvailableQuantityReadOnlyError } from "../errors/StockErrors.ts";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -56,7 +58,8 @@ const COLUMN_BY_ATTRIBUTE = {
   name: "nombre",
   description: "descripcion",
   itemCost: "costoItem",
-  availableQuantity: "cantidadDisponible",
+  // availableQuantity is left out: stock changes only through StockRepository,
+  // which keeps a record of every change
   stockThreshold: "umbralStock",
   allowsBackToBack: "permiteContraPedido",
   active: "activo",
@@ -321,6 +324,13 @@ const ProductRepository = {
         .where(eq(producto.codigoInterno, code))
         .for("update");
       if (!existing) throw new UnknownProductError(code);
+      // the edit form still sends the stock it shows, so the same value is
+      // accepted and ignored; a different one needs a stock update
+      if (
+        productData.availableQuantity !== null &&
+        productData.availableQuantity !== existing.cantidadDisponible
+      )
+        throw new AvailableQuantityReadOnlyError(code);
       // an inactive category cannot receive products; the ones already in it
       // can still be edited and (de)activated, they stay hidden from the store
       if (productData.category !== null) {
@@ -391,16 +401,25 @@ const ProductRepository = {
         .from(imagenProducto)
         .where(eq(imagenProducto.codigoInterno, code))
         .for("update");
-      await tx.insert(productoEliminado).values({
-        ...product,
-        categorias: categories.map((category) => category.nombreCategoria),
-        imagenes: images.map((image) => ({
-          url: image.url,
-          altText: image.altText,
-          isPrimary: image.esPrincipal,
-        })),
-        eliminadoPor: deletedBy,
-      });
+      const [archive] = await tx
+        .insert(productoEliminado)
+        .values({
+          ...product,
+          categorias: categories.map((category) => category.nombreCategoria),
+          imagenes: images.map((image) => ({
+            url: image.url,
+            altText: image.altText,
+            isPrimary: image.esPrincipal,
+          })),
+          eliminadoPor: deletedBy,
+        })
+        .returning({ id: productoEliminado.id });
+      // the stock history moves to the archive; deleting the product then
+      // empties codigo_interno through ON DELETE SET NULL
+      await tx
+        .update(actualizacionStock)
+        .set({ idProductoEliminado: archive!.id })
+        .where(eq(actualizacionStock.codigoInterno, code));
       await tx.delete(producto).where(eq(producto.codigoInterno, code));
       return "deleted";
     });

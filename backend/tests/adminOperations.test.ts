@@ -8,6 +8,11 @@ import cookieParser from "cookie-parser";
 import postgres from "postgres";
 import { type Order } from "../models/Order.ts";
 import { type AdminProductView, type Page } from "../models/Product.ts";
+import {
+  todayInCostaRica,
+  type StockHistory,
+  type StockUpdateRecord,
+} from "../models/StockUpdate.ts";
 import type {
   AdminCategoryView,
   PublicCategoryView,
@@ -95,7 +100,7 @@ after(async () => {
 
 beforeEach(async () => {
   await sql.unsafe(
-    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, promocion, producto_eliminado RESTART IDENTITY CASCADE`,
+    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, promocion, producto_eliminado, actualizacion_stock RESTART IDENTITY CASCADE`,
   );
   await sql`INSERT INTO usuario VALUES ('testadmin', 'admin@example.invalid', 'unused'), ('testclient', 'client@example.invalid', 'unused')`;
   await sql`INSERT INTO administrador VALUES ('testadmin')`;
@@ -159,6 +164,8 @@ test("new endpoints require a session and an administrator", async () => {
     ["/orders", "GET"],
     ["/admin/products/DELETE-001/permanent", "DELETE"],
     ["/admin/categories/Games/deactivate", "PATCH"],
+    ["/admin/products/GAM-001/stock", "GET"],
+    ["/admin/products/GAM-001/stock", "POST"],
   ]) {
     const anonymous = await request(path!, method!, "");
     assert.equal(anonymous.status, 401);
@@ -483,4 +490,157 @@ test("an error after archiving rolls back both archive and deletion", async () =
       `DROP TRIGGER fail_product_delete ON producto; DROP FUNCTION fail_product_delete()`,
     );
   }
+});
+
+type StockResult = { update: StockUpdateRecord; availableQuantity: number };
+
+const stockOf = async (code: string) =>
+  (
+    await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = ${code}`
+  )[0]!.cantidad_disponible as number;
+
+test("stock updates change the stock and record who made them", async () => {
+  const added = await request<StockResult>(
+    "/admin/products/GAM-001/stock",
+    "POST",
+    adminCookie,
+    { operation: "add", quantity: 6, date: "2026-11-01" },
+  );
+  assert.equal(added.status, 201);
+  assert.equal(added.body.availableQuantity, 10);
+  assert.equal(added.body.update.operation, "add");
+  assert.equal(added.body.update.quantity, 6);
+  assert.equal(added.body.update.date, "2026-11-01");
+  assert.equal(added.body.update.recordedBy, "testadmin");
+  const removed = await request<StockResult>(
+    "/admin/products/GAM-001/stock",
+    "POST",
+    adminCookie,
+    { operation: "remove", quantity: 3, date: todayInCostaRica() },
+  );
+  assert.equal(removed.status, 201);
+  assert.equal(removed.body.availableQuantity, 7);
+  assert.equal(await stockOf("GAM-001"), 7);
+  assert.equal(
+    (
+      await sql`SELECT operacion, registrado_por FROM actualizacion_stock ORDER BY id`
+    )
+      .map((row) => `${row.operacion}:${row.registrado_por}`)
+      .join(","),
+    "Entrada:testadmin,Salida:testadmin",
+  );
+});
+
+test("stock cannot go below zero", async () => {
+  const result = await request(
+    "/admin/products/GAM-001/stock",
+    "POST",
+    adminCookie,
+    { operation: "remove", quantity: 5, date: "2026-11-01" },
+  );
+  assert.equal(result.status, 409);
+  assert.equal(result.body.error.code, "INSUFFICIENT_STOCK");
+  assert.equal(await stockOf("GAM-001"), 4);
+  assert.equal(
+    (await sql`SELECT count(*)::int AS total FROM actualizacion_stock`)[0]!
+      .total,
+    0,
+  );
+});
+
+test("stock updates validate every field", async () => {
+  const result = await request<{
+    error: { code: string; errors: { code: string }[] };
+  }>("/admin/products/GAM-001/stock", "POST", adminCookie, {
+    operation: "steal",
+    quantity: 0,
+    date: "2026-02-30",
+  });
+  assert.equal(result.status, 400);
+  assert.deepEqual(
+    result.body.error.errors.map((error) => error.code),
+    ["INVALID_STOCK_OPERATION", "INVALID_STOCK_QUANTITY", "INVALID_STOCK_DATE"],
+  );
+  const future = await request<{
+    error: { code: string; errors: { code: string }[] };
+  }>("/admin/products/GAM-001/stock", "POST", adminCookie, {
+    operation: "add",
+    quantity: 1.5,
+    date: "2999-01-01",
+  });
+  assert.deepEqual(
+    future.body.error.errors.map((error) => error.code),
+    ["INVALID_STOCK_QUANTITY", "INVALID_STOCK_DATE"],
+  );
+  assert.equal(
+    (
+      await request("/admin/products/MISSING/stock", "POST", adminCookie, {
+        operation: "add",
+        quantity: 1,
+        date: "2026-11-01",
+      })
+    ).status,
+    404,
+  );
+});
+
+test("stock history lists updates newest first with totals", async () => {
+  for (const [operation, quantity, date] of [
+    ["add", 10, "2026-10-01"],
+    ["remove", 2, "2026-10-15"],
+    ["add", 1, "2026-10-15"],
+  ] as const)
+    await request("/admin/products/GAM-001/stock", "POST", adminCookie, {
+      operation,
+      quantity,
+      date,
+    });
+  const history = await request<StockHistory>("/admin/products/GAM-001/stock");
+  assert.equal(history.status, 200);
+  assert.equal(history.body.availableQuantity, 13);
+  assert.equal(history.body.totalAdded, 11);
+  assert.equal(history.body.totalRemoved, 2);
+  assert.deepEqual(
+    history.body.updates.map((update) => [update.date, update.operation]),
+    [
+      ["2026-10-15", "add"],
+      ["2026-10-15", "remove"],
+      ["2026-10-01", "add"],
+    ],
+  );
+  assert.equal((await request("/admin/products/MISSING/stock")).status, 404);
+});
+
+test("product edits accept the current stock but never change it", async () => {
+  const same = await request<AdminProductView>(
+    "/admin/products/GAM-001",
+    "PUT",
+    adminCookie,
+    { availableQuantity: 4, description: "Same stock" },
+  );
+  assert.equal(same.status, 200);
+  assert.equal(same.body.description, "Same stock");
+  const changed = await request("/admin/products/GAM-001", "PUT", adminCookie, {
+    availableQuantity: 50,
+    description: "More stock",
+  });
+  assert.equal(changed.status, 409);
+  assert.equal(changed.body.error.code, "AVAILABLE_QUANTITY_READ_ONLY");
+  assert.equal(await stockOf("GAM-001"), 4);
+});
+
+test("permanent deletion moves the stock history to the archive", async () => {
+  await request("/admin/products/DELETE-001/stock", "POST", adminCookie, {
+    operation: "add",
+    quantity: 2,
+    date: "2026-11-01",
+  });
+  assert.equal(
+    (await request("/admin/products/DELETE-001/permanent", "DELETE")).status,
+    200,
+  );
+  const [row] =
+    await sql`SELECT s.codigo_interno, e.codigo_interno AS archived FROM actualizacion_stock s JOIN producto_eliminado e ON e.id = s.id_producto_eliminado`;
+  assert.equal(row!.codigo_interno, null);
+  assert.equal(row!.archived, "DELETE-001");
 });
