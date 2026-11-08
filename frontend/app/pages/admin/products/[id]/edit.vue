@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { AdminProductInput } from "~/data/adminProducts";
+import type { AdminProduct, AdminProductInput } from "~/data/adminProducts";
 
 definePageMeta({
   layout: "admin",
@@ -17,15 +17,19 @@ await Promise.all([
 const { update } = useAdminProductActions();
 const error = ref("");
 
-const product = products.value.find((p) => p.id === route.params.id);
+const product = computed(() =>
+  products.value.find((p) => p.id === route.params.id),
+);
+const stockDialog = ref<{ open: (product: AdminProduct) => void } | null>(null);
 
 async function updateProduct(
   input: AdminProductInput,
   files: Map<string, File>,
 ) {
+  if (!product.value) return;
   error.value = "";
   try {
-    await update(product!.id, input, files, product!.images ?? []);
+    await update(product.value.id, input, files, product.value.images ?? []);
     await navigateTo("/admin/products");
   } catch (e) {
     error.value = apiErrorMessage(e);
@@ -40,6 +44,7 @@ async function updateProduct(
       v-if="product"
       :product="product"
       @submit="updateProduct"
+      @edit-stock="product && stockDialog?.open(product)"
     />
     <div v-else class="product-not-found">
       <NuxtLink to="/admin/products" class="product-not-found__back">
@@ -47,6 +52,7 @@ async function updateProduct(
       </NuxtLink>
       <p>No encontramos este producto.</p>
     </div>
+    <AdminProductsStockDialog ref="stockDialog" />
   </div>
 </template>
 

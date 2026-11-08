@@ -57,8 +57,6 @@ export function fromApiProduct(api: ApiProduct): AdminProduct {
   };
 }
 
-// On create the backend also needs stockThreshold, which the form does not
-// have yet; updates leave it untouched.
 export function toApiBody(input: AdminProductInput, creating: boolean) {
   return {
     externalCode: input.sku,
@@ -66,9 +64,8 @@ export function toApiBody(input: AdminProductInput, creating: boolean) {
     name: input.name,
     description: input.description ?? "",
     itemCost: input.cost ?? 0,
-    availableQuantity: input.stock,
     allowsBackToBack: input.allowsBackToBack ?? false,
-    ...(creating ? { stockThreshold: 0 } : {}),
+    ...(creating ? { availableQuantity: input.stock, stockThreshold: 0 } : {}),
   };
 }
 

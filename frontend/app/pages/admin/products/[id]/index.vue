@@ -42,6 +42,7 @@ watch(
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,
 );
+const stockDialog = ref<{ open: (product: AdminProduct) => void } | null>(null);
 
 const title = computed(() =>
   product.value?.platform
@@ -159,7 +160,16 @@ const summary = computed(() =>
             </div>
             <div class="info__field">
               <dt>Existencias</dt>
-              <dd>{{ product.stock }} unidades</dd>
+              <dd class="info__stock">
+                {{ product.stock }} unidades
+                <button
+                  type="button"
+                  class="info__stock-button"
+                  @click="stockDialog?.open(product)"
+                >
+                  Actualizar existencias
+                </button>
+              </dd>
             </div>
             <div class="info__field">
               <dt>Contra pedido</dt>
@@ -226,6 +236,7 @@ const summary = computed(() =>
     </template>
 
     <AdminProductsDeactivateDialog ref="deactivateDialog" />
+    <AdminProductsStockDialog ref="stockDialog" />
   </div>
 </template>
 
@@ -366,6 +377,29 @@ button:focus-visible {
 .info__field dd {
   font-weight: var(--font-weight-medium);
   color: var(--jogo-text);
+}
+
+.info__stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.info__stock-button {
+  padding: 6px var(--space-3);
+  background-color: var(--jogo-white);
+  border: 1px solid var(--jogo-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--jogo-purple);
+  cursor: pointer;
+}
+
+.info__stock-button:hover {
+  background-color: var(--jogo-lavender);
 }
 
 .info__description {

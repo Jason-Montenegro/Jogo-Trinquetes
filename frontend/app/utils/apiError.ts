@@ -7,6 +7,19 @@ export function apiErrorMessage(error: unknown): string {
   return "No se pudo guardar el producto. Intenta de nuevo.";
 }
 
+export function stockErrorMessage(error: unknown): string {
+  const code = (error as { data?: ApiAuthError } | undefined)?.data?.error
+    ?.code;
+  if (code === "INSUFFICIENT_STOCK")
+    return "No hay suficientes existencias para esta salida.";
+  if (code === "STOCK_LIMIT_EXCEEDED")
+    return "Las existencias superarían el máximo permitido.";
+  if (code === "UNKNOWN_PRODUCT") return "Este producto ya no existe.";
+  if (code === "VALIDATION_FAILED")
+    return "Datos inválidos: revisa la operación, la cantidad y la fecha.";
+  return "No se pudo registrar la actualización. Intenta de nuevo.";
+}
+
 export function categoryErrorMessage(error: unknown): string {
   const code = (error as { data?: ApiAuthError } | undefined)?.data?.error
     ?.code;
