@@ -58,6 +58,19 @@ type OrderErrorCode =
   | "INVALID_ORDER_QUERY_BODY"
   | "UNKNOWN_ORDER";
 
+type CheckoutErrorCode =
+  | "EMPTY_CART"
+  | "UNKNOWN_DELIVERY_DISTRICT"
+  | "INVALID_DELIVERY_CANTON"
+  | "INVALID_DELIVERY_DISTRICT"
+  | "INVALID_DELIVERY_DETAILS";
+
+type CartErrorCode =
+  | "INVALID_CART_QUANTITY"
+  | "CART_ITEM_NOT_FOUND"
+  | "PRODUCT_UNAVAILABLE"
+  | "INSUFFICIENT_STOCK";
+
 type GeneralErrorCode =
   | "VALIDATION_FAILED"
   | "MALFORMED_JSON"
@@ -76,6 +89,8 @@ type ErrorCode =
   | AuthErrorCode
   | OrderErrorCode
   | ProductQueryErrorCode
-  | CategoryErrorCode;
+  | CategoryErrorCode
+  | CartErrorCode
+  | CheckoutErrorCode;
 
 export type { ErrorCode as default };
