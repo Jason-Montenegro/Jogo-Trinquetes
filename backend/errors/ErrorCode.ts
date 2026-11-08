@@ -58,6 +58,14 @@ type OrderErrorCode =
   | "INVALID_ORDER_QUERY_BODY"
   | "UNKNOWN_ORDER";
 
+type StockErrorCode =
+  | "INVALID_STOCK_OPERATION"
+  | "INVALID_STOCK_QUANTITY"
+  | "INVALID_STOCK_DATE"
+  | "INSUFFICIENT_STOCK"
+  | "STOCK_LIMIT_EXCEEDED"
+  | "AVAILABLE_QUANTITY_READ_ONLY";
+
 type GeneralErrorCode =
   | "VALIDATION_FAILED"
   | "MALFORMED_JSON"
@@ -76,6 +84,7 @@ type ErrorCode =
   | AuthErrorCode
   | OrderErrorCode
   | ProductQueryErrorCode
-  | CategoryErrorCode;
+  | CategoryErrorCode
+  | StockErrorCode;
 
 export type { ErrorCode as default };

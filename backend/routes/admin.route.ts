@@ -13,6 +13,10 @@ import {
 } from "../controllers/ProductsController.ts";
 import { addImage, deleteImage } from "../controllers/ImagesController.ts";
 import {
+  getStockHistory,
+  recordStockUpdate,
+} from "../controllers/StockController.ts";
+import {
   activateCategory,
   createCategory,
   deactivateCategory,
@@ -118,6 +122,8 @@ Receives (JSON body): any field from the create body, plus active (boolean). Sam
 - at least one field is required, an empty body is 400 with NO_FIELDS_TO_UPDATE in errors
 - null is not allowed to clear a value, it returns 400 with that field's code in errors
 - internalCode cannot change, the :id in the URL is the code
+- availableQuantity cannot change here: stock changes through POST /api/v1/admin/products/:id/stock,
+  which records who changed it. Sending the current value is accepted and ignored.
 
 Returns 200: AdminProductView
 Errors: 400 VALIDATION_FAILED, errors has the same codes as create, plus INVALID_PRODUCT_ACTIVE,
@@ -125,10 +131,10 @@ Errors: 400 VALIDATION_FAILED, errors has the same codes as create, plus INVALID
         404 UNKNOWN_PRODUCT if the product does not exist.
         409 CATEGORY_INACTIVE when moving the product to an inactive category. Products already in an
             inactive category can still be edited and (de)activated; they stay hidden from the store.
+        409 AVAILABLE_QUANTITY_READ_ONLY if availableQuantity differs from the current stock.
 Side effects: updates the product row. Setting category replaces the old one and copies its percentages
               (sending the same category also copies them again).
               Sending active: true reactivates a deactivated product.
-              availableQuantity is the only stock update path (there is no stock endpoint).
 */
 AdminRouter.put("/products/:id", updateProduct);
 
@@ -158,6 +164,52 @@ are kept and move to its archive (actualizacion_stock.id_producto_eliminado).
 The existing DELETE above still only deactivates a product.
 */
 AdminRouter.delete("/products/:id/permanent", deleteProduct);
+
+/*
+GET /api/v1/admin/products/:id/stock
+
+Stock history of a product, for its stock summary.
+
+Receives: id in the URL path (internalCode).
+Returns 200:
+{
+  internalCode: string,
+  availableQuantity: number, // current stock
+  totalAdded: number, // sum of every "add" update
+  totalRemoved: number, // sum of every "remove" update
+  updates: StockUpdate[] // newest first: by date, then by registration order
+}
+StockUpdate: { id, operation: "add" | "remove", quantity, date: "YYYY-MM-DD", recordedAt, recordedBy }
+- products created before stock updates existed start with stock but no updates, so
+  availableQuantity can differ from totalAdded - totalRemoved
+Errors: 400 VALIDATION_FAILED with INVALID_PRODUCT_INTERNAL_CODE for a malformed :id.
+        404 UNKNOWN_PRODUCT if the product does not exist.
+Side effects: none (read only).
+*/
+AdminRouter.get("/products/:id/stock", getStockHistory);
+
+/*
+POST /api/v1/admin/products/:id/stock
+
+Adds or removes stock, like a deposit or a withdrawal. The only way to change the stock of a product.
+
+Receives (JSON body):
+{
+  operation: "add" | "remove", // required
+  quantity: integer, // required, 1 to 2,147,483,647, always positive
+  date: string, // required, "YYYY-MM-DD", when the stock moved; today or earlier (Costa Rica time)
+}
+Returns 201: { update: StockUpdate, availableQuantity } // the stock after the update
+Errors: 400 VALIDATION_FAILED, errors has INVALID_STOCK_OPERATION, INVALID_STOCK_QUANTITY,
+            INVALID_STOCK_DATE, and INVALID_PRODUCT_INTERNAL_CODE for a malformed :id.
+        404 UNKNOWN_PRODUCT if the product does not exist.
+        409 INSUFFICIENT_STOCK if a removal is larger than the current stock.
+        409 STOCK_LIMIT_EXCEEDED if an addition goes over 2,147,483,647 units.
+Side effects: stores the update with the session admin and the current time, and changes the
+              product's availableQuantity, both in one transaction. Updates are permanent: they
+              cannot be edited or deleted, so a mistake is fixed with an opposite update.
+*/
+AdminRouter.post("/products/:id/stock", recordStockUpdate);
 
 /*
 POST /api/v1/admin/products/:id/images

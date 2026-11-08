@@ -34,6 +34,7 @@ import {
   UnknownCategoryError,
 } from "../errors/CategoryErrors.ts";
 import { UnknownProductError } from "../errors/ProductQueryErrors.ts";
+import { AvailableQuantityReadOnlyError } from "../errors/StockErrors.ts";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -57,7 +58,8 @@ const COLUMN_BY_ATTRIBUTE = {
   name: "nombre",
   description: "descripcion",
   itemCost: "costoItem",
-  availableQuantity: "cantidadDisponible",
+  // availableQuantity is left out: stock changes only through StockRepository,
+  // which keeps a record of every change
   stockThreshold: "umbralStock",
   allowsBackToBack: "permiteContraPedido",
   active: "activo",
@@ -322,6 +324,13 @@ const ProductRepository = {
         .where(eq(producto.codigoInterno, code))
         .for("update");
       if (!existing) throw new UnknownProductError(code);
+      // the edit form still sends the stock it shows, so the same value is
+      // accepted and ignored; a different one needs a stock update
+      if (
+        productData.availableQuantity !== null &&
+        productData.availableQuantity !== existing.cantidadDisponible
+      )
+        throw new AvailableQuantityReadOnlyError(code);
       // an inactive category cannot receive products; the ones already in it
       // can still be edited and (de)activated, they stay hidden from the store
       if (productData.category !== null) {
