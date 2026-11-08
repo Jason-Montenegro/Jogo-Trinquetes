@@ -154,13 +154,15 @@ AdminRouter.delete("/products/:id", deactivateProduct);
 /*
 DELETE /api/v1/admin/products/:id/permanent
 
-Permanently removes a product without orders and archives its data, categories
-and image metadata. Stored image files remain available to the history.
+Permanently removes a product and archives its data, categories and image
+metadata. Stored image files remain available to the history.
 Returns 200: { message: "Product deleted successfully", internalCode }
-Errors: 400 VALIDATION_FAILED for an invalid code, 404 UNKNOWN_PRODUCT,
-        409 PRODUCT_HAS_ORDERS (deactivate the product instead).
-The archive and deletion run in one transaction. The stock updates of the product
-are kept and move to its archive (actualizacion_stock.id_producto_eliminado).
+Errors: 400 VALIDATION_FAILED for an invalid code, 404 UNKNOWN_PRODUCT.
+The archive and deletion run in one transaction:
+- its stock updates and order lines are kept and move to its archive
+  (actualizacion_stock.id_producto_eliminado, detalle_pedido.id_producto_eliminado);
+  orders still show the product, read from the archive, with their original prices
+- it is removed from every cart
 The existing DELETE above still only deactivates a product.
 */
 AdminRouter.delete("/products/:id/permanent", deleteProduct);

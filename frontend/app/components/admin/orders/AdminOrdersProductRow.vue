@@ -11,6 +11,9 @@ defineProps<{
     <img class="product-row__image" :src="item.image" :alt="item.name" />
     <div class="product-row__info">
       <p class="product-row__name">{{ item.name }}</p>
+      <p v-if="item.productDeleted" class="product-row__deleted">
+        Producto eliminado
+      </p>
       <p class="product-row__quantity">
         {{ item.quantity }} {{ item.quantity === 1 ? "unidad" : "unidades" }}
       </p>
@@ -47,6 +50,16 @@ defineProps<{
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   color: var(--jogo-text);
+}
+
+.product-row__deleted {
+  align-self: flex-start;
+  padding: 0 var(--space-2);
+  background-color: var(--jogo-surface);
+  border: 1px solid var(--jogo-border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--jogo-muted);
 }
 
 .product-row__quantity {

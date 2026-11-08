@@ -25,6 +25,7 @@ export type OrderItem = {
   quantity: number;
   unitPrice: number;
   allowsBackToBack: boolean; // means "contrapedido"
+  productDeleted: boolean; // the product was permanently deleted after the order
 };
 
 export type ShoppingCart = {

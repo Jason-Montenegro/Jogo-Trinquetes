@@ -50,6 +50,13 @@
       "when": 1794094226855,
       "tag": "0007_actualizacion_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794158783611,
+      "tag": "0008_detalle_pedido_eliminado",
+      "breakpoints": true
     }
   ]
 }

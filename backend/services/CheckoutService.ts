@@ -58,12 +58,17 @@ const CheckoutService = {
 
     const items = await Promise.all(
       stored.lines.map(async (line) => {
-        const product = await ProductRepository.findById(line.internalCode);
+        // a deleted product's code may belong to a newer product, so archived
+        // lines never look the product up
+        const product = line.archived
+          ? null
+          : await ProductRepository.findById(line.internalCode);
         const view = product ? toPublicProductView(product) : null;
         return {
           internalCode: line.internalCode,
-          name: product?.name ?? line.internalCode,
-          image: view?.primaryImage?.url ?? null,
+          name: line.archived?.name ?? product?.name ?? line.internalCode,
+          image: line.archived?.image ?? view?.primaryImage?.url ?? null,
+          productDeleted: line.archived !== null,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           subtotal: roundCents(line.unitPrice * line.quantity),

@@ -20,8 +20,6 @@ const productLabel = computed(() =>
 function deleteErrorMessage(failure: unknown): string {
   const code = (failure as { data?: { error?: { code?: string } } } | undefined)
     ?.data?.error?.code;
-  if (code === "PRODUCT_HAS_ORDERS")
-    return "Este producto tiene pedidos, así que no se puede eliminar. Desactívalo en su lugar.";
   if (code === "UNKNOWN_PRODUCT") return "Este producto ya no existe.";
   return "No se pudo eliminar el producto. Intenta de nuevo.";
 }
@@ -49,8 +47,12 @@ defineExpose({ open });
   >
     <p>{{ productLabel }}</p>
     <p>
-      Se eliminará del sistema. Su información se guarda en el historial de
-      productos eliminados.
+      Se eliminará del sistema y de los carritos de los clientes. Su información
+      se guarda en el historial de productos eliminados.
+    </p>
+    <p>
+      Los pedidos que lo incluyen se conservan con el nombre y el precio con que
+      se vendió.
     </p>
   </AdminConfirmDialog>
 </template>

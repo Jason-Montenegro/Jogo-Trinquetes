@@ -47,17 +47,6 @@ const deleteDialog = ref<{ open: (product: AdminProduct) => void } | null>(
 );
 const deleteError = ref("");
 
-// products with orders can only be deactivated, so the delete action is hidden for them
-const api = useApi();
-const { data: productOrders } = await useAsyncData(
-  () => `product-orders-${route.params.id}`,
-  () =>
-    api<unknown[]>(
-      `/orders/all/${encodeURIComponent(String(route.params.id))}`,
-    ).catch(() => null),
-);
-const hasOrders = computed(() => (productOrders.value?.length ?? 0) > 0);
-
 async function onDeleted() {
   await navigateTo("/admin/products");
 }
@@ -228,9 +217,6 @@ const summary = computed(() =>
         </p>
       </section>
 
-      <p v-if="hasOrders" class="orders-note">
-        Este producto tiene pedidos. Solo se puede desactivar.
-      </p>
       <p v-if="deleteError" class="delete-error" role="alert">
         {{ deleteError }}
       </p>
@@ -259,7 +245,6 @@ const summary = computed(() =>
           Reactivar producto
         </button>
         <button
-          v-if="!hasOrders"
           type="button"
           class="actions__secondary"
           @click="deleteDialog?.open(product)"
@@ -280,14 +265,6 @@ const summary = computed(() =>
 </template>
 
 <style scoped>
-.orders-note {
-  padding: var(--space-3);
-  background-color: var(--jogo-surface);
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  color: var(--jogo-muted);
-}
-
 .delete-error {
   padding: var(--space-3);
   background-color: var(--color-danger-subtle);

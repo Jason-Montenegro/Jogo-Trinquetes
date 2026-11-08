@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, like } from "drizzle-orm";
 
 import { db } from "../db/index.ts";
+import { findOrderLines, type ArchivedLineProduct } from "./OrderLines.ts";
 import {
   categoria,
   clasifica,
@@ -45,6 +46,7 @@ export type StoredOrder = {
   delivery: DeliveryAddress;
   lines: {
     internalCode: string;
+    archived: ArchivedLineProduct | null; // the product was deleted after the order
     quantity: number;
     unitPrice: number;
     backorder: boolean;
@@ -225,10 +227,7 @@ const CheckoutRepository = {
       );
     if (!order) return null;
 
-    const rows = await db
-      .select()
-      .from(detallePedido)
-      .where(eq(detallePedido.numeroGuia, trackingNumber));
+    const rows = await findOrderLines([trackingNumber]);
 
     return {
       trackingNumber: order.numeroGuia,
@@ -242,6 +241,7 @@ const CheckoutRepository = {
       },
       lines: rows.map((row) => ({
         internalCode: row.codigoInterno,
+        archived: row.archived,
         quantity: row.cantidad,
         unitPrice: Number(row.precioUnitario),
         backorder: row.contraPedido,

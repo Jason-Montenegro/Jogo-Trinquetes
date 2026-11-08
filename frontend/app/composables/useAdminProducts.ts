@@ -94,7 +94,7 @@ export function useAdminProductActions() {
     return fetchOne(id);
   }
 
-  // permanent removal: the backend refuses products that have orders (409 PRODUCT_HAS_ORDERS)
+  // permanent removal: its orders and stock history are kept in the archive
   async function removePermanently(id: string) {
     await api(`/admin/products/${id}/permanent`, { method: "DELETE" });
     products.value = products.value.filter((p) => p.id !== id);

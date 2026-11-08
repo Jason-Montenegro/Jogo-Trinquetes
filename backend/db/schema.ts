@@ -16,6 +16,7 @@ import {
   primaryKey,
   uniqueIndex,
   index,
+  unique,
   foreignKey,
   check,
 } from "drizzle-orm/pg-core";
@@ -455,24 +456,36 @@ export const detalleCarrito = pgTable(
   ],
 );
 
+// Order lines outlive their product, like actualizacion_stock: deleting a product
+// moves its lines to the archive (id_producto_eliminado) and empties codigo_interno.
 export const detallePedido = pgTable(
   "detalle_pedido",
   {
     numeroGuia: varchar("numero_guia", { length: 50 }).notNull(),
-    codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
+    // null once the product is permanently deleted
+    codigoInterno: varchar("codigo_interno", { length: 50 }),
     cantidad: integer("cantidad").notNull(),
     precioUnitario: numeric("precio_unitario", {
       precision: 12,
       scale: 2,
     }).notNull(),
     contraPedido: boolean("contra_pedido").notNull().default(false),
+    // codigo_interno can be null, so it cannot be part of the primary key
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    // the archive of the deleted product, linked by id because codes can be reused
+    idProductoEliminado: integer("id_producto_eliminado"),
   },
   (table) => [
     check("detalle_pedido_cantidad_check", sql`${table.cantidad} > 0`),
-    primaryKey({
-      name: "detalle_pedido_pkey",
-      columns: [table.numeroGuia, table.codigoInterno],
-    }),
+    // one line per product in an order, before and after the product is deleted
+    unique("detalle_pedido_producto_unq").on(
+      table.numeroGuia,
+      table.codigoInterno,
+    ),
+    unique("detalle_pedido_producto_eliminado_unq").on(
+      table.numeroGuia,
+      table.idProductoEliminado,
+    ),
     foreignKey({
       name: "fk_detalle_pedido_pedido",
       columns: [table.numeroGuia],
@@ -486,8 +499,23 @@ export const detallePedido = pgTable(
       foreignColumns: [producto.codigoInterno],
     })
       .onUpdate("cascade")
+      .onDelete("set null"),
+    foreignKey({
+      name: "fk_detalle_pedido_producto_eliminado",
+      columns: [table.idProductoEliminado],
+      foreignColumns: [productoEliminado.id],
+    })
+      .onUpdate("restrict")
       .onDelete("restrict"),
     check("rvw_precio_unitario", sql`${table.precioUnitario} >= 0`),
+    check(
+      "rvw_detalle_pedido_producto",
+      sql`num_nonnulls(${table.codigoInterno}, ${table.idProductoEliminado}) >= 1`,
+    ),
+    index("detalle_pedido_producto_idx").on(table.codigoInterno),
+    index("detalle_pedido_producto_eliminado_idx").on(
+      table.idProductoEliminado,
+    ),
   ],
 );
 
