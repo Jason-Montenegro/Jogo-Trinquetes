@@ -374,22 +374,16 @@ const ProductRepository = {
   remove: async (
     code: string,
     deletedBy: string,
-  ): Promise<"deleted" | "not_found" | "has_orders"> => {
+  ): Promise<"deleted" | "not_found"> => {
     return db.transaction(async (tx) => {
-      // The lock also prevents a new order item from referencing the product
-      // between checking its orders and deleting it.
+      // The lock also makes a checkout that buys the product wait, so its
+      // order lines are moved to the archive below together with the rest.
       const [product] = await tx
         .select()
         .from(producto)
         .where(eq(producto.codigoInterno, code))
         .for("update");
       if (!product) return "not_found";
-      const [order] = await tx
-        .select({ code: detallePedido.codigoInterno })
-        .from(detallePedido)
-        .where(eq(detallePedido.codigoInterno, code))
-        .limit(1);
-      if (order) return "has_orders";
 
       const categories = await tx
         .select()
@@ -414,12 +408,17 @@ const ProductRepository = {
           eliminadoPor: deletedBy,
         })
         .returning({ id: productoEliminado.id });
-      // the stock history moves to the archive; deleting the product then
-      // empties codigo_interno through ON DELETE SET NULL
+      // the stock history and the order lines move to the archive; deleting
+      // the product then empties their codigo_interno through ON DELETE SET NULL.
+      // Cart lines are removed by ON DELETE CASCADE.
       await tx
         .update(actualizacionStock)
         .set({ idProductoEliminado: archive!.id })
         .where(eq(actualizacionStock.codigoInterno, code));
+      await tx
+        .update(detallePedido)
+        .set({ idProductoEliminado: archive!.id })
+        .where(eq(detallePedido.codigoInterno, code));
       await tx.delete(producto).where(eq(producto.codigoInterno, code));
       return "deleted";
     });

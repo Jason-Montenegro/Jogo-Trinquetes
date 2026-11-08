@@ -42,6 +42,14 @@ watch(
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,
 );
+const deleteDialog = ref<{ open: (product: AdminProduct) => void } | null>(
+  null,
+);
+const deleteError = ref("");
+
+async function onDeleted() {
+  await navigateTo("/admin/products");
+}
 const stockDialog = ref<{ open: (product: AdminProduct) => void } | null>(null);
 
 const title = computed(() =>
@@ -209,6 +217,10 @@ const summary = computed(() =>
         </p>
       </section>
 
+      <p v-if="deleteError" class="delete-error" role="alert">
+        {{ deleteError }}
+      </p>
+
       <div class="actions">
         <NuxtLink
           :to="`/admin/products/${product.id}/edit`"
@@ -232,15 +244,35 @@ const summary = computed(() =>
         >
           Reactivar producto
         </button>
+        <button
+          type="button"
+          class="actions__secondary"
+          @click="deleteDialog?.open(product)"
+        >
+          Eliminar producto
+        </button>
       </div>
     </template>
 
     <AdminProductsDeactivateDialog ref="deactivateDialog" />
+    <AdminProductsDeleteDialog
+      ref="deleteDialog"
+      @deleted="onDeleted"
+      @failed="deleteError = $event"
+    />
     <AdminProductsStockDialog ref="stockDialog" />
   </div>
 </template>
 
 <style scoped>
+.delete-error {
+  padding: var(--space-3);
+  background-color: var(--color-danger-subtle);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  color: var(--color-danger);
+}
+
 .product-detail {
   display: flex;
   flex-direction: column;

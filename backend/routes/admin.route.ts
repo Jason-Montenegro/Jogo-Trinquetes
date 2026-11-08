@@ -154,13 +154,15 @@ AdminRouter.delete("/products/:id", deactivateProduct);
 /*
 DELETE /api/v1/admin/products/:id/permanent
 
-Permanently removes a product without orders and archives its data, categories
-and image metadata. Stored image files remain available to the history.
+Permanently removes a product and archives its data, categories and image
+metadata. Stored image files remain available to the history.
 Returns 200: { message: "Product deleted successfully", internalCode }
-Errors: 400 VALIDATION_FAILED for an invalid code, 404 UNKNOWN_PRODUCT,
-        409 PRODUCT_HAS_ORDERS (deactivate the product instead).
-The archive and deletion run in one transaction. The stock updates of the product
-are kept and move to its archive (actualizacion_stock.id_producto_eliminado).
+Errors: 400 VALIDATION_FAILED for an invalid code, 404 UNKNOWN_PRODUCT.
+The archive and deletion run in one transaction:
+- its stock updates and order lines are kept and move to its archive
+  (actualizacion_stock.id_producto_eliminado, detalle_pedido.id_producto_eliminado);
+  orders still show the product, read from the archive, with their original prices
+- it is removed from every cart
 The existing DELETE above still only deactivates a product.
 */
 AdminRouter.delete("/products/:id/permanent", deleteProduct);
@@ -180,8 +182,10 @@ Returns 200:
   updates: StockUpdate[] // newest first: by date, then by registration order
 }
 StockUpdate: { id, operation: "add" | "remove", quantity, date: "YYYY-MM-DD", recordedAt, recordedBy }
-- products created before stock updates existed start with stock but no updates, so
-  availableQuantity can differ from totalAdded - totalRemoved
+- only manual updates are listed: arrivals ("add") and losses such as theft ("remove").
+  Sales lower availableQuantity at checkout without an update, and products created
+  before stock updates existed start with stock but no updates, so availableQuantity
+  usually differs from totalAdded - totalRemoved
 Errors: 400 VALIDATION_FAILED with INVALID_PRODUCT_INTERNAL_CODE for a malformed :id.
         404 UNKNOWN_PRODUCT if the product does not exist.
 Side effects: none (read only).
@@ -191,7 +195,8 @@ AdminRouter.get("/products/:id/stock", getStockHistory);
 /*
 POST /api/v1/admin/products/:id/stock
 
-Adds or removes stock, like a deposit or a withdrawal. The only way to change the stock of a product.
+Adds or removes stock by hand, like a deposit or a withdrawal: new stock arriving, or units
+lost (stolen, damaged). The only way for an admin to change the stock; sales lower it at checkout.
 
 Receives (JSON body):
 {

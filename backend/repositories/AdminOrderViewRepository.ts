@@ -7,9 +7,9 @@ import { UnknownOrderError } from "../errors/OrderErrors.ts";
 import { type OrderStatusName } from "../dtos/AdminOrderUpdateData.ts";
 
 import { db } from "../db/index.ts";
+import { findOrderLines } from "./OrderLines.ts";
 import {
   cliente,
-  detallePedido,
   imagenProducto,
   pedido,
   producto,
@@ -31,6 +31,7 @@ export type AdminOrderView = {
     internalCode: string;
     name: string;
     image: string | null;
+    productDeleted: boolean; // permanently deleted after the order; name and image come from its archive
     quantity: number;
     unitPrice: number; // USD, IVA included
     subtotal: number; // USD
@@ -51,15 +52,19 @@ const buildViews = async (
   const usernames = [...new Set(orders.map((order) => order.nombreUsuario))];
 
   const [details, clients, users] = await Promise.all([
-    db
-      .select()
-      .from(detallePedido)
-      .where(inArray(detallePedido.numeroGuia, trackingNumbers)),
+    findOrderLines(trackingNumbers),
     db.select().from(cliente).where(inArray(cliente.nombreUsuario, usernames)),
     db.select().from(usuario).where(inArray(usuario.nombreUsuario, usernames)),
   ]);
 
-  const codes = [...new Set(details.map((line) => line.codigoInterno))];
+  // archived lines carry their own name and image; only live products are looked up
+  const codes = [
+    ...new Set(
+      details
+        .filter((line) => line.archived === null)
+        .map((line) => line.codigoInterno),
+    ),
+  ];
   const [products, images] = codes.length
     ? await Promise.all([
         db
@@ -86,15 +91,21 @@ const buildViews = async (
     const client = clientByUser.get(order.nombreUsuario);
     const user = userByName.get(order.nombreUsuario);
     const items = lines.map((line) => {
-      const image = images.find(
-        (row) => row.codigoInterno === line.codigoInterno && row.esPrincipal,
-      );
+      const image = line.archived
+        ? line.archived.image
+        : (images.find(
+            (row) =>
+              row.codigoInterno === line.codigoInterno && row.esPrincipal,
+          )?.url ?? null);
       const unitPrice = Number(line.precioUnitario);
       return {
         internalCode: line.codigoInterno,
         name:
-          productByCode.get(line.codigoInterno)?.nombre ?? line.codigoInterno,
-        image: image?.url ?? null,
+          line.archived?.name ??
+          productByCode.get(line.codigoInterno)?.nombre ??
+          line.codigoInterno,
+        image,
+        productDeleted: line.archived !== null,
         quantity: line.cantidad,
         unitPrice,
         subtotal: roundCents(unitPrice * line.cantidad),

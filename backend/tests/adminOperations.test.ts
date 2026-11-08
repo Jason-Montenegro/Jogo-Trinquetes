@@ -300,27 +300,95 @@ test("permanent deletion archives the snapshot and removes live relations", asyn
   );
 });
 
-test("ordered products cannot be permanently deleted", async () => {
+test("permanent deletion keeps the orders and empties the carts", async () => {
+  await sql`INSERT INTO detalle_carrito VALUES ('testclient', 'ORDERED-001', 3)`;
   const result = await request(
     "/admin/products/ORDERED-001/permanent",
     "DELETE",
   );
-  assert.equal(result.status, 409);
-  assert.equal(result.body.error.code, "PRODUCT_HAS_ORDERS");
-  assert.equal(
-    (await sql`SELECT count(*)::int AS total FROM detalle_pedido`)[0]!.total,
-    3,
-  );
-  assert.equal(
-    (await sql`SELECT count(*)::int AS total FROM producto_eliminado`)[0]!
-      .total,
-    0,
+  assert.equal(result.status, 200);
+  const [archive] =
+    await sql`SELECT id FROM producto_eliminado WHERE codigo_interno = 'ORDERED-001'`;
+  assert.ok(archive);
+  // the lines keep quantity and price, and point to the archive
+  const lines =
+    await sql`SELECT numero_guia, codigo_interno, id_producto_eliminado, cantidad, precio_unitario FROM detalle_pedido ORDER BY numero_guia`;
+  assert.deepEqual(
+    lines.map((line) => [
+      line.numero_guia,
+      line.codigo_interno,
+      line.id_producto_eliminado,
+      line.cantidad,
+      Number(line.precio_unitario),
+    ]),
+    ["ORDER-A", "ORDER-B", "ORDER-C"].map((guide) => [
+      guide,
+      null,
+      archive.id,
+      2,
+      31.25,
+    ]),
   );
   assert.equal(
     (
-      await sql`SELECT activo FROM producto WHERE codigo_interno = 'ORDERED-001'`
-    )[0]!.activo,
-    true,
+      await sql`SELECT count(*)::int AS total FROM detalle_carrito WHERE codigo_interno = 'ORDERED-001'`
+    )[0]!.total,
+    0,
+  );
+
+  // a new product with the same code does not take over the old orders
+  await sql.begin(async (tx) => {
+    await tx`INSERT INTO producto (codigo_interno, nombre, descripcion, costo_item, margen_ganancia)
+      VALUES ('ORDERED-001', 'Reused code', 'New product', 1, 1)`;
+    await tx`INSERT INTO clasifica VALUES ('ORDERED-001', 'Games')`;
+  });
+  const view = await request<{
+    items: { internalCode: string; name: string; productDeleted: boolean }[];
+  }>("/orders/view/ORDER-A");
+  assert.equal(view.status, 200);
+  assert.deepEqual(
+    view.body.items.map((item) => [
+      item.internalCode,
+      item.name,
+      item.productDeleted,
+    ]),
+    [["ORDERED-001", "ORDERED-001", true]],
+  );
+  const detail = await request<Order>("/orders/ORDER-A");
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.items?.[0]?.productInternalCode, "ORDERED-001");
+  assert.equal(detail.body.items?.[0]?.productDeleted, true);
+  const ofNewProduct = await request<Order[]>("/orders/all/ORDERED-001");
+  assert.equal(ofNewProduct.body.length, 0);
+});
+
+test("order lines only change product when it is renamed or deleted", async () => {
+  const rejectsLink = (query: Promise<unknown>) =>
+    assert.rejects(
+      query,
+      (error: { constraint_name?: string }) =>
+        error.constraint_name === "rvw_detalle_pedido_producto_eliminado",
+    );
+  await rejectsLink(
+    sql`UPDATE detalle_pedido SET codigo_interno = 'GAM-001' WHERE numero_guia = 'ORDER-A'`,
+  );
+  await rejectsLink(
+    sql`UPDATE detalle_pedido SET codigo_interno = NULL, id_producto_eliminado = NULL WHERE numero_guia = 'ORDER-A'`,
+  );
+  // the archive of another product is rejected
+  await request("/admin/products/DELETE-001/permanent", "DELETE");
+  const [other] = await sql`SELECT id FROM producto_eliminado`;
+  await rejectsLink(
+    sql`UPDATE detalle_pedido SET id_producto_eliminado = ${other!.id} WHERE numero_guia = 'ORDER-A'`,
+  );
+  // other columns are not guarded, and renaming the product carries the lines along
+  await sql`UPDATE detalle_pedido SET cantidad = 5 WHERE numero_guia = 'ORDER-A'`;
+  await sql`UPDATE producto SET codigo_interno = 'ORDERED-002' WHERE codigo_interno = 'ORDERED-001'`;
+  assert.deepEqual(
+    (await sql`SELECT DISTINCT codigo_interno FROM detalle_pedido`).map(
+      (line) => line.codigo_interno,
+    ),
+    ["ORDERED-002"],
   );
 });
 
@@ -643,4 +711,32 @@ test("permanent deletion moves the stock history to the archive", async () => {
     await sql`SELECT s.codigo_interno, e.codigo_interno AS archived FROM actualizacion_stock s JOIN producto_eliminado e ON e.id = s.id_producto_eliminado`;
   assert.equal(row!.codigo_interno, null);
   assert.equal(row!.archived, "DELETE-001");
+});
+
+test("codes of deleted products are never generated again", async () => {
+  // GAM-002 is the highest code of the category; once deleted it lives only in the archive
+  assert.equal(
+    (await request("/admin/products/GAM-002/permanent", "DELETE")).status,
+    200,
+  );
+  // a restart rebuilds the generators from the database
+  const { initializeGenerators } =
+    await import("../models/ProductCodeGenerator.ts");
+  await initializeGenerators();
+  const created = await request<AdminProductView>(
+    "/admin/products",
+    "POST",
+    adminCookie,
+    {
+      category: "Games",
+      name: "After deletion",
+      description: "New description",
+      itemCost: 20,
+      availableQuantity: 0,
+      stockThreshold: 0,
+      allowsBackToBack: false,
+    },
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.body.internalCode, "GAM-003");
 });

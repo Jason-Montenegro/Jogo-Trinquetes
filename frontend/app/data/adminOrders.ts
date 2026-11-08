@@ -10,6 +10,8 @@ export type AdminOrderStatus = keyof typeof ADMIN_ORDER_STATUS_LABELS;
 export interface AdminOrderItem {
   name: string;
   image: string;
+  // permanently deleted after the order; shown from its archive
+  productDeleted?: boolean;
   quantity: number;
   subtotal: number;
 }

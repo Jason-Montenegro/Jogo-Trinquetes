@@ -1,6 +1,7 @@
 import { db } from "../db/index.ts";
 import { asc, count, desc, eq, inArray } from "drizzle-orm";
 import { pedido, detallePedido } from "../db/schema.ts";
+import { findOrderLines } from "./OrderLines.ts";
 import {
   type Order,
   type OrderStatus,
@@ -41,15 +42,10 @@ const OrdersRepository = {
           .offset((query.page - 1) * query.pageSize);
         if (orders.length === 0)
           return { items: [], total: countRow?.total ?? 0 };
-        const items = await tx
-          .select()
-          .from(detallePedido)
-          .where(
-            inArray(
-              detallePedido.numeroGuia,
-              orders.map((order) => order.numeroGuia),
-            ),
-          );
+        const items = await findOrderLines(
+          orders.map((order) => order.numeroGuia),
+          tx,
+        );
         return {
           total: countRow?.total ?? 0,
           items: orders.map((order): Order => ({
@@ -73,6 +69,7 @@ const OrdersRepository = {
                 quantity: item.cantidad,
                 unitPrice: Number(item.precioUnitario),
                 allowsBackToBack: item.contraPedido,
+                productDeleted: item.archived !== null,
               })),
           })),
         };
@@ -89,15 +86,10 @@ const OrdersRepository = {
         .where(eq(pedido.nombreUsuario, clientUsername));
       if (orders.length === 0) return [];
 
-      const items = await tx
-        .select()
-        .from(detallePedido)
-        .where(
-          inArray(
-            detallePedido.numeroGuia,
-            orders.map((order) => order.numeroGuia),
-          ),
-        );
+      const items = await findOrderLines(
+        orders.map((order) => order.numeroGuia),
+        tx,
+      );
 
       return orders.map((order): Order => ({
         trackingNumber: order.numeroGuia,
@@ -118,6 +110,7 @@ const OrdersRepository = {
             quantity: item.cantidad,
             unitPrice: Number(item.precioUnitario),
             allowsBackToBack: item.contraPedido,
+            productDeleted: item.archived !== null,
           })),
       }));
     });
@@ -141,15 +134,10 @@ const OrdersRepository = {
         );
       if (orders.length === 0) return [];
 
-      const items = await tx
-        .select()
-        .from(detallePedido)
-        .where(
-          inArray(
-            detallePedido.numeroGuia,
-            orders.map((order) => order.numeroGuia),
-          ),
-        );
+      const items = await findOrderLines(
+        orders.map((order) => order.numeroGuia),
+        tx,
+      );
 
       return orders.map((order): Order => ({
         trackingNumber: order.numeroGuia,
@@ -170,6 +158,7 @@ const OrdersRepository = {
             quantity: item.cantidad,
             unitPrice: Number(item.precioUnitario),
             allowsBackToBack: item.contraPedido,
+            productDeleted: item.archived !== null,
           })),
       }));
     });
@@ -184,10 +173,7 @@ const OrdersRepository = {
       .where(eq(pedido.numeroGuia, trackingNumber));
     if (!order) return null;
 
-    const items = await db
-      .select()
-      .from(detallePedido)
-      .where(eq(detallePedido.numeroGuia, trackingNumber));
+    const items = await findOrderLines([trackingNumber]);
 
     return {
       trackingNumber: order.numeroGuia,
@@ -208,6 +194,7 @@ const OrdersRepository = {
           quantity: item.cantidad,
           unitPrice: Number(item.precioUnitario),
           allowsBackToBack: item.contraPedido,
+          productDeleted: item.archived !== null,
         })),
     };
   },

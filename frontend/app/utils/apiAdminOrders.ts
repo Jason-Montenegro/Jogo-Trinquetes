@@ -6,6 +6,7 @@ export interface ApiAdminOrderItem {
   internalCode: string;
   name: string;
   image: string | null;
+  productDeleted: boolean; // name and image come from the deleted product's archive
   quantity: number;
   unitPrice: number; // USD
   subtotal: number; // USD
@@ -60,6 +61,7 @@ export function fromApiAdminOrder(order: ApiAdminOrder): AdminOrder {
     items: order.items.map((item) => ({
       name: item.name,
       image: item.image ?? LOGO,
+      productDeleted: item.productDeleted,
       quantity: item.quantity,
       subtotal:
         Math.round(toColones(item.unitPrice) * item.quantity * 100) / 100,

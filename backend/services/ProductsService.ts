@@ -18,7 +18,6 @@ import { type CategoryPercentages } from "../models/Category.ts";
 import {
   UnknownProductError,
   ProductAlreadyExistsError,
-  ProductHasOrdersError,
 } from "../errors/ProductQueryErrors.ts";
 import { UnknownCategoryError } from "../errors/CategoryErrors.ts";
 
@@ -126,7 +125,7 @@ const ProductsService = {
     await ProductRepository.deactivate(internalCode);
   },
 
-  // only products without orders; the others must be deactivated instead
+  // the product's orders and stock history are kept, linked to its archive
   deleteProduct: async (
     data: ProductIdData,
     deletedBy: string,
@@ -135,8 +134,6 @@ const ProductsService = {
     const result = await ProductRepository.remove(data.internalCode, deletedBy);
     if (result === "not_found")
       throw new UnknownProductError(data.internalCode);
-    if (result === "has_orders")
-      throw new ProductHasOrdersError(data.internalCode);
   },
 };
 

@@ -67,13 +67,3 @@ export class InvalidPopularProductLimitError extends AppError {
     );
   }
 }
-
-export class ProductHasOrdersError extends AppError {
-  constructor(internalCode: string) {
-    super(
-      "PRODUCT_HAS_ORDERS",
-      `Product ${internalCode} belongs to an order and cannot be deleted; deactivate it instead`,
-      409,
-    );
-  }
-}
