@@ -5,6 +5,7 @@ defineProps<{
   placeholder?: string;
   inputmode?: "text" | "decimal" | "numeric";
   type?: "text" | "date";
+  min?: string;
   max?: string;
 }>();
 
@@ -23,6 +24,7 @@ const errorId = `${id}-error`;
       :aria-describedby="error ? errorId : undefined"
       class="form-field__input"
       :type="type ?? 'text'"
+      :min="min"
       :max="max"
       :inputmode="inputmode"
       :placeholder="placeholder"

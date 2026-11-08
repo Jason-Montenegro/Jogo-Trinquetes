@@ -21,3 +21,22 @@ export class UnknownOrderError extends AppError {
     super("UNKNOWN_ORDER", `Unknown order: ${trackingNumber}`, 404);
   }
 }
+
+export class OrderLockedError extends AppError {
+  constructor(trackingNumber: string) {
+    super(
+      "ORDER_LOCKED",
+      `Order ${trackingNumber} is delivered or cancelled and can no longer change`,
+      409,
+    );
+  }
+}
+
+export class InvalidOrderUpdateError extends AppError {
+  constructor(
+    code: "INVALID_ORDER_STATUS" | "INVALID_DELIVERY_DATE",
+    why: string,
+  ) {
+    super(code, `Invalid order update: ${why}`, 400);
+  }
+}

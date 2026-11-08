@@ -1,0 +1,253 @@
+import { and, desc, eq, inArray, like } from "drizzle-orm";
+
+import { db } from "../db/index.ts";
+import {
+  categoria,
+  clasifica,
+  detallePedido,
+  detalleCarrito,
+  distrito,
+  pedido,
+  producto,
+} from "../db/schema.ts";
+import {
+  InsufficientStockError,
+  ProductUnavailableError,
+} from "../errors/CartErrors.ts";
+import { UnknownDeliveryDistrictError } from "../errors/CheckoutErrors.ts";
+
+export type OrderLine = {
+  internalCode: string;
+  quantity: number;
+  unitPrice: number; // USD, IVA included
+};
+
+export type DeliveryAddress = {
+  canton: string;
+  district: string;
+  details: string;
+};
+
+export type OrderSummary = {
+  trackingNumber: string;
+  status: string;
+  orderDate: string;
+  itemCount: number;
+  total: number; // USD, IVA included
+  hasBackorder: boolean;
+};
+
+export type StoredOrder = {
+  trackingNumber: string;
+  status: string;
+  orderDate: string;
+  paymentMethod: string;
+  delivery: DeliveryAddress;
+  lines: {
+    internalCode: string;
+    quantity: number;
+    unitPrice: number;
+    backorder: boolean;
+  }[];
+};
+
+// the next tracking number of the year: JT-2026-001, JT-2026-002, ...
+const nextTrackingNumber = (existing: string[], year: number): string => {
+  const prefix = `JT-${year}-`;
+  const highest = existing.reduce((max, number) => {
+    const sequence = Number(number.slice(prefix.length));
+    return Number.isInteger(sequence) ? Math.max(max, sequence) : max;
+  }, 0);
+  return `${prefix}${String(highest + 1).padStart(3, "0")}`;
+};
+
+const CheckoutRepository = {
+  // Runs in one transaction: stock is locked and re-checked, the order and its lines are
+  // written, and the bought products leave the cart. Returns the tracking number.
+  createOrder: async (
+    username: string,
+    address: DeliveryAddress,
+    lines: OrderLine[],
+  ): Promise<string> => {
+    return db.transaction(async (tx) => {
+      const sorted = [...lines].sort((a, b) =>
+        a.internalCode.localeCompare(b.internalCode),
+      );
+      const detailRows: (typeof detallePedido.$inferInsert)[] = [];
+
+      for (const line of sorted) {
+        const [product] = await tx
+          .select()
+          .from(producto)
+          .where(eq(producto.codigoInterno, line.internalCode))
+          .for("update");
+        if (!product || !product.activo)
+          throw new ProductUnavailableError(line.internalCode);
+
+        const [category] = await tx
+          .select({ active: categoria.activo })
+          .from(clasifica)
+          .innerJoin(
+            categoria,
+            eq(categoria.nombreCategoria, clasifica.nombreCategoria),
+          )
+          .where(eq(clasifica.codigoInterno, line.internalCode));
+        if (!category?.active)
+          throw new ProductUnavailableError(line.internalCode);
+
+        const stock = Math.max(0, product.cantidadDisponible);
+        if (!product.permiteContraPedido && stock === 0)
+          throw new ProductUnavailableError(line.internalCode);
+        if (!product.permiteContraPedido && line.quantity > stock)
+          throw new InsufficientStockError(line.internalCode, stock);
+
+        // units beyond the stock on hand are sold back to back
+        const fromStock = Math.min(line.quantity, stock);
+        if (fromStock > 0)
+          await tx
+            .update(producto)
+            .set({ cantidadDisponible: stock - fromStock })
+            .where(eq(producto.codigoInterno, line.internalCode));
+
+        detailRows.push({
+          numeroGuia: "",
+          codigoInterno: line.internalCode,
+          cantidad: line.quantity,
+          precioUnitario: line.unitPrice.toFixed(2),
+          contraPedido: line.quantity > fromStock,
+        });
+      }
+
+      const [district] = await tx
+        .select()
+        .from(distrito)
+        .where(
+          and(
+            eq(distrito.nombreCanton, address.canton),
+            eq(distrito.nombreDistrito, address.district),
+          ),
+        );
+      if (!district)
+        throw new UnknownDeliveryDistrictError(
+          address.canton,
+          address.district,
+        );
+
+      const year = new Date().getFullYear();
+      const existing = await tx
+        .select({ number: pedido.numeroGuia })
+        .from(pedido)
+        .where(like(pedido.numeroGuia, `JT-${year}-%`));
+      const trackingNumber = nextTrackingNumber(
+        existing.map((row) => row.number),
+        year,
+      );
+
+      await tx.insert(pedido).values({
+        numeroGuia: trackingNumber,
+        nombreUsuario: username,
+        metodoPago: "Tarjeta",
+        nombreCanton: address.canton,
+        nombreDistrito: address.district,
+        senias: address.details,
+      });
+      await tx
+        .insert(detallePedido)
+        .values(
+          detailRows.map((row) => ({ ...row, numeroGuia: trackingNumber })),
+        );
+
+      await tx.delete(detalleCarrito).where(
+        and(
+          eq(detalleCarrito.nombreUsuario, username),
+          inArray(
+            detalleCarrito.codigoInterno,
+            sorted.map((line) => line.internalCode),
+          ),
+        ),
+      );
+
+      return trackingNumber;
+    });
+  },
+
+  // the client's own orders, newest first
+  findClientOrders: async (username: string): Promise<OrderSummary[]> => {
+    const orders = await db
+      .select()
+      .from(pedido)
+      .where(eq(pedido.nombreUsuario, username))
+      .orderBy(desc(pedido.fechaSolicitud), desc(pedido.numeroGuia));
+    if (orders.length === 0) return [];
+
+    const lines = await db
+      .select()
+      .from(detallePedido)
+      .where(
+        inArray(
+          detallePedido.numeroGuia,
+          orders.map((order) => order.numeroGuia),
+        ),
+      );
+
+    return orders.map((order): OrderSummary => {
+      const mine = lines.filter((line) => line.numeroGuia === order.numeroGuia);
+      return {
+        trackingNumber: order.numeroGuia,
+        status: order.estado,
+        orderDate: order.fechaSolicitud,
+        itemCount: mine.reduce((sum, line) => sum + line.cantidad, 0),
+        total:
+          Math.round(
+            mine.reduce(
+              (sum, line) => sum + Number(line.precioUnitario) * line.cantidad,
+              0,
+            ) * 100,
+          ) / 100,
+        hasBackorder: mine.some((line) => line.contraPedido),
+      };
+    });
+  },
+
+  // only the client who placed the order can read it
+  findClientOrder: async (
+    username: string,
+    trackingNumber: string,
+  ): Promise<StoredOrder | null> => {
+    const [order] = await db
+      .select()
+      .from(pedido)
+      .where(
+        and(
+          eq(pedido.numeroGuia, trackingNumber),
+          eq(pedido.nombreUsuario, username),
+        ),
+      );
+    if (!order) return null;
+
+    const rows = await db
+      .select()
+      .from(detallePedido)
+      .where(eq(detallePedido.numeroGuia, trackingNumber));
+
+    return {
+      trackingNumber: order.numeroGuia,
+      status: order.estado,
+      orderDate: order.fechaSolicitud,
+      paymentMethod: order.metodoPago,
+      delivery: {
+        canton: order.nombreCanton,
+        district: order.nombreDistrito,
+        details: order.senias,
+      },
+      lines: rows.map((row) => ({
+        internalCode: row.codigoInterno,
+        quantity: row.cantidad,
+        unitPrice: Number(row.precioUnitario),
+        backorder: row.contraPedido,
+      })),
+    };
+  },
+};
+
+export default CheckoutRepository;

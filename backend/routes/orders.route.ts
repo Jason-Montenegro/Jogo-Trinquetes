@@ -2,6 +2,9 @@ import express from "express";
 import { Router } from "express";
 import requireAdmin from "../middlewares/requireAdmin.ts";
 import {
+  updateAdminOrder,
+  getAdminOrder,
+  getAdminOrders,
   getClientOrders,
   getOrderByTrackingNumber,
   getProductOrders,
@@ -28,6 +31,14 @@ OrderRouter.get("/", getOrders);
 OrderRouter.get("/all/client/:clientUsername", getClientOrders);
 
 OrderRouter.get("/all/:productInternalCode", getProductOrders);
+
+// admin screens: customer, delivery and product names (must stay before "/:trackingNumber")
+OrderRouter.get("/view", getAdminOrders);
+
+OrderRouter.get("/view/:trackingNumber", getAdminOrder);
+
+// PATCH body: { status, deliveryDate } (deliveryDate "YYYY-MM-DD" or null)
+OrderRouter.patch("/view/:trackingNumber", updateAdminOrder);
 
 OrderRouter.get("/:trackingNumber", getOrderByTrackingNumber);
 

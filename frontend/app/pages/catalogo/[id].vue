@@ -32,6 +32,68 @@ watch(id, () => {
   selectedImage.value = 0;
 });
 const images = computed(() => product.value?.images ?? []);
+
+// add to cart: only logged-in for now
+const { currentUser } = useCurrentUser();
+const { cart, addItem, updateQuantity, removeItem } = useCart();
+const isClient = computed(() => currentUser.value?.role === "client");
+
+// units already in cart
+const units = computed(
+  () =>
+    cart.value.items.find((item) => item.internalCode === product.value?.codigo)
+      ?.quantity ?? 0,
+);
+const changing = ref(false);
+const cartMessage = ref("");
+const cartMessageIsError = ref(false);
+
+// null means no limit: products sold back to back can be bought in any amount.
+// Otherwise the limit is the units on hand.
+const maxQuantity = computed<number | null>(() => {
+  const current = product.value;
+  if (!current || current.allowsBackToBack) return null;
+  return current.stock;
+});
+const canBuy = computed(
+  () =>
+    product.value !== null &&
+    (product.value.allowsBackToBack || product.value.stock > 0),
+);
+
+watch(id, () => {
+  cartMessage.value = "";
+});
+
+const canIncrease = computed(
+  () => maxQuantity.value === null || units.value < maxQuantity.value,
+);
+
+async function changeUnits(action: () => Promise<unknown>) {
+  if (changing.value) return;
+  changing.value = true;
+  cartMessage.value = "";
+  cartMessageIsError.value = false;
+  try {
+    await action();
+  } catch (failure) {
+    cartMessage.value = cartErrorMessage(failure);
+    cartMessageIsError.value = true;
+  } finally {
+    changing.value = false;
+  }
+}
+
+const code = () => product.value!.codigo;
+const decreaseUnits = () =>
+  changeUnits(() => updateQuantity(code(), units.value - 1));
+const increaseUnits = () =>
+  changeUnits(() =>
+    units.value === 0
+      ? addItem(code(), 1)
+      : updateQuantity(code(), units.value + 1),
+  );
+const removeUnits = () => changeUnits(() => removeItem(code()));
 </script>
 
 <template>
@@ -102,9 +164,55 @@ const images = computed(() => product.value?.images ?? []);
             Categoría: {{ category }}
           </NuxtLink>
           <p class="info__description">{{ product.description }}</p>
-          <NuxtLink to="/catalogo" class="info__button">
-            Volver al catálogo
-          </NuxtLink>
+          <div v-if="isClient && canBuy" class="buy">
+            <div class="stepper">
+              <button
+                type="button"
+                class="qty-button"
+                :aria-label="`Quitar una unidad de ${product.name}`"
+                :disabled="changing || units <= 1"
+                @click="decreaseUnits"
+              >
+                -
+              </button>
+              <span class="stepper__quantity" aria-live="polite">
+                {{ units }}
+              </span>
+              <button
+                type="button"
+                class="qty-button"
+                :aria-label="`Agregar una unidad de ${product.name}`"
+                :disabled="changing || !canIncrease"
+                @click="increaseUnits"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                class="trash-button"
+                :aria-label="`Quitar ${product.name} del carrito`"
+                :disabled="changing || units === 0"
+                @click="removeUnits"
+              >
+                <i class="fa-regular fa-trash-can" aria-hidden="true" />
+              </button>
+            </div>
+
+            <NuxtLink to="/carrito" class="buy__view">Ver carrito</NuxtLink>
+
+            <p
+              v-if="cartMessage"
+              class="buy__message"
+              :class="{ 'buy__message--error': cartMessageIsError }"
+              role="status"
+            >
+              {{ cartMessage }}
+            </p>
+          </div>
+          <p v-else-if="!currentUser && canBuy" class="buy__login">
+            <NuxtLink to="/login">Inicia sesión</NuxtLink> para agregar este
+            producto al carrito.
+          </p>
         </div>
       </section>
     </template>
@@ -276,19 +384,91 @@ button:focus-visible {
   text-decoration: underline;
 }
 
-.info__button {
-  width: 240px;
-  max-width: 100%;
-  padding: 14px 16px;
-  border-radius: 6px;
-  background-color: var(--jogo-purple);
-  color: var(--jogo-white);
-  font-size: 14px;
+.buy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.buy__view {
+  flex: 1;
+  color: var(--jogo-purple);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
   text-decoration: none;
 }
 
-.info__button:hover {
-  opacity: 0.9;
+.buy__view:hover {
+  text-decoration: underline;
+}
+
+.buy__message {
+  padding: 12px 14px;
+  border-radius: 6px;
+  background-color: var(--jogo-surface);
+  color: var(--jogo-purple);
+  font-size: 14px;
+}
+
+.buy__message--error {
+  background-color: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stepper__quantity {
+  min-width: 24px;
+  text-align: center;
+  color: var(--jogo-purple);
+  font-size: 16px;
+}
+
+.qty-button,
+.trash-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--jogo-purple);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.trash-button {
+  border-color: var(--jogo-border);
+  background-color: var(--jogo-white);
+}
+
+.qty-button:disabled,
+.trash-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.qty-button:focus-visible,
+.trash-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.buy__login {
+  font-size: 14px;
+  color: var(--jogo-muted);
+}
+
+.buy__login a {
+  color: var(--jogo-purple);
+  font-weight: var(--font-weight-semibold);
 }
 
 @media (max-width: 768px) {

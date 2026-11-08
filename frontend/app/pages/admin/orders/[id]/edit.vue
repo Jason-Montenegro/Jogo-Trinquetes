@@ -1,10 +1,6 @@
 <script lang="ts" setup>
-import {
-  ADMIN_ORDERS,
-  ADMIN_ORDER_STATUS_LABELS,
-  isOrderLocked,
-  type AdminOrderStatus,
-} from "~/data/adminOrders";
+import { ADMIN_ORDER_STATUS_LABELS, isOrderLocked } from "~/data/adminOrders";
+import { fromApiAdminOrder, type ApiAdminOrder } from "~/utils/apiAdminOrders";
 
 definePageMeta({
   layout: "admin",
@@ -13,34 +9,72 @@ definePageMeta({
 });
 
 const route = useRoute();
-const order = ADMIN_ORDERS.find((o) => o.trackingNumber === route.params.id);
-
-const statusLabels = Object.values(ADMIN_ORDER_STATUS_LABELS);
-const status = ref<string>(
-  order ? ADMIN_ORDER_STATUS_LABELS[order.status] : "",
+const api = useApi();
+const number = computed(() => String(route.params.id));
+const { data: apiOrder } = await useAsyncData(
+  () => `admin-order-edit-${number.value}`,
+  () =>
+    api<ApiAdminOrder>(
+      `/orders/view/${encodeURIComponent(number.value)}`,
+    ).catch(() => null),
 );
-const deliveryDate = ref(order?.deliveryDate ?? "");
-const error = ref("");
+const order = computed(() =>
+  apiOrder.value ? fromApiAdminOrder(apiOrder.value) : undefined,
+);
 
-const detailRoute = {
+// the screen uses the same Spanish labels the database stores
+const statusLabels = Object.values(ADMIN_ORDER_STATUS_LABELS);
+const status = ref("");
+const deliveryDate = ref("");
+const error = ref("");
+const saving = ref(false);
+
+watch(
+  apiOrder,
+  (value) => {
+    if (!value) return;
+    status.value = ADMIN_ORDER_STATUS_LABELS[fromApiAdminOrder(value).status];
+    deliveryDate.value = value.deliveryDate ?? "";
+  },
+  { immediate: true },
+);
+
+const detailRoute = computed(() => ({
   name: "AdminOrderDetail",
-  params: { id: route.params.id },
-};
+  params: { id: number.value },
+}));
 
 async function save() {
-  if (!order) return;
-  const date = deliveryDate.value.trim();
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    error.value = "Usa el formato AAAA-MM-DD.";
+  // the date picker gives YYYY-MM-DD, or "" when empty
+  const date = deliveryDate.value;
+  if (date && order.value && date < order.value.orderDate) {
+    error.value =
+      "La fecha de entrega no puede ser anterior a la fecha del pedido.";
     return;
   }
 
-  // ejemplos preliminares: se guarda en memoria hasta tener API
-  order.status = (
-    Object.keys(ADMIN_ORDER_STATUS_LABELS) as AdminOrderStatus[]
-  ).find((key) => ADMIN_ORDER_STATUS_LABELS[key] === status.value)!;
-  order.deliveryDate = date || null;
-  await navigateTo(detailRoute);
+  saving.value = true;
+  error.value = "";
+  try {
+    await api(`/orders/view/${encodeURIComponent(number.value)}`, {
+      method: "PATCH",
+      body: { status: status.value, deliveryDate: date || null },
+    });
+    await navigateTo(detailRoute.value);
+  } catch (failure) {
+    error.value = orderUpdateErrorMessage(failure);
+  } finally {
+    saving.value = false;
+  }
+}
+
+function orderUpdateErrorMessage(failure: unknown): string {
+  const code = (failure as { data?: { error?: { code?: string } } } | undefined)
+    ?.data?.error?.code;
+  if (code === "ORDER_LOCKED") return "Este pedido ya no se puede modificar.";
+  if (code === "INVALID_DELIVERY_DATE")
+    return "La fecha de entrega no puede ser anterior a la fecha del pedido.";
+  return "No se pudo guardar el pedido. Intenta de nuevo.";
 }
 </script>
 
@@ -60,8 +94,8 @@ async function save() {
       <AdminFormTextField
         v-model="deliveryDate"
         label="Fecha de entrega"
-        placeholder="AAAA-MM-DD"
-        inputmode="numeric"
+        type="date"
+        :min="order.orderDate"
         :error="error"
       />
       <p class="closing-notice">
@@ -70,7 +104,12 @@ async function save() {
       </p>
     </template>
     <template #actions>
-      <button type="button" class="actions__primary" @click="save">
+      <button
+        type="button"
+        class="actions__primary"
+        :disabled="saving"
+        @click="save"
+      >
         Guardar cambios
       </button>
       <NuxtLink :to="detailRoute" class="actions__secondary">Cancelar</NuxtLink>

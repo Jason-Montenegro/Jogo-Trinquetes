@@ -66,6 +66,22 @@ type StockErrorCode =
   | "STOCK_LIMIT_EXCEEDED"
   | "AVAILABLE_QUANTITY_READ_ONLY";
 
+type OrderUpdateErrorCode =
+  "ORDER_LOCKED" | "INVALID_ORDER_STATUS" | "INVALID_DELIVERY_DATE";
+
+type CheckoutErrorCode =
+  | "EMPTY_CART"
+  | "UNKNOWN_DELIVERY_DISTRICT"
+  | "INVALID_DELIVERY_CANTON"
+  | "INVALID_DELIVERY_DISTRICT"
+  | "INVALID_DELIVERY_DETAILS";
+
+type CartErrorCode =
+  | "INVALID_CART_QUANTITY"
+  | "CART_ITEM_NOT_FOUND"
+  | "PRODUCT_UNAVAILABLE"
+  | "INSUFFICIENT_STOCK";
+
 type GeneralErrorCode =
   | "VALIDATION_FAILED"
   | "MALFORMED_JSON"
@@ -85,6 +101,9 @@ type ErrorCode =
   | OrderErrorCode
   | ProductQueryErrorCode
   | CategoryErrorCode
-  | StockErrorCode;
+  | StockErrorCode
+  | CartErrorCode
+  | CheckoutErrorCode
+  | OrderUpdateErrorCode;
 
 export type { ErrorCode as default };
