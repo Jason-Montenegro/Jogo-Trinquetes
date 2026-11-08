@@ -712,3 +712,31 @@ test("permanent deletion moves the stock history to the archive", async () => {
   assert.equal(row!.codigo_interno, null);
   assert.equal(row!.archived, "DELETE-001");
 });
+
+test("codes of deleted products are never generated again", async () => {
+  // GAM-002 is the highest code of the category; once deleted it lives only in the archive
+  assert.equal(
+    (await request("/admin/products/GAM-002/permanent", "DELETE")).status,
+    200,
+  );
+  // a restart rebuilds the generators from the database
+  const { initializeGenerators } =
+    await import("../models/ProductCodeGenerator.ts");
+  await initializeGenerators();
+  const created = await request<AdminProductView>(
+    "/admin/products",
+    "POST",
+    adminCookie,
+    {
+      category: "Games",
+      name: "After deletion",
+      description: "New description",
+      itemCost: 20,
+      availableQuantity: 0,
+      stockThreshold: 0,
+      allowsBackToBack: false,
+    },
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.body.internalCode, "GAM-003");
+});
