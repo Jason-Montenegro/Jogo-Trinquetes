@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { ADMIN_ORDERS, isOrderLocked } from "~/data/adminOrders";
+import { isOrderLocked } from "~/data/adminOrders";
+import { fromApiAdminOrder, type ApiAdminOrder } from "~/utils/apiAdminOrders";
 
 definePageMeta({
   layout: "admin",
@@ -8,8 +9,17 @@ definePageMeta({
 });
 
 const route = useRoute();
+const api = useApi();
+const number = computed(() => String(route.params.id));
+const { data: apiOrder } = await useAsyncData(
+  () => `admin-order-${number.value}`,
+  () =>
+    api<ApiAdminOrder>(
+      `/orders/view/${encodeURIComponent(number.value)}`,
+    ).catch(() => null),
+);
 const order = computed(() =>
-  ADMIN_ORDERS.find((o) => o.trackingNumber === route.params.id),
+  apiOrder.value ? fromApiAdminOrder(apiOrder.value) : undefined,
 );
 </script>
 

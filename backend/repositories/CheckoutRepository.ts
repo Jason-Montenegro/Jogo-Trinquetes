@@ -1,4 +1,4 @@
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, desc, eq, inArray, like } from "drizzle-orm";
 
 import { db } from "../db/index.ts";
 import {
@@ -26,6 +26,15 @@ export type DeliveryAddress = {
   canton: string;
   district: string;
   details: string;
+};
+
+export type OrderSummary = {
+  trackingNumber: string;
+  status: string;
+  orderDate: string;
+  itemCount: number;
+  total: number; // USD, IVA included
+  hasBackorder: boolean;
 };
 
 export type StoredOrder = {
@@ -159,6 +168,44 @@ const CheckoutRepository = {
       );
 
       return trackingNumber;
+    });
+  },
+
+  // the client's own orders, newest first
+  findClientOrders: async (username: string): Promise<OrderSummary[]> => {
+    const orders = await db
+      .select()
+      .from(pedido)
+      .where(eq(pedido.nombreUsuario, username))
+      .orderBy(desc(pedido.fechaSolicitud), desc(pedido.numeroGuia));
+    if (orders.length === 0) return [];
+
+    const lines = await db
+      .select()
+      .from(detallePedido)
+      .where(
+        inArray(
+          detallePedido.numeroGuia,
+          orders.map((order) => order.numeroGuia),
+        ),
+      );
+
+    return orders.map((order): OrderSummary => {
+      const mine = lines.filter((line) => line.numeroGuia === order.numeroGuia);
+      return {
+        trackingNumber: order.numeroGuia,
+        status: order.estado,
+        orderDate: order.fechaSolicitud,
+        itemCount: mine.reduce((sum, line) => sum + line.cantidad, 0),
+        total:
+          Math.round(
+            mine.reduce(
+              (sum, line) => sum + Number(line.precioUnitario) * line.cantidad,
+              0,
+            ) * 100,
+          ) / 100,
+        hasBackorder: mine.some((line) => line.contraPedido),
+      };
     });
   },
 

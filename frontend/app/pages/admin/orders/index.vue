@@ -1,5 +1,8 @@
 <script lang="ts" setup>
-import { ADMIN_ORDERS } from "~/data/adminOrders";
+import {
+  fromApiAdminOrder,
+  type ApiAdminOrderPage,
+} from "~/utils/apiAdminOrders";
 
 definePageMeta({
   layout: "admin",
@@ -7,7 +10,11 @@ definePageMeta({
   middleware: "admin",
 });
 
-const orders = ref(ADMIN_ORDERS);
+const api = useApi();
+const { data: page, error } = await useAsyncData("admin-orders", () =>
+  api<ApiAdminOrderPage>("/orders/view", { query: { pageSize: 100 } }),
+);
+const orders = computed(() => (page.value?.items ?? []).map(fromApiAdminOrder));
 </script>
 
 <template>
@@ -16,7 +23,13 @@ const orders = ref(ADMIN_ORDERS);
     <p class="admin-orders__subtitle">
       Consulta los pedidos realizados por tus clientes.
     </p>
-    <ul class="admin-orders__list">
+    <p v-if="error" class="admin-orders__error" role="alert">
+      No pudimos cargar los pedidos. Intenta de nuevo más tarde.
+    </p>
+    <p v-else-if="orders.length === 0" class="admin-orders__subtitle">
+      Todavía no hay pedidos.
+    </p>
+    <ul v-else class="admin-orders__list">
       <li v-for="order in orders" :key="order.trackingNumber">
         <AdminOrdersCard :order="order" />
       </li>
@@ -43,6 +56,14 @@ const orders = ref(ADMIN_ORDERS);
   font-size: 15px;
   line-height: 1.4;
   color: var(--jogo-muted);
+}
+
+.admin-orders__error {
+  padding: var(--space-3);
+  background-color: var(--color-danger-subtle);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  color: var(--color-danger);
 }
 
 .admin-orders__list {
