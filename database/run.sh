@@ -6,7 +6,7 @@ if [ $# -gt 0 ]; then shift; fi
 PSQL="psql -v ON_ERROR_STOP=1 --single-transaction"
 
 usage() {
-  echo "uso: npm run <comando> [-- <args>]\n"
+  echo "uso: npm run <comando> [<args>]\n"
   echo "comandos:"
   echo "\tdb:init: roles + tablas (migraciones) + datos base"
   echo "\tdb:reset: borra todo y vuelve a correr db:init"
@@ -15,8 +15,8 @@ usage() {
   echo "\tdb:base: carga los datos base necesarios para la app"
   echo "\tdb:drop: borra todos los objetos de la base de datos (conserva los roles)"
   echo "\tdb:seeds: imprime la lista de casos de prueba"
-  echo "\tdb:seed -- <nombre>: carga un caso de prueba en una base recién inicializada"
-  echo "\tdb:fresh -- <nombre>: borra todo, corre db:init y db:seed"
+  echo "\tdb:seed <nombre>: carga un caso de prueba en una base recién inicializada"
+  echo "\tdb:fresh <nombre>: borra todo, corre db:init y db:seed"
   echo "\tdb:help: muestra esta ayuda"
 }
 

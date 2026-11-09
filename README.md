@@ -65,7 +65,11 @@ random secret with the following command:
 openssl rand -base64 32
 ```
 
-The root .env file is used for the database credentials.
+The root .env file is used for the database credentials. Replace every
+`change-me` before the first start: `POSTGRES_*` is the superuser, used only by
+the database scripts, `APP_DB_PASSWORD` is the role the backend connects with,
+and each developer gets their own login role (`backend`, `jason`, etc.) to
+connect to the database on `localhost:5432`.
 
 Make sure ports 3000, 8000 and 5432 are available on your machine. If you have
 other apps running on those ports, stop them. Start docker and then run the
@@ -76,24 +80,37 @@ docker compose up --build
 ```
 
 The first time you run the command, it will take a few minutes to download the
-Docker images and build the containers. After that, you'll have to initiate the database with the seed data. Open another terminal in the project root and run:
+Docker images and build the containers. The backend will fail to start at this
+point because the database has no tables yet, that's expected. Open another
+terminal in the project root and initialize the database (roles, tables and the
+base data the app needs), this also restarts the backend:
 
 ```bash
 npm run db:init
 ```
 
-Then after, you'll want to seed the database with the initial data, check the
-available seed data with the following command:
+The database is empty after that. To load test data, check the available seeds:
 
 ```bash
 npm run db:seeds
 ```
 
-After that, you can run the following command to seed the database with the initial data:
+And load one of them:
 
 ```bash
 npm run db:seed <seed-name>
 ```
+
+Each seed expects a freshly initialized database and fails if there's already
+data. To switch to another seed, wipe the database and load it in one step:
+
+```bash
+npm run db:fresh <seed-name>
+```
+
+Every user in the seeds logs in with the password `Prueba123!`. The admin and
+client usernames of each seed are listed at the top of its file in
+`database/seeds/`.
 
 The database can change however you like through the scripts, check the root
 package.json for the available scripts. You can also run the following command to see the available commands:
@@ -110,23 +127,26 @@ Some useful commands for managing the Docker containers are:
 
 ```bash
 docker compose up -d --build            # start in the background
-docker compose logs -f <container-name> # follow the logs of one service
+docker compose logs -f <service-name>   # follow the logs of one service (backend, frontend, database)
 docker compose down                     # stop everything, keeps the database data
 docker compose down -v                  # stop everything and delete the database data
 ```
 
+After a `docker compose down -v` you have to run `npm run db:init` again.
+
 #### Admin view
 
-In the application, there are client and admin users. Admin users must be
-created directly in the running environment. To create an admin user follow
-the following instructions.
+In the application, there are client and admin users. Admin users can't
+register from the app. Every `caso_*` seed already includes one, but on an
+empty database or with the `catalogo` seed you have to create it yourself.
 
-Inside another terminal in the project root, copy the following command, replace
-the placeholders with the actual values (make sure the password is at least 8
-characters long) and run it:
+With the containers running, open another terminal in the project root, replace
+the placeholders and run the following command. The username must be 3 to 30
+characters long, and the password 8 to 128 characters long and not a common
+password:
 
 ```bash
-docker compose exec backend npm run admin:create -- <username> <email> <password>
+npm run admin:create -- <username> <email> <password>
 ```
 
 This command will create an admin user with the specified username, email, and
