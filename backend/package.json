@@ -6,7 +6,8 @@
     "dev": "tsx watch --env-file-if-exists=.env index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio",
+    "db:check": "drizzle-kit check",
+    "db:custom": "drizzle-kit generate --custom",
     "admin:create": "tsx --env-file-if-exists=.env scripts/createAdmin.ts",
     "lint": "eslint .",
     "lint:fix": "eslint --fix ."

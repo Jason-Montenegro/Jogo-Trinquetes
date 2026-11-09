@@ -11,53 +11,13 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@postgresdb:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@database:5432/${POSTGRES_DB}
     volumes:
       - ./backend:/app
       - backend-node-modules:/app/node_modules
     depends_on:
-      seeder:
-        condition: service_completed_successfully
-      postgresdb:
+      database:
         condition: service_healthy
-
-  migrate:
-    image: ecommerce-backend
-    pull_policy: never
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    command: [ "npm", "run", "db:migrate" ]
-    env_file:
-      - ./backend/.env
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgresdb:5432/${POSTGRES_DB}
-    volumes:
-      - ./backend:/app
-      - backend-node-modules:/app/node_modules
-    depends_on:
-      postgresdb:
-        condition: service_healthy
-    restart: "no"
-
-  seeder:
-    image: postgres:18
-    container_name: ecommerce-seeder
-    volumes:
-      - ./db-seed:/seed:ro
-    environment:
-      PGHOST: postgresdb
-      PGPORT: 5432
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB}
-    command: [ "psql", "-v", "db_name=${POSTGRES_DB}", "-v", "app_user=${APP_DB_USER}", "-v", "app_pass=${APP_DB_PASSWORD}", "-v", "jason_pass=${JASON_PASSWORD}", "-v", "juangonz_pass=${JUANGONZ_PASSWORD}", "-v", "juandi_pass=${JUANDI_PASSWORD}", "-v", "enrique_pass=${ENRIQUE_PASSWORD}", "-f", "/seed/main.sql" ]
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      postgresdb:
-        condition: service_healthy
-    restart: "no"
 
   frontend:
     image: ecommerce-frontend
@@ -77,13 +37,13 @@ services:
     depends_on:
       - backend
 
-  postgresdb:
+  database:
     image: postgres:18
-    container_name: ecommerce-postgresdb
+    container_name: ecommerce-database
     ports:
       - 127.0.0.1:5432:5432
     volumes:
-      - postgresdb-data:/var/lib/postgresql
+      - database-data:/var/lib/postgresql
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -94,8 +54,48 @@ services:
       timeout: 5s
       retries: 5
 
+  db-tools:
+    image: postgres:18
+    entrypoint: [ "sh", "/db/run.sh" ]
+    profiles: [ tools ]
+    volumes:
+      - ./database:/db:ro
+    environment:
+      PGHOST: database
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      BACKEND_PASSWORD: ${APP_DB_PASSWORD}
+      JASON_PASSWORD: ${JASON_PASSWORD}
+      JUANGONZ_PASSWORD: ${JUANGONZ_PASSWORD}
+      JUANDI_PASSWORD: ${JUANDI_PASSWORD}
+      ENRIQUE_PASSWORD: ${ENRIQUE_PASSWORD}
+    depends_on:
+      database:
+        condition: service_healthy
+
+  migrate-database:
+    image: ecommerce-backend
+    pull_policy: never
+    profiles: [ tools ]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: [ "npm", "run", "db:migrate" ]
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB}
+    volumes:
+      - ./backend:/app
+      - backend-node-modules:/app/node_modules
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
-  postgresdb-data:
+  database-data:
   backend-node-modules:
   frontend-node-modules:
   frontend-nuxt:
