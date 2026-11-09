@@ -11,6 +11,7 @@
     "db:base": "docker compose run --rm db-tools base",
     "db:seeds": "docker compose run --rm db-tools seeds",
     "db:seed": "docker compose run --rm db-tools seed",
+    "db:help": "docker compose run --rm db-tools help",
     "prepare": "husky",
     "check": "npm run lint && npm run format:check",
     "lint": "npm run lint:frontend && npm run lint:backend",

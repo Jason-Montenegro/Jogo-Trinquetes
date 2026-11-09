@@ -5,6 +5,20 @@ cmd="${1:-}";
 if [ $# -gt 0 ]; then shift; fi
 PSQL="psql -v ON_ERROR_STOP=1 --single-transaction"
 
+usage() {
+  echo "uso: npm run <comando> [-- <args>]\n"
+  echo "comandos:"
+  echo "\tdb:init: roles + tablas (migraciones) + datos base"
+  echo "\tdb:reset: borra todo y vuelve a correr db:init"
+  echo "\tdb:roles: agrega o actualiza los roles y sus permisos"
+  echo "\tdb:migrate: crea o actualiza las tablas con las migraciones de drizzle"
+  echo "\tdb:base: carga los datos base necesarios para la app"
+  echo "\tdb:drop: borra todos los objetos de la base de datos (conserva los roles)"
+  echo "\tdb:seeds: imprime la lista de casos de prueba"
+  echo "\tdb:seed -- <nombre>: carga un caso de prueba en una base recién inicializada"
+  echo "\tdb:help: muestra esta ayuda"
+}
+
 case "$cmd" in
   roles)
     $PSQL -v db_name="$PGDATABASE" \
@@ -29,14 +43,12 @@ case "$cmd" in
   seeds)
     for f in /db/seeds/*.sql; do basename "$f" .sql; done
     ;;
+  help)
+    usage
+    ;;
   *)
-    echo "run.sh [opcion] <args...>\n"
-    echo "opciones:"
-    echo "\troles: agrega roles a la base de datos"
-    echo "\tbase: corre los datos base necesarios para casos de prueba"
-    echo "\tdrop: borra todos los objetos de la base de datos"
-    echo "\tseeds: imprime la lista de casos de prueba"
-    echo "\tseed <nombre>: carga un caso de prueba"
+    echo "opción desconocida: '$cmd'\n"
+    usage
     exit 1
     ;;
 esac
