@@ -14,7 +14,7 @@
 -- %_IVA y precio_venta_con_IVA porque el schema no las almacena;
 -- son valores calculados por el backend.
 
-BEGIN;
+\ir comun/preambulo.sql
 
 -- 1) Categorias, con los porcentajes que heredan sus productos
 INSERT INTO categoria (nombre_categoria, abreviatura, costo_importacion, margen_ganancia)
@@ -717,7 +717,6 @@ ON CONFLICT (codigo_interno, url) DO UPDATE SET
   alt_text = EXCLUDED.alt_text,
   es_principal = TRUE;
 
-COMMIT;
 
 
 -- VERIFICACION

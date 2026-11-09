@@ -65,87 +65,92 @@ random secret with the following command:
 openssl rand -base64 32
 ```
 
-The root .env file is currently used for the database credentials. For now,
-there are hardcoded passwords for the users. Later on, these will be moved for
-deployment purposes. For now, just set the `APP_DB_USER` and `APP_DB_PASSWORD`
-to whichever user available you want (root, jason, enrique, juandi, juangonz).
+The root .env file is used for the database credentials. Replace every
+`change-me` before the first start: `POSTGRES_*` is the superuser, used only by
+the database scripts, `APP_DB_PASSWORD` is the role the backend connects with,
+and each developer gets their own login role (`backend`, `jason`, etc.) to
+connect to the database on `localhost:5432`.
 
-Make sure ports 3000 and 8000 are available on your machine. If you have other
-apps running on those ports, stop them. Start docker and then run the following
-command to start the application:
+Make sure ports 3000, 8000 and 5432 are available on your machine. If you have
+other apps running on those ports, stop them. Start docker and then run the
+following command to start the application:
 
 ```bash
 docker compose up --build
+```
+
+The first time you run the command, it will take a few minutes to download the
+Docker images and build the containers. The backend will fail to start at this
+point because the database has no tables yet, that's expected. Open another
+terminal in the project root and initialize the database (roles, tables and the
+base data the app needs), this also restarts the backend:
+
+```bash
+npm run db:init
+```
+
+The database is empty after that. To load test data, check the available seeds:
+
+```bash
+npm run db:seeds
+```
+
+And load one of them:
+
+```bash
+npm run db:seed <seed-name>
+```
+
+Each seed expects a freshly initialized database and fails if there's already
+data. To switch to another seed, wipe the database and load it in one step:
+
+```bash
+npm run db:fresh <seed-name>
+```
+
+Every user in the seeds logs in with the password `Prueba123!`. The admin and
+client usernames of each seed are listed at the top of its file in
+`database/seeds/`.
+
+The database can change however you like through the scripts, check the root
+package.json for the available scripts. You can also run the following command to see the available commands:
+
+```bash
+npm run db:help
 ```
 
 The frontend will be available at <http://localhost:3000> and the backend at
 <http://localhost:8000>. The backend only exposes the API endpoints to the
 frontend.
 
-The database data is persisted in a Docker volume, so you can stop and start the
-containers without losing your data.
-
 Some useful commands for managing the Docker containers are:
 
 ```bash
 docker compose up -d --build            # start in the background
-docker compose logs -f <container-name> # follow the logs of one service
+docker compose logs -f <service-name>   # follow the logs of one service (backend, frontend, database)
 docker compose down                     # stop everything, keeps the database data
 docker compose down -v                  # stop everything and delete the database data
 ```
 
+After a `docker compose down -v` you have to run `npm run db:init` again.
+
 #### Admin view
 
-In the application, there are client and admin users. Admin users must be
-created directly in the running environment. To create an admin user follow
-the following instructions.
+In the application, there are client and admin users. Admin users can't
+register from the app. Every `caso_*` seed already includes one, but on an
+empty database or with the `catalogo` seed you have to create it yourself.
 
-Inside another terminal in the project root, copy the following command, replace
-the placeholders with the actual values (make sure the password is at least 8
-characters long) and run it:
+With the containers running, open another terminal in the project root, replace
+the placeholders and run the following command. The username must be 3 to 30
+characters long, and the password 8 to 128 characters long and not a common
+password:
 
 ```bash
-docker compose exec backend npm run admin:create -- <username> <email> <password>
+npm run admin:create -- <username> <email> <password>
 ```
 
 This command will create an admin user with the specified username, email, and
 password. You can then access the admin panel using these credentials.
-
-Currently, the login module is not yet implemented. Instead, the only way to
-access the admin panel is by authenticating with the credentials of an admin
-user in the browser's console. To do this, follow the steps below:
-
-1. Open the following URL in your browser: <http://localhost:3000/admin>.
-
-2. Open the browser's developer console (usually by pressing F12 or
-right-clicking and selecting "Inspect" or "Inspect Element").
-
-3. In the console, copy the next command, replace the placeholder values with the
-actual credentials of the admin user you created earlier and run it:
-
-   ```javascript
-   await fetch('http://localhost:8000/api/v1/auth/login', {
-     method: 'POST',
-     headers: { 'Content-Type': 'application/json' },
-     credentials: "include",
-     body: JSON.stringify({ username: '<username>', password: '<password>' })
-   }).then((r) => r.json());
-   ```
-
-This command will send a login request to the backend and return a JSON response
-containing the authentication confirmation. The response should look like this:
-
-```json
-{
-  "user": {
-    "username": "<username>",
-    "email": "<email>",
-    "role": "admin"
-  }
-}
-```
-
-Refresh the page and you will be logged in as an admin user.
 
 ### Development workflow
 
@@ -162,11 +167,23 @@ person before merging. After merging, delete the feature branch.
 ## Project structure
 
 ```
-├── docker-compose.yml      # frontend, backend and database for development
+├── docker-compose.yml      # app services (frontend, backend, database) and tools (db-tools, migrate-database)
 ├── .env.example            # database credentials format (copy to .env)
 ├── .husky/                 # pre-commit hook (runs lint + format check)
-├── package.json            # root scripts: lint, format, check
-├── db-seed/                # database seed data (products, users)
+├── package.json            # root scripts: lint, format, check and db:* (run npm run db:help)
+├── database/               # everything the database needs besides the tables
+│   ├── run.sh              # entry point of the db-tools container (roles, base, drop, seed, seeds, help)
+│   ├── roles/
+│   │   ├── roles.sql       # group roles (app_user, dev_user) and login roles (backend, developers)
+│   │   └── privileges.sql  # database, schema and table privileges, including future tables
+│   ├── base/               # data the app needs to work (provinces, cantons, districts, client categories)
+│   ├── maintenance/
+│   │   └── drop.sql        # drops every object in the database, keeps the roles
+│   └── seeds/              # independent test cases, each one loads on a freshly initialized database
+│       ├── comun/
+│       │   └── preambulo.sql  # shared by every seed: test password hash, empty-database check, price helper
+│       ├── catalogo.sql    # full product catalog with images
+│       └── caso_*.sql      # test cases
 ├── design/                 # UI design mockups (admin-side, client-side)
 ├── frontend/               # Nuxt app
 │   ├── app/
@@ -174,9 +191,11 @@ person before merging. After merging, delete the feature branch.
 │   │   ├── layouts/        # default and admin layouts
 │   │   ├── components/     # Vue components
 │   │   ├── composables/    # shared logic (API access)
+│   │   ├── middleware/     # route guards (admin, client, guest)
 │   │   ├── utils/          # API helpers, price formatting, navigation
 │   │   ├── data/           # admin types and sample order data
 │   │   └── assets/css/     # global styles and design tokens
+│   ├── public/             # static files (favicon, images)
 │   ├── nuxt.config.ts      # Nuxt project configuration
 │   ├── Dockerfile
 │   └── .env.example        # API urls (copy to .env)
@@ -191,13 +210,17 @@ person before merging. After merging, delete the feature branch.
     ├── errors/             # custom errors and error handler
     ├── middlewares/        # middleware functions (auth, validation, error handling)
     ├── scripts/            # CLI scripts
+    ├── data/               # static data used by the app (common passwords list)
+    ├── tests/              # automated tests
+    ├── uploads/            # product images uploaded by admins (not versioned)
+    ├── logs/               # backend logs (not versioned)
     ├── db/
     │   ├── index.ts        # Drizzle client instance
     │   └── schema.ts       # database table definitions
-    ├── drizzle/            # generated migration files
+    ├── drizzle/            # migration files, the only source of the table structure
     ├── drizzle.config.ts   # Drizzle Kit config (schema location + DB connection)
     ├── Dockerfile
-    └── .env.example        # backend port (copy to .env)
+    └── .env.example        # backend port and JWT secret (copy to .env)
 ```
 
 ## AI usage
