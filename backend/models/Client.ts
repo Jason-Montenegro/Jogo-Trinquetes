@@ -1,14 +1,8 @@
-export type User = {
-  name: string;
-  email: string;
-  password: string;
-  role: "admin" | "client";
-};
-
 export type Client = {
-  user: User;
-  categoryName: "regular" | "frequent";
+  username: string;
+  email: string;
   legalId: string;
-  name: string;
+  fullName: string;
   phoneNumber: string;
+  categoryName: string; // "regular" | "frecuente"
 };

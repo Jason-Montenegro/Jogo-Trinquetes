@@ -1,11 +1,7 @@
 <script lang="ts" setup>
-const links = [
-  { href: "/admin/products", label: "Productos", iconClass: "fa-solid fa-box" },
-];
-
 const mainSiteURL = "/";
 
-// Only used on mobile, where the sidebar is a slide-in menu.
+// solo en telefono
 const isOpen = defineModel<boolean>({ default: false });
 
 function close() {
@@ -46,7 +42,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
       <nav class="admin-nav">
         <div class="admin-nav__links-container">
           <AdminSidebarLink
-            v-for="link in links"
+            v-for="link in adminSections"
             :key="link.href"
             :href="link.href"
             :label="link.label"

@@ -1,13 +1,10 @@
-import ProductRepository from "../repositories/ProductRepository.ts";
-import ImageRepository from "../repositories/ImageRepository.ts";
-import { type Image } from "../models/Product.ts";
-import { imageUrl, removeImageFile } from "../models/ProductImage.ts";
+import * as ImageUtils from "../models/ProductImage.ts";
 import ImageData from "../dtos/ImageData.ts";
-import {
-  InvalidImageError,
-  UnknownImageError,
-  UnknownProductError,
-} from "../errors/ProductErrors.ts";
+import ImageRepository from "../repositories/ImageRepository.ts";
+import ProductRepository from "../repositories/ProductRepository.ts";
+import { InvalidImageError, UnknownImageError } from "../errors/ImageErrors.ts";
+import { UnknownProductError } from "../errors/ProductQueryErrors.ts";
+import { type Image } from "../models/Product.ts";
 
 const ImagesService = {
   addImage: async (
@@ -15,26 +12,25 @@ const ImagesService = {
     file: Express.Multer.File | undefined,
     imageData: ImageData,
   ): Promise<Image> => {
-    if (!file) throw new InvalidImageError(["image"]);
+    if (!file) throw new InvalidImageError("No image file provided");
     // this file gets stored on disk by multer (library dep) before this runs
     // it's middleware set in the route entry point
-    try {
-      if (imageData.invalidFields.length > 0)
-        throw new InvalidImageError(imageData.invalidFields);
 
+    try {
+      imageData.assertValid();
       const product = await ProductRepository.findById(internalCode);
       if (!product) throw new UnknownProductError(internalCode);
 
       return await ImageRepository.add(
         internalCode,
         {
-          url: imageUrl(file.filename),
+          url: ImageUtils.toImageUrl(file.filename),
           altText: imageData.altText ?? product.name,
         },
         imageData.isPrimary,
       );
     } catch (error) {
-      await removeImageFile(file.filename);
+      await ImageUtils.removeImageFile(file.filename);
       throw error;
     }
   },
@@ -43,12 +39,12 @@ const ImagesService = {
     if (!(await ProductRepository.findById(internalCode)))
       throw new UnknownProductError(internalCode);
 
-    const url = imageUrl(imageId);
+    const url = ImageUtils.toImageUrl(imageId);
     if (!(await ImageRepository.findOne(internalCode, url)))
       throw new UnknownImageError(internalCode, imageId);
 
     await ImageRepository.remove(internalCode, url);
-    await removeImageFile(imageId);
+    await ImageUtils.removeImageFile(imageId);
   },
 };
 

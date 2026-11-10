@@ -1,3 +1,7 @@
+<script lang="ts" setup>
+const { data: categories } = useStoreCategories();
+</script>
+
 <template>
   <footer class="public-footer">
     <div class="public-footer__inner">
@@ -30,9 +34,9 @@
           <nav aria-labelledby="footer-categorias">
             <h2 id="footer-categorias">Categorías</h2>
             <ul>
-              <li v-for="category in storeCategories" :key="category.slug">
-                <NuxtLink :to="catalogCategoryRoute(category.slug)">
-                  {{ category.label }}
+              <li v-for="category in categories" :key="category.slug">
+                <NuxtLink :to="catalogCategoryRoute(category.name)">
+                  {{ category.name }}
                 </NuxtLink>
               </li>
             </ul>

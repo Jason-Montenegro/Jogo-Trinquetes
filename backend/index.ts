@@ -1,12 +1,19 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import {
+  initializeLogFile,
+  logRequestsMiddleware,
+} from "./middlewares/logRequests.ts";
 
 import ProductsRouter from "./routes/products.route.ts";
 import AdminRouter from "./routes/admin.route.ts";
 import AuthRouter from "./routes/auth.route.ts";
+import OrdersRouter from "./routes/orders.route.ts";
+import CartRouter from "./routes/cart.route.ts";
+import CheckoutRouter from "./routes/checkout.route.ts";
 
-import { codeGeneratorsReady } from "./models/ProductCodeGenerator.ts";
+import { initializeGenerators } from "./models/ProductCodeGenerator.ts";
 import { UPLOADS_ROOT } from "./models/ProductImage.ts";
 import { errorHandler, notFoundHandler } from "./errors/handleError.ts";
 
@@ -29,6 +36,7 @@ const corsOptions = {
 };
 
 // wiring middlewares
+app.use(logRequestsMiddleware);
 app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use("/uploads", express.static(UPLOADS_ROOT));
@@ -37,6 +45,9 @@ app.use("/uploads", express.static(UPLOADS_ROOT));
 app.use("/api/v1/auth", AuthRouter);
 app.use("/api/v1/products", ProductsRouter);
 app.use("/api/v1/admin", AdminRouter);
+app.use("/api/v1/orders", OrdersRouter);
+app.use("/api/v1/cart", CartRouter);
+app.use("/api/v1/checkout", CheckoutRouter);
 
 // unknown routes, malformed JSON, upload errors and anything not caught in
 // a controller
@@ -44,7 +55,9 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 // this generator is for product codes
-await codeGeneratorsReady;
+await initializeGenerators();
+// initialize the log file
+await initializeLogFile();
 
 try {
   app.listen(port, () => {

@@ -2,6 +2,7 @@
 definePageMeta({
   layout: "admin",
   name: "Admin",
+  middleware: "admin",
 });
 </script>
 

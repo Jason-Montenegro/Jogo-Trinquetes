@@ -12,8 +12,11 @@ import {
   boolean,
   date,
   timestamp,
+  jsonb,
   primaryKey,
   uniqueIndex,
+  index,
+  unique,
   foreignKey,
   check,
 } from "drizzle-orm/pg-core";
@@ -152,13 +155,30 @@ export const distrito = pgTable(
   ],
 );
 
+// los porcentajes de la categoría se copian a sus productos
 export const categoria = pgTable(
   "categoria",
   {
     nombreCategoria: varchar("nombre_categoria", { length: 50 }).primaryKey(),
+    abreviatura: varchar("abreviatura", { length: 10 })
+      .notNull()
+      .unique("categoria_abreviatura_key"),
+    costoImportacion: numeric("costo_importacion", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
+    margenGanancia: numeric("margen_ganancia", { precision: 5, scale: 2 })
+      .notNull()
+      .default("0"),
+    activo: boolean("activo").notNull().default(true),
   },
   (table) => [
     check("rvw_categoria_nombre", sql`${table.nombreCategoria} <> ''`),
+    check("rvw_categoria_abreviatura", sql`${table.abreviatura} <> ''`),
+    check(
+      "rvw_categoria_costo_importacion",
+      sql`${table.costoImportacion} >= 0`,
+    ),
+    check("rvw_categoria_margen_ganancia", sql`${table.margenGanancia} >= 0`),
   ],
 );
 
@@ -198,6 +218,98 @@ export const producto = pgTable(
     check("rvw_margen_ganancia", sql`${table.margenGanancia} >= 0`),
     check("rvw_cantidad_disponible", sql`${table.cantidadDisponible} >= 0`),
     check("rvw_umbral_stock", sql`${table.umbralStock} >= 0`),
+  ],
+);
+
+// Independent snapshot: deleting the original product must not delete its history.
+export const productoEliminado = pgTable("producto_eliminado", {
+  id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+  codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
+  codigoExterno: varchar("codigo_externo", { length: 50 }),
+  nombre: varchar("nombre", { length: 150 }).notNull(),
+  descripcion: text("descripcion").notNull(),
+  costoImportacion: numeric("costo_importacion", { precision: 12, scale: 2 }),
+  costoItem: numeric("costo_item", { precision: 12, scale: 2 }).notNull(),
+  margenGanancia: numeric("margen_ganancia", {
+    precision: 5,
+    scale: 2,
+  }).notNull(),
+  cantidadDisponible: integer("cantidad_disponible").notNull(),
+  umbralStock: integer("umbral_stock").notNull(),
+  permiteContraPedido: boolean("permite_contra_pedido").notNull(),
+  activo: boolean("activo").notNull(),
+  fechaCreacion: timestamp("fecha_creacion", { mode: "string" }).notNull(),
+  categorias: jsonb("categorias").$type<string[]>().notNull(),
+  imagenes: jsonb("imagenes")
+    .$type<{ url: string; altText: string; isPrimary: boolean }[]>()
+    .notNull(),
+  fechaEliminacion: timestamp("fecha_eliminacion", { mode: "string" })
+    .notNull()
+    .defaultNow(),
+  eliminadoPor: varchar("eliminado_por", { length: 30 }).notNull(),
+});
+export const actualizacionStock = pgTable(
+  "actualizacion_stock",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    // null once the product is permanently deleted
+    codigoInterno: varchar("codigo_interno", { length: 50 }),
+    // the archive of the deleted product; codes can be reused after a
+    // deletion, so the archive is linked by id, not by code
+    idProductoEliminado: integer("id_producto_eliminado"),
+    operacion: varchar("operacion", {
+      length: 10,
+      enum: ["Entrada", "Salida"],
+    }).notNull(),
+    cantidad: integer("cantidad").notNull(),
+    // date the stock actually moved, chosen by the admin
+    fechaActualizacion: date("fecha_actualizacion", {
+      mode: "string",
+    }).notNull(),
+    // when it was recorded and by whom, set by the server
+    fechaRegistro: timestamp("fecha_registro", { mode: "string" })
+      .notNull()
+      .defaultNow(),
+    registradoPor: varchar("registrado_por", { length: 30 }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "fk_actualizacion_stock_producto",
+      columns: [table.codigoInterno],
+      foreignColumns: [producto.codigoInterno],
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
+    foreignKey({
+      name: "fk_actualizacion_stock_producto_eliminado",
+      columns: [table.idProductoEliminado],
+      foreignColumns: [productoEliminado.id],
+    })
+      .onUpdate("restrict")
+      .onDelete("restrict"),
+    foreignKey({
+      name: "fk_actualizacion_stock_administrador",
+      columns: [table.registradoPor],
+      foreignColumns: [administrador.nombreUsuario],
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    check(
+      "rvw_actualizacion_stock_operacion",
+      sql`${table.operacion} IN ('Entrada', 'Salida')`,
+    ),
+    check("rvw_actualizacion_stock_cantidad", sql`${table.cantidad} > 0`),
+    check(
+      "rvw_actualizacion_stock_producto",
+      sql`num_nonnulls(${table.codigoInterno}, ${table.idProductoEliminado}) >= 1`,
+    ),
+    index("actualizacion_stock_producto_idx").on(
+      table.codigoInterno,
+      table.fechaActualizacion,
+    ),
+    index("actualizacion_stock_producto_eliminado_idx").on(
+      table.idProductoEliminado,
+    ),
   ],
 );
 
@@ -344,24 +456,36 @@ export const detalleCarrito = pgTable(
   ],
 );
 
+// Order lines outlive their product, like actualizacion_stock: deleting a product
+// moves its lines to the archive (id_producto_eliminado) and empties codigo_interno.
 export const detallePedido = pgTable(
   "detalle_pedido",
   {
     numeroGuia: varchar("numero_guia", { length: 50 }).notNull(),
-    codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
+    // null once the product is permanently deleted
+    codigoInterno: varchar("codigo_interno", { length: 50 }),
     cantidad: integer("cantidad").notNull(),
     precioUnitario: numeric("precio_unitario", {
       precision: 12,
       scale: 2,
     }).notNull(),
     contraPedido: boolean("contra_pedido").notNull().default(false),
+    // codigo_interno can be null, so it cannot be part of the primary key
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    // the archive of the deleted product, linked by id because codes can be reused
+    idProductoEliminado: integer("id_producto_eliminado"),
   },
   (table) => [
     check("detalle_pedido_cantidad_check", sql`${table.cantidad} > 0`),
-    primaryKey({
-      name: "detalle_pedido_pkey",
-      columns: [table.numeroGuia, table.codigoInterno],
-    }),
+    // one line per product in an order, before and after the product is deleted
+    unique("detalle_pedido_producto_unq").on(
+      table.numeroGuia,
+      table.codigoInterno,
+    ),
+    unique("detalle_pedido_producto_eliminado_unq").on(
+      table.numeroGuia,
+      table.idProductoEliminado,
+    ),
     foreignKey({
       name: "fk_detalle_pedido_pedido",
       columns: [table.numeroGuia],
@@ -375,11 +499,28 @@ export const detallePedido = pgTable(
       foreignColumns: [producto.codigoInterno],
     })
       .onUpdate("cascade")
+      .onDelete("set null"),
+    foreignKey({
+      name: "fk_detalle_pedido_producto_eliminado",
+      columns: [table.idProductoEliminado],
+      foreignColumns: [productoEliminado.id],
+    })
+      .onUpdate("restrict")
       .onDelete("restrict"),
     check("rvw_precio_unitario", sql`${table.precioUnitario} >= 0`),
+    check(
+      "rvw_detalle_pedido_producto",
+      sql`num_nonnulls(${table.codigoInterno}, ${table.idProductoEliminado}) >= 1`,
+    ),
+    index("detalle_pedido_producto_idx").on(table.codigoInterno),
+    index("detalle_pedido_producto_eliminado_idx").on(
+      table.idProductoEliminado,
+    ),
   ],
 );
 
+// every product needs a row here: the constraint triggers rvw_producto_categoria
+// and rvw_clasifica_categoria (migration 0004) check it when the transaction commits
 export const clasifica = pgTable(
   "clasifica",
   {

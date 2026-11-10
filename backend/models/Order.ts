@@ -2,26 +2,30 @@ export type Address = {
   canton: string;
   district: string;
   addressLine1: string;
-  addressLine2?: string;
 };
+
+export type OrderStatus =
+  "pending" | "processing" | "shipped" | "delivered" | "cancelled";
+
+export type PaymentMethod = "card" | "bank_transfer" | "sinpe" | "cash";
 
 export type Order = {
   trackingNumber: string;
   customerUser: string;
   orderDate: Date;
-  deliveryDate: Date;
-  status: "pending" | "processing" | "shipped" | "delivered" | "cancelled";
-  paymentMethod: "card" | "bank_transfer" | "sinpe" | "cash";
+  deliveryDate: Date | null;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
   address: Address;
   items: OrderItem[] | null;
 };
 
 export type OrderItem = {
-  orderTrackingNumber: string;
   productInternalCode: string;
   quantity: number;
   unitPrice: number;
   allowsBackToBack: boolean; // means "contrapedido"
+  productDeleted: boolean; // the product was permanently deleted after the order
 };
 
 export type ShoppingCart = {

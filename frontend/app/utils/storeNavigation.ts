@@ -6,12 +6,31 @@ export const storeLinks = [
   { href: "/sobre-nosotros", label: "Sobre nosotros" },
 ];
 
-export const storeCategories = [
-  { label: "Videojuegos", slug: "videojuegos" },
-  { label: "Legos", slug: "legos" },
-  { label: "Trading Cards", slug: "trading-cards" },
+export const storeAuthLinks = [
+  { href: "/login", label: "Iniciar sesion" },
+  { href: "/register", label: "Crear cuenta" },
 ];
 
-export function catalogCategoryRoute(slug: string) {
-  return { path: "/catalogo", query: { categoria: slug } };
+export const storeAdminLinks = [
+  { href: "/admin", label: "Panel de administrador" },
+  { href: "/logout", label: "Cerrar sesión" },
+];
+
+export const storeClientLinks = [
+  { href: "/cuenta", label: "Mi cuenta" },
+  { href: "/logout", label: "Cerrar sesión" },
+];
+
+// "Trading Cards" -> "trading-cards", "Juegos de mesa" -> "juegos-de-mesa"
+export function categorySlug(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export function catalogCategoryRoute(category: string) {
+  return { path: "/catalogo", query: { categoria: categorySlug(category) } };
 }

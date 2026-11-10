@@ -1,10 +1,5 @@
 <script lang="ts" setup>
-import {
-  ADMIN_PRODUCT_CATEGORIES,
-  type AdminProduct,
-  type AdminProductCategory,
-  type AdminProductInput,
-} from "~/data/adminProducts";
+import type { AdminProduct, AdminProductInput } from "~/data/adminProducts";
 import type { AdminProductImage } from "~/components/admin/products/AdminProductsImageGallery.vue";
 
 // Shared by the "new" and "edit" pages. Without `product` it creates.
@@ -14,13 +9,15 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   submit: [input: AdminProductInput, files: Map<string, File>];
+  editStock: [];
 }>();
 
 const products = useAdminProducts();
+const categories = useAdminCategories();
+const categoryNames = computed(() =>
+  categories.value.map((category) => category.name),
+);
 const formEl = ref<HTMLFormElement | null>(null);
-
-const numberText = (value: number | undefined, fallback: string) =>
-  value === undefined ? fallback : String(value);
 
 const form = reactive({
   sku: props.product?.sku ?? "",
@@ -30,18 +27,23 @@ const form = reactive({
   description: props.product?.description ?? "",
   cost:
     props.product?.cost === undefined ? "0.00" : props.product.cost.toFixed(2),
-  importPercent: numberText(props.product?.importPercent, "0"),
-  profitPercent: numberText(props.product?.profitPercent, "0"),
+  allowsBackToBack: props.product?.allowsBackToBack ?? false,
 });
 
-const pricing = computed(() => {
-  const numberOrZero = (text: string) => parseDecimal(text) || 0;
-  return calculateProductPricing({
-    cost: numberOrZero(form.cost),
-    importPercent: numberOrZero(form.importPercent),
-    profitPercent: numberOrZero(form.profitPercent),
-  });
-});
+// The percentages come from the category and are not edited here.
+const selectedCategory = computed(() =>
+  categories.value.find((category) => category.name === form.category),
+);
+const percentText = (value: number | undefined) =>
+  value === undefined ? "—" : String(value);
+
+const pricing = computed(() =>
+  calculateProductPricing({
+    cost: parseDecimal(form.cost) || 0,
+    importPercent: selectedCategory.value?.importPercent ?? 0,
+    profitPercent: selectedCategory.value?.profitPercent ?? 0,
+  }),
+);
 
 const initialUrls =
   props.product?.images ?? (props.product?.image ? [props.product.image] : []);
@@ -119,13 +121,9 @@ function validate() {
     found.sku = "Ya existe un producto con este SKU.";
   if (!form.name.trim()) found.name = REQUIRED;
   if (!form.category) found.category = "Selecciona una categoría.";
-  if (!/^\d+$/.test(form.stock.trim()))
+  if (!props.product && !/^\d+$/.test(form.stock.trim()))
     found.stock = "Ingresa un número entero, mayor o igual a 0.";
   if (Number.isNaN(parseDecimal(form.cost))) found.cost = INVALID_NUMBER;
-  if (Number.isNaN(parseDecimal(form.importPercent)))
-    found.importPercent = INVALID_NUMBER;
-  if (Number.isNaN(parseDecimal(form.profitPercent)))
-    found.profitPercent = INVALID_NUMBER;
 
   (Object.keys(form) as FieldName[]).forEach((field) => {
     errors[field] = found[field];
@@ -164,12 +162,11 @@ async function onSubmit() {
     {
       name: form.name.trim(),
       sku: form.sku.trim(),
-      category: form.category as AdminProductCategory,
+      category: form.category,
       stock: Number(form.stock),
       description: form.description.trim(),
       cost: parseDecimal(form.cost),
-      importPercent: parseDecimal(form.importPercent),
-      profitPercent: parseDecimal(form.profitPercent),
+      allowsBackToBack: form.allowsBackToBack,
       price: pricing.value.priceWithVat,
       image: urls[0] ?? null,
       images: urls,
@@ -221,11 +218,25 @@ async function onSubmit() {
           :error="errors.category"
           label="Categoría"
           placeholder="Seleccionar categoría"
-          :options="ADMIN_PRODUCT_CATEGORIES"
+          :options="categoryNames"
         />
       </div>
       <div class="product-form__row">
+        <div v-if="product" class="product-form__stock">
+          <AdminFormReadonlyField
+            label="Existencias"
+            :value="`${product.stock} unidades`"
+          />
+          <button
+            type="button"
+            class="product-form__button product-form__stock-button"
+            @click="emit('editStock')"
+          >
+            Actualizar existencias
+          </button>
+        </div>
         <AdminFormTextField
+          v-else
           v-model="form.stock"
           :error="errors.stock"
           label="Existencias"
@@ -241,13 +252,16 @@ async function onSubmit() {
         label="Descripción detallada"
         placeholder="Describe las características, el contenido y los detalles del producto."
       />
+      <AdminFormCheckbox
+        v-model="form.allowsBackToBack"
+        label="Activar contra pedido"
+      />
     </section>
 
     <section class="product-form__section">
       <h3 class="product-form__section-title">Costos y ganancia</h3>
       <p class="product-form__section-hint">
-        Ingresa los costos en dólares y los porcentajes. El precio de venta se
-        calcula automáticamente.
+        Ingresa el costo en dólares. Los porcentajes provienen de la categoría.
       </p>
       <div class="product-form__row product-form__row--thirds">
         <AdminFormTextField
@@ -256,17 +270,13 @@ async function onSubmit() {
           label="Costo del producto (USD)"
           inputmode="decimal"
         />
-        <AdminFormTextField
-          v-model="form.importPercent"
-          :error="errors.importPercent"
+        <AdminFormReadonlyField
           label="Importación (%)"
-          inputmode="decimal"
+          :value="percentText(selectedCategory?.importPercent)"
         />
-        <AdminFormTextField
-          v-model="form.profitPercent"
-          :error="errors.profitPercent"
+        <AdminFormReadonlyField
           label="Ganancia sobre el costo (%)"
-          inputmode="decimal"
+          :value="percentText(selectedCategory?.profitPercent)"
         />
       </div>
     </section>
@@ -454,6 +464,22 @@ async function onSubmit() {
   width: 220px;
 }
 
+.product-form__stock {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.product-form__stock > :first-child {
+  flex: 1;
+}
+
+.product-form__stock-button {
+  flex: none;
+  padding: 14px var(--space-4);
+}
+
 .product-form__button--primary {
   width: 240px;
   background-color: var(--jogo-purple);
@@ -485,8 +511,10 @@ async function onSubmit() {
     width: 100%;
   }
 
-  .product-form__actions {
+  .product-form__actions,
+  .product-form__stock {
     flex-direction: column;
+    align-items: stretch;
   }
 }
 </style>

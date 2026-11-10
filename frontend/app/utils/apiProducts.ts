@@ -1,8 +1,4 @@
-import type {
-  AdminProduct,
-  AdminProductCategory,
-  AdminProductInput,
-} from "~/data/adminProducts";
+import type { AdminProduct, AdminProductInput } from "~/data/adminProducts";
 
 // What the backend sends for a product (AdminProductView).
 export interface ApiImage {
@@ -21,6 +17,7 @@ export interface ApiProduct {
   importationCost: number;
   profitMargin: number;
   availableQuantity: number;
+  allowsBackToBack: boolean;
   active: boolean;
   images: ApiImage[];
   primaryImage: ApiImage | null;
@@ -35,18 +32,7 @@ export interface ApiPage<T> {
   totalPages: number;
 }
 
-// The backend spells "Videojuegos" as "Video Juegos".
-const CATEGORY_TO_API: Record<AdminProductCategory, string> = {
-  Videojuegos: "Video Juegos",
-  Legos: "Legos",
-  "Trading Cards": "Trading Cards",
-};
-
 export function fromApiProduct(api: ApiProduct): AdminProduct {
-  const category =
-    (Object.keys(CATEGORY_TO_API) as AdminProductCategory[]).find(
-      (key) => CATEGORY_TO_API[key] === api.category,
-    ) ?? "Videojuegos";
   // Principal image first.
   const images = [
     ...(api.primaryImage ? [api.primaryImage] : []),
@@ -57,7 +43,7 @@ export function fromApiProduct(api: ApiProduct): AdminProduct {
     id: api.internalCode,
     name: api.name,
     sku: api.externalCode ?? api.internalCode,
-    category,
+    category: api.category ?? "",
     stock: api.availableQuantity,
     price: api.pricing.price,
     status: api.active ? "Activo" : "Inactivo",
@@ -67,22 +53,19 @@ export function fromApiProduct(api: ApiProduct): AdminProduct {
     cost: api.itemCost,
     importPercent: api.importationCost,
     profitPercent: api.profitMargin,
+    allowsBackToBack: api.allowsBackToBack,
   };
 }
 
-// On create the backend also needs stockThreshold and allowsBackToBack, which
-// the form does not have yet; updates leave them untouched.
 export function toApiBody(input: AdminProductInput, creating: boolean) {
   return {
     externalCode: input.sku,
-    category: CATEGORY_TO_API[input.category],
+    category: input.category,
     name: input.name,
     description: input.description ?? "",
     itemCost: input.cost ?? 0,
-    importationCost: input.importPercent ?? 0,
-    profitMargin: input.profitPercent ?? 0,
-    availableQuantity: input.stock,
-    ...(creating ? { stockThreshold: 0, allowsBackToBack: false } : {}),
+    allowsBackToBack: input.allowsBackToBack ?? false,
+    ...(creating ? { availableQuantity: input.stock, stockThreshold: 0 } : {}),
   };
 }
 
@@ -96,6 +79,7 @@ export interface ApiPublicProduct {
   description: string;
   category: string | null;
   availableQuantity: number;
+  allowsBackToBack: boolean;
   images: ApiImage[];
   primaryImage: ApiImage | null;
   pricing: { price: number };
@@ -108,6 +92,7 @@ export interface PublicProduct {
   category: string | null; // backend category name
   price: number; // colones
   stock: number;
+  allowsBackToBack: boolean; // contrapedido
   images: string[]; // cover first
 }
 
@@ -124,6 +109,7 @@ export function fromApiPublic(api: ApiPublicProduct): PublicProduct {
     category: api.category,
     price: Math.round(api.pricing.price * USD_TO_CRC * 100) / 100,
     stock: api.availableQuantity,
+    allowsBackToBack: api.allowsBackToBack,
     images,
   };
 }

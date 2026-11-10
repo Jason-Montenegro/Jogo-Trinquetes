@@ -94,6 +94,12 @@ export function useAdminProductActions() {
     return fetchOne(id);
   }
 
+  // permanent removal: its orders and stock history are kept in the archive
+  async function removePermanently(id: string) {
+    await api(`/admin/products/${id}/permanent`, { method: "DELETE" });
+    products.value = products.value.filter((p) => p.id !== id);
+  }
+
   async function setActive(id: string, active: boolean) {
     if (active)
       await api(`/admin/products/${id}`, { method: "PUT", body: { active } });
@@ -101,10 +107,22 @@ export function useAdminProductActions() {
     return fetchOne(id);
   }
 
+  async function recordStock(id: string, body: ApiStockUpdateBody) {
+    const res = await api<ApiStockUpdateResponse>(
+      `/admin/products/${id}/stock`,
+      { method: "POST", body },
+    );
+    const product = products.value.find((p) => p.id === id);
+    if (product) replace({ ...product, stock: res.availableQuantity });
+    return res;
+  }
+
   return {
     fetchOne,
     create,
     update,
+    recordStock,
+    removePermanently,
     deactivate: (id: string) => setActive(id, false),
     reactivate: (id: string) => setActive(id, true),
   };

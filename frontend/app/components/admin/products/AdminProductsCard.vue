@@ -10,7 +10,14 @@ defineEmits<{
   reactivate: [];
 }>();
 
+const lowStock = computed(
+  () => props.product.stock > 0 && props.product.stock < 5,
+);
 const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
+const detailRoute = computed(() => ({
+  name: "AdminProductDetail",
+  params: { id: props.product.id },
+}));
 </script>
 
 <template>
@@ -24,9 +31,32 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
         </span>
       </div>
     </div>
-    <h3 class="product-card__name">{{ product.name }}</h3>
+    <!-- The name link is stretched over the whole card (see ::after below),
+         so clicking anywhere opens the detail; the actions sit above it. -->
+    <h3 class="product-card__name">
+      <NuxtLink :to="detailRoute" class="product-card__link">
+        {{ product.name }}
+      </NuxtLink>
+    </h3>
     <p class="product-card__meta">{{ product.sku }}</p>
-    <p class="product-card__meta">Existencias: {{ product.stock }}</p>
+    <!-- These rows are always rendered (hidden when they don't apply) so
+         every card keeps the same height and the prices line up. -->
+    <p
+      class="product-card__stock-alert"
+      :class="{ 'product-card__slot--empty': !lowStock }"
+    >
+      ¡Quedan pocas existencias!
+    </p>
+    <p v-if="product.stock > 0" class="product-card__meta">
+      Existencias: {{ product.stock }}
+    </p>
+    <p v-else class="product-card__nostock-alert">No quedan existencias</p>
+    <p
+      class="product-card__tag"
+      :class="{ 'product-card__slot--empty': !product.allowsBackToBack }"
+    >
+      Disponible a contrapedido
+    </p>
     <p class="product-card__price">{{ formattedPrice }}</p>
     <p
       class="product-card__status"
@@ -38,7 +68,7 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
     </p>
     <div class="product-card__actions">
       <NuxtLink
-        :to="{ name: 'AdminProductDetail', params: { id: product.id } }"
+        :to="detailRoute"
         class="product-card__action"
         :aria-label="`Ver ${product.name}`"
       >
@@ -85,6 +115,7 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
 
 <style scoped>
 .product-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 344px;
@@ -92,6 +123,30 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
   background-color: var(--jogo-white);
   border: 1px solid #d9d9d9;
   border-radius: 9px;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.product-card:hover {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
+
+.product-card:has(.product-card__link:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.product-card__link {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+.product-card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
 .product-card__image {
@@ -161,6 +216,36 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
   color: #636363;
 }
 
+.product-card__stock-alert {
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold);
+  line-height: normal;
+  color: var(--jogo-purple);
+}
+
+.product-card__nostock-alert {
+  font-size: 16px;
+  font-weight: var(--font-weight-semibold);
+  line-height: normal;
+  color: var(--jogo-purple);
+}
+
+.product-card__tag {
+  align-self: flex-start;
+  margin-block: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--jogo-lavender);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+  line-height: normal;
+  color: var(--jogo-purple);
+}
+
+.product-card__slot--empty {
+  visibility: hidden;
+}
+
 .product-card__price {
   font-size: 15px;
   line-height: normal;
@@ -179,6 +264,8 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
 }
 
 .product-card__actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   gap: 5px;
@@ -251,8 +338,16 @@ const formattedPrice = computed(() => `$${props.product.price.toFixed(2)} USD`);
     color: #6b6b6b;
   }
 
+  .product-card__stock-alert {
+    font-size: 11px;
+  }
+
   .product-card__price {
     font-size: 12px;
+  }
+
+  .product-card__tag {
+    font-size: 10px;
   }
 
   .product-card__actions {

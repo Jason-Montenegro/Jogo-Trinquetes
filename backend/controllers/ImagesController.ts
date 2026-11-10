@@ -1,15 +1,15 @@
 import { type Request, type Response } from "express";
-
 import ImagesService from "../services/ImagesService.ts";
 import ImageData from "../dtos/ImageData.ts";
 import { handleError } from "../errors/handleError.ts";
 
 const addImage = async (req: Request, res: Response) => {
   try {
+    const imageData = new ImageData(req.body);
     const image = await ImagesService.addImage(
       req.params.id as string,
       req.file,
-      new ImageData(req),
+      imageData,
     );
     res.status(201).json(image);
   } catch (error) {

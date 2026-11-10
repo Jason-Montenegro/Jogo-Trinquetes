@@ -17,9 +17,6 @@ defineEmits<{
       />
     </NuxtLink>
     <span class="admin-top-header__section">Administración</span>
-    <NuxtLink to="/" class="admin-top-header__store-link"
-      >Ver tienda →</NuxtLink
-    >
     <button
       type="button"
       class="admin-top-header__menu-button"

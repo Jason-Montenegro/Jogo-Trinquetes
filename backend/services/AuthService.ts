@@ -1,13 +1,15 @@
 import UserRepository from "../repositories/UserRepository.ts";
 import Password from "../models/Password.ts";
 import SessionToken, { type SessionUser } from "../models/SessionToken.ts";
-import { type User } from "../models/Client.ts";
-import LoginData from "../dtos/LoginData.ts";
+import { type Client } from "../models/Client.ts";
+import { type User } from "../models/User.ts";
 import UserData from "../dtos/UserData.ts";
+import LoginData from "../dtos/LoginData.ts";
+import ClientData from "../dtos/ClientData.ts";
 import {
   InvalidCredentialsError,
-  InvalidUserDataError,
   NotAuthenticatedError,
+  NotClientError,
   UserAlreadyExistsError,
 } from "../errors/AuthErrors.ts";
 
@@ -24,15 +26,14 @@ const AuthService = {
   login: async (
     loginData: LoginData,
   ): Promise<{ token: string; user: SessionUser }> => {
-    if (loginData.missingFields.length > 0)
-      throw new InvalidUserDataError(loginData.missingFields);
-
-    const user = await UserRepository.findByLogin(loginData.username!);
+    loginData.assertValid();
+    const user = await UserRepository.findByLogin(loginData.login);
+    if (!user) throw new InvalidCredentialsError();
     const passwordMatches = await Password.verify(
-      loginData.password!,
+      loginData.password,
       user?.password ?? (await dummyHash),
     );
-    if (!user || !passwordMatches) throw new InvalidCredentialsError();
+    if (!passwordMatches) throw new InvalidCredentialsError();
 
     return { token: SessionToken.create(user.name), user: toSessionUser(user) };
   },
@@ -48,21 +49,58 @@ const AuthService = {
     return toSessionUser(user);
   },
 
+  getAccount: async (token: string | undefined): Promise<Client> => {
+    const user = await AuthService.getSession(token);
+    const client = await UserRepository.findClientByUsername(user.username);
+    if (!client) throw new NotClientError();
+
+    return client;
+  },
+
   logout: (token: string | undefined): void => {
     if (token) SessionToken.revoke(token);
   },
 
   createAdmin: async (userData: UserData): Promise<void> => {
-    if (userData.invalidFields.length > 0)
-      throw new InvalidUserDataError(userData.invalidFields);
+    userData.assertValid();
     if (await UserRepository.exists(userData.username, userData.email))
-      throw new UserAlreadyExistsError();
+      throw new UserAlreadyExistsError(userData.username);
 
     await UserRepository.createAdmin({
       username: userData.username,
       email: userData.email,
       passwordHash: await Password.hash(userData.password),
     });
+  },
+
+  signupClient: async (clientData: ClientData): Promise<Client> => {
+    clientData.assertValid();
+
+    if (
+      await UserRepository.exists(
+        clientData.userData.username,
+        clientData.userData.email,
+      )
+    )
+      throw new UserAlreadyExistsError(clientData.userData.username);
+
+    await UserRepository.createClient({
+      username: clientData.userData.username,
+      email: clientData.userData.email,
+      passwordHash: await Password.hash(clientData.userData.password),
+      fullName: clientData.fullName,
+      phoneNumber: clientData.phoneNumber,
+      legalId: clientData.legalId,
+    });
+
+    return {
+      username: clientData.userData.username,
+      email: clientData.userData.email,
+      legalId: clientData.legalId,
+      fullName: clientData.fullName,
+      phoneNumber: clientData.phoneNumber,
+      categoryName: "regular",
+    };
   },
 };
 

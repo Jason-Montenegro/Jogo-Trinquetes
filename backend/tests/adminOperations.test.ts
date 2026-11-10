@@ -1,0 +1,742 @@
+import assert from "node:assert/strict";
+import { after, before, beforeEach, test } from "node:test";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { type Server } from "node:http";
+import express from "express";
+import cookieParser from "cookie-parser";
+import postgres from "postgres";
+import { type Order } from "../models/Order.ts";
+import { type AdminProductView, type Page } from "../models/Product.ts";
+import {
+  todayInCostaRica,
+  type StockHistory,
+  type StockUpdateRecord,
+} from "../models/StockUpdate.ts";
+import type {
+  AdminCategoryView,
+  PublicCategoryView,
+} from "../models/Category.ts";
+
+// Requires a PostgreSQL test connection with permission to create a schema.
+// Only the temporary schema created here is populated, truncated and removed.
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl)
+  throw new Error("Set TEST_DATABASE_URL to a PostgreSQL test database");
+const schema = "sprint2_test_" + randomUUID().replaceAll("-", "");
+let adminSql: ReturnType<typeof postgres>;
+let sql: ReturnType<typeof postgres>;
+let db: typeof import("../db/index.ts").db;
+let listener: Server;
+let baseUrl: string;
+let adminCookie: string;
+let clientCookie: string;
+
+before(async () => {
+  adminSql = postgres(testUrl, { max: 1, onnotice: () => {} });
+  await adminSql.unsafe(`CREATE SCHEMA "${schema}"`);
+  const scopedUrl = new URL(testUrl);
+  scopedUrl.searchParams.set("search_path", schema);
+  scopedUrl.searchParams.set("max", "1");
+  process.env.DATABASE_URL = scopedUrl.toString();
+  process.env.JWT_SECRET = randomUUID();
+  sql = postgres(scopedUrl.toString(), { max: 1, onnotice: () => {} });
+  await sql.unsafe(`SET search_path TO "${schema}"`);
+
+  const journal = JSON.parse(
+    await readFile(
+      new URL("../drizzle/meta/_journal.json", import.meta.url),
+      "utf8",
+    ),
+  ) as {
+    entries: { tag: string }[];
+  };
+  for (const entry of journal.entries) {
+    const migration = await readFile(
+      new URL(`../drizzle/${entry.tag}.sql`, import.meta.url),
+      "utf8",
+    );
+    // Original migrations qualify references with public. Isolate those too.
+    await sql.unsafe(migration.replaceAll('"public".', `"${schema}".`));
+  }
+  ({ db } = await import("../db/index.ts"));
+  await db.$client.unsafe(`SET search_path TO "${schema}"`);
+  const { default: AdminRouter } = await import("../routes/admin.route.ts");
+  const { default: OrdersRouter } = await import("../routes/orders.route.ts");
+  const { default: ProductsRouter } =
+    await import("../routes/products.route.ts");
+  const { errorHandler, notFoundHandler } =
+    await import("../errors/handleError.ts");
+  const { default: SessionToken } = await import("../models/SessionToken.ts");
+  adminCookie = "session=" + SessionToken.create("testadmin");
+  clientCookie = "session=" + SessionToken.create("testclient");
+  const app = express();
+  app.use(cookieParser());
+  app.use("/api/v1/admin", AdminRouter);
+  app.use("/api/v1/orders", OrdersRouter);
+  app.use("/api/v1/products", ProductsRouter);
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  listener = await new Promise<Server>((resolve) => {
+    const server = app.listen(0, "127.0.0.1", () => resolve(server));
+  });
+  const address = listener.address();
+  assert.ok(address && typeof address !== "string");
+  baseUrl = `http://127.0.0.1:${address.port}/api/v1`;
+});
+
+after(async () => {
+  if (listener)
+    await new Promise<void>((resolve, reject) =>
+      listener.close((error) => (error ? reject(error) : resolve())),
+    );
+  if (db) await db.$client.end();
+  if (sql) await sql.end();
+  if (adminSql) {
+    await adminSql.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    await adminSql.end();
+  }
+});
+
+beforeEach(async () => {
+  await sql.unsafe(
+    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, promocion, producto_eliminado, actualizacion_stock RESTART IDENTITY CASCADE`,
+  );
+  await sql`INSERT INTO usuario VALUES ('testadmin', 'admin@example.invalid', 'unused'), ('testclient', 'client@example.invalid', 'unused')`;
+  await sql`INSERT INTO administrador VALUES ('testadmin')`;
+  await sql`INSERT INTO categoria_cliente VALUES ('regular')`;
+  await sql`INSERT INTO cliente VALUES ('testclient', 'TEST-ID', 'Test Client', NULL, 'regular')`;
+  await sql`INSERT INTO provincia VALUES ('San José')`;
+  await sql`INSERT INTO canton VALUES ('Central', 'San José')`;
+  await sql`INSERT INTO distrito VALUES ('Central', 'Carmen')`;
+  await sql`INSERT INTO categoria (nombre_categoria, abreviatura) VALUES ('Games', 'GAM'), ('Other', 'OTH'), ('Empty', 'EMP'), ('Rollback', 'RBK')`;
+  for (const [code, category, active] of [
+    ["ORDERED-001", "Games", true],
+    ["GAM-001", "Games", true],
+    ["GAM-002", "Games", false],
+    ["OTH-001", "Other", true],
+    ["DELETE-001", "Games", true],
+    ["ROLL-001", "Rollback", true],
+  ] as const) {
+    // one transaction: every product needs its category when it commits
+    await sql.begin(async (tx) => {
+      await tx`INSERT INTO producto (codigo_interno, codigo_externo, nombre, descripcion, costo_importacion, costo_item, margen_ganancia, cantidad_disponible, umbral_stock, permite_contra_pedido, activo)
+        VALUES (${code}, 'EXT-1', ${code}, 'Test product', 10.25, 20.50, 30.75, 4, 1, true, ${active})`;
+      await tx`INSERT INTO clasifica VALUES (${code}, ${category})`;
+    });
+  }
+  await sql`INSERT INTO imagen_producto VALUES ('DELETE-001', '/uploads/products/history-test.png', 'Historical image', true)`;
+  await sql`INSERT INTO carrito VALUES ('testclient')`;
+  await sql`INSERT INTO detalle_carrito VALUES ('testclient', 'DELETE-001', 1)`;
+  for (const [guide, date, status, payment] of [
+    ["ORDER-A", "2026-11-03", "Pendiente", "SINPE"],
+    ["ORDER-B", "2026-11-03", "Entregado", "Tarjeta"],
+    ["ORDER-C", "2026-11-02", "Cancelado", "Efectivo"],
+  ]) {
+    await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
+      VALUES (${guide!}, 'testclient', ${date!}, ${status!}, ${payment!}, 'Central', 'Carmen', 'Test address')`;
+    await sql`INSERT INTO detalle_pedido VALUES (${guide!}, 'ORDERED-001', 2, 31.25, false)`;
+  }
+  const { initializeGenerators } =
+    await import("../models/ProductCodeGenerator.ts");
+  await initializeGenerators();
+});
+
+async function request<T = { error: { code: string } }>(
+  path: string,
+  method = "GET",
+  cookie = adminCookie,
+  body?: unknown,
+) {
+  const headers: Record<string, string> = {};
+  if (cookie) headers.cookie = cookie;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const response = await fetch(baseUrl + path, {
+    method,
+    headers,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  return { status: response.status, body: (await response.json()) as T };
+}
+
+test("new endpoints require a session and an administrator", async () => {
+  for (const [path, method] of [
+    ["/orders", "GET"],
+    ["/admin/products/DELETE-001/permanent", "DELETE"],
+    ["/admin/categories/Games/deactivate", "PATCH"],
+    ["/admin/products/GAM-001/stock", "GET"],
+    ["/admin/products/GAM-001/stock", "POST"],
+  ]) {
+    const anonymous = await request(path!, method!, "");
+    assert.equal(anonymous.status, 401);
+    assert.equal(anonymous.body.error.code, "NOT_AUTHENTICATED");
+    const client = await request(path!, method!, clientCookie);
+    assert.equal(client.status, 403);
+    assert.equal(client.body.error.code, "NOT_ADMIN");
+  }
+  assert.equal(
+    (await sql`SELECT count(*)::int AS total FROM producto_eliminado`)[0]!
+      .total,
+    0,
+  );
+});
+
+test("all orders are paginated with stable order and existing item mappings", async () => {
+  const first = await request<Page<Order>>("/orders?pageSize=1");
+  assert.equal(first.status, 200);
+  assert.equal(first.body.total, 3);
+  assert.equal(first.body.totalPages, 3);
+  assert.equal(first.body.items.length, 1);
+  const order = first.body.items[0];
+  assert.ok(order);
+  const item = order.items?.[0];
+  assert.ok(item);
+  assert.equal(order.trackingNumber, "ORDER-A");
+  assert.equal(order.status, "pending");
+  assert.equal(order.paymentMethod, "sinpe");
+  assert.equal(item.unitPrice, 31.25);
+  assert.equal(item.quantity, 2);
+  const second = await request<Page<Order>>("/orders?page=2&pageSize=1");
+  assert.deepEqual(
+    second.body.items.map((order) => order.trackingNumber),
+    ["ORDER-B"],
+  );
+  assert.deepEqual(
+    (await request<Page<Order>>("/orders?page=9")).body.items,
+    [],
+  );
+  assert.equal((await request<Page<Order>>("/orders")).body.pageSize, 12);
+});
+
+test("order pagination rejects invalid query values", async () => {
+  for (const query of [
+    "page=0",
+    "page=-1",
+    "page=1.5",
+    "page=abc",
+    "page=",
+    "page=1&page=2",
+    "pageSize=101",
+    "pageSize=0",
+    "pageSize=x",
+    "page=9007199254740991&pageSize=100",
+  ]) {
+    const result = await request("/orders?" + query);
+    assert.equal(result.status, 400, query);
+    assert.equal(result.body.error.code, "VALIDATION_FAILED");
+  }
+});
+
+test("an empty order list returns a complete empty page", async () => {
+  await sql`DELETE FROM detalle_pedido`;
+  await sql`DELETE FROM pedido`;
+  assert.deepEqual((await request<Page<Order>>("/orders")).body, {
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 12,
+    totalPages: 0,
+  });
+});
+
+test("the three existing order endpoints retain their responses", async () => {
+  const client = await request<Order[]>("/orders/all/client/testclient");
+  assert.equal(client.status, 200);
+  assert.equal(client.body.length, 3);
+  const product = await request<Order[]>("/orders/all/ORDERED-001");
+  assert.equal(product.status, 200);
+  assert.equal(product.body.length, 3);
+  const detail = await request<Order>("/orders/ORDER-B");
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.trackingNumber, "ORDER-B");
+  assert.equal(detail.body.status, "delivered");
+  assert.equal((await request("/orders/MISSING")).status, 404);
+});
+
+test("permanent deletion archives the snapshot and removes live relations", async () => {
+  const result = await request(
+    "/admin/products/DELETE-001/permanent",
+    "DELETE",
+  );
+  assert.equal(result.status, 200);
+  const [history] =
+    await sql`SELECT * FROM producto_eliminado WHERE codigo_interno = 'DELETE-001'`;
+  assert.ok(history);
+  assert.equal(history.eliminado_por, "testadmin");
+  assert.equal(Number(history.costo_item), 20.5);
+  assert.equal(Number(history.margen_ganancia), 30.75);
+  assert.ok(history.fecha_eliminacion);
+  assert.deepEqual(history.categorias, ["Games"]);
+  assert.deepEqual(history.imagenes, [
+    {
+      url: "/uploads/products/history-test.png",
+      altText: "Historical image",
+      isPrimary: true,
+    },
+  ]);
+  for (const table of [
+    "producto",
+    "clasifica",
+    "imagen_producto",
+    "detalle_carrito",
+  ]) {
+    assert.equal(
+      (
+        await sql.unsafe(
+          `SELECT count(*)::int AS total FROM ${table} WHERE codigo_interno = 'DELETE-001'`,
+        )
+      )[0]!.total,
+      0,
+    );
+  }
+  assert.equal(
+    (await request("/admin/products/DELETE-001/permanent", "DELETE")).status,
+    404,
+  );
+  assert.equal(
+    (await sql`SELECT count(*)::int AS total FROM producto_eliminado`)[0]!
+      .total,
+    1,
+  );
+});
+
+test("permanent deletion keeps the orders and empties the carts", async () => {
+  await sql`INSERT INTO detalle_carrito VALUES ('testclient', 'ORDERED-001', 3)`;
+  const result = await request(
+    "/admin/products/ORDERED-001/permanent",
+    "DELETE",
+  );
+  assert.equal(result.status, 200);
+  const [archive] =
+    await sql`SELECT id FROM producto_eliminado WHERE codigo_interno = 'ORDERED-001'`;
+  assert.ok(archive);
+  // the lines keep quantity and price, and point to the archive
+  const lines =
+    await sql`SELECT numero_guia, codigo_interno, id_producto_eliminado, cantidad, precio_unitario FROM detalle_pedido ORDER BY numero_guia`;
+  assert.deepEqual(
+    lines.map((line) => [
+      line.numero_guia,
+      line.codigo_interno,
+      line.id_producto_eliminado,
+      line.cantidad,
+      Number(line.precio_unitario),
+    ]),
+    ["ORDER-A", "ORDER-B", "ORDER-C"].map((guide) => [
+      guide,
+      null,
+      archive.id,
+      2,
+      31.25,
+    ]),
+  );
+  assert.equal(
+    (
+      await sql`SELECT count(*)::int AS total FROM detalle_carrito WHERE codigo_interno = 'ORDERED-001'`
+    )[0]!.total,
+    0,
+  );
+
+  // a new product with the same code does not take over the old orders
+  await sql.begin(async (tx) => {
+    await tx`INSERT INTO producto (codigo_interno, nombre, descripcion, costo_item, margen_ganancia)
+      VALUES ('ORDERED-001', 'Reused code', 'New product', 1, 1)`;
+    await tx`INSERT INTO clasifica VALUES ('ORDERED-001', 'Games')`;
+  });
+  const view = await request<{
+    items: { internalCode: string; name: string; productDeleted: boolean }[];
+  }>("/orders/view/ORDER-A");
+  assert.equal(view.status, 200);
+  assert.deepEqual(
+    view.body.items.map((item) => [
+      item.internalCode,
+      item.name,
+      item.productDeleted,
+    ]),
+    [["ORDERED-001", "ORDERED-001", true]],
+  );
+  const detail = await request<Order>("/orders/ORDER-A");
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.items?.[0]?.productInternalCode, "ORDERED-001");
+  assert.equal(detail.body.items?.[0]?.productDeleted, true);
+  const ofNewProduct = await request<Order[]>("/orders/all/ORDERED-001");
+  assert.equal(ofNewProduct.body.length, 0);
+});
+
+test("order lines only change product when it is renamed or deleted", async () => {
+  const rejectsLink = (query: Promise<unknown>) =>
+    assert.rejects(
+      query,
+      (error: { constraint_name?: string }) =>
+        error.constraint_name === "rvw_detalle_pedido_producto_eliminado",
+    );
+  await rejectsLink(
+    sql`UPDATE detalle_pedido SET codigo_interno = 'GAM-001' WHERE numero_guia = 'ORDER-A'`,
+  );
+  await rejectsLink(
+    sql`UPDATE detalle_pedido SET codigo_interno = NULL, id_producto_eliminado = NULL WHERE numero_guia = 'ORDER-A'`,
+  );
+  // the archive of another product is rejected
+  await request("/admin/products/DELETE-001/permanent", "DELETE");
+  const [other] = await sql`SELECT id FROM producto_eliminado`;
+  await rejectsLink(
+    sql`UPDATE detalle_pedido SET id_producto_eliminado = ${other!.id} WHERE numero_guia = 'ORDER-A'`,
+  );
+  // other columns are not guarded, and renaming the product carries the lines along
+  await sql`UPDATE detalle_pedido SET cantidad = 5 WHERE numero_guia = 'ORDER-A'`;
+  await sql`UPDATE producto SET codigo_interno = 'ORDERED-002' WHERE codigo_interno = 'ORDERED-001'`;
+  assert.deepEqual(
+    (await sql`SELECT DISTINCT codigo_interno FROM detalle_pedido`).map(
+      (line) => line.codigo_interno,
+    ),
+    ["ORDERED-002"],
+  );
+});
+
+test("deactivation keeps its original route and does not create history", async () => {
+  const result = await request<{ message: string }>(
+    "/admin/products/ORDERED-001",
+    "DELETE",
+  );
+  assert.equal(result.status, 200);
+  assert.equal(result.body.message, "Product deactivated successfully");
+  assert.equal(
+    (
+      await sql`SELECT activo FROM producto WHERE codigo_interno = 'ORDERED-001'`
+    )[0]!.activo,
+    false,
+  );
+  assert.equal(
+    (await sql`SELECT count(*)::int AS total FROM producto_eliminado`)[0]!
+      .total,
+    0,
+  );
+  assert.equal((await request("/orders/ORDER-A")).status, 200);
+});
+
+test("product deletion validates codes and reports missing products", async () => {
+  assert.equal(
+    (await request("/admin/products/bad!/permanent", "DELETE")).status,
+    400,
+  );
+  assert.equal(
+    (await request("/admin/products/MISSING/permanent", "DELETE")).status,
+    404,
+  );
+});
+
+test("category deactivation hides its products without changing them and is repeatable", async () => {
+  const result = await request<AdminCategoryView>(
+    "/admin/categories/Games/deactivate",
+    "PATCH",
+  );
+  assert.equal(result.status, 200);
+  assert.equal(result.body.name, "Games");
+  assert.equal(result.body.active, false);
+  assert.equal(result.body.products, 4);
+  const products =
+    await sql`SELECT codigo_interno, activo FROM producto INNER JOIN clasifica USING (codigo_interno) WHERE nombre_categoria = 'Games' ORDER BY codigo_interno`;
+  assert.deepEqual(
+    products.map((product) => [product.codigo_interno, product.activo]),
+    [
+      ["DELETE-001", true],
+      ["GAM-001", true],
+      ["GAM-002", false],
+      ["ORDERED-001", true],
+    ],
+  );
+  assert.equal((await request("/products/GAM-001", "GET", "")).status, 404);
+  assert.equal(
+    (await sql`SELECT count(*)::int AS total FROM detalle_pedido`)[0]!.total,
+    3,
+  );
+  const again = await request<AdminCategoryView>(
+    "/admin/categories/Games/deactivate",
+    "PATCH",
+  );
+  assert.equal(again.status, 200);
+  assert.equal(again.body.active, false);
+  const categories = await request<PublicCategoryView[]>(
+    "/products/categories",
+  );
+  assert.ok(!categories.body.some((category) => category.name === "Games"));
+});
+
+test("empty and unknown categories have controlled responses", async () => {
+  const empty = await request<AdminCategoryView>(
+    "/admin/categories/Empty/deactivate",
+    "PATCH",
+  );
+  assert.equal(empty.status, 200);
+  assert.equal(empty.body.active, false);
+  assert.equal(empty.body.products, 0);
+  assert.equal(
+    (await request("/admin/categories/Missing/deactivate", "PATCH")).status,
+    404,
+  );
+  assert.equal(
+    (await request("/admin/categories/%20/deactivate", "PATCH")).status,
+    404,
+  );
+  const { default: categories } =
+    await import("../repositories/CategoryRepository.ts");
+  assert.equal(await categories.findByName("Missing"), null);
+});
+
+test("inactive categories reject new products but allow edits of their own", async () => {
+  await request("/admin/categories/Games/deactivate", "PATCH");
+  const input = {
+    category: "Games",
+    name: "New product",
+    description: "New description",
+    itemCost: 20,
+    availableQuantity: 2,
+    stockThreshold: 1,
+    allowsBackToBack: false,
+    internalCode: "NEW-001",
+  };
+  const create = await request("/admin/products", "POST", adminCookie, input);
+  assert.equal(create.status, 409);
+  assert.equal(create.body.error.code, "CATEGORY_INACTIVE");
+  const movedIn = await request("/admin/products/OTH-001", "PUT", adminCookie, {
+    category: "Games",
+  });
+  assert.equal(movedIn.status, 409);
+  assert.equal(movedIn.body.error.code, "CATEGORY_INACTIVE");
+  const reactivate = await request<AdminProductView>(
+    "/admin/products/GAM-002",
+    "PUT",
+    adminCookie,
+    { active: true },
+  );
+  assert.equal(reactivate.status, 200);
+  assert.equal(reactivate.body.active, true);
+  const edit = await request<AdminProductView>(
+    "/admin/products/GAM-001",
+    "PUT",
+    adminCookie,
+    { category: "Games", description: "Still hidden" },
+  );
+  assert.equal(edit.status, 200);
+  assert.equal(edit.body.description, "Still hidden");
+  const movedOut = await request<AdminProductView>(
+    "/admin/products/GAM-001",
+    "PUT",
+    adminCookie,
+    { category: "Other" },
+  );
+  assert.equal(movedOut.status, 200);
+  assert.equal(movedOut.body.category, "Other");
+});
+
+test("an error after archiving rolls back both archive and deletion", async () => {
+  await sql.unsafe(`CREATE FUNCTION fail_product_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced delete failure'; END $$;
+    CREATE TRIGGER fail_product_delete BEFORE DELETE ON producto FOR EACH ROW EXECUTE FUNCTION fail_product_delete()`);
+  try {
+    assert.equal(
+      (await request("/admin/products/DELETE-001/permanent", "DELETE")).status,
+      500,
+    );
+    assert.equal(
+      (
+        await sql`SELECT count(*)::int AS total FROM producto WHERE codigo_interno = 'DELETE-001'`
+      )[0]!.total,
+      1,
+    );
+    assert.equal(
+      (await sql`SELECT count(*)::int AS total FROM producto_eliminado`)[0]!
+        .total,
+      0,
+    );
+    assert.equal(
+      (
+        await sql`SELECT count(*)::int AS total FROM imagen_producto WHERE codigo_interno = 'DELETE-001'`
+      )[0]!.total,
+      1,
+    );
+  } finally {
+    await sql.unsafe(
+      `DROP TRIGGER fail_product_delete ON producto; DROP FUNCTION fail_product_delete()`,
+    );
+  }
+});
+
+type StockResult = { update: StockUpdateRecord; availableQuantity: number };
+
+const stockOf = async (code: string) =>
+  (
+    await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = ${code}`
+  )[0]!.cantidad_disponible as number;
+
+test("stock updates change the stock and record who made them", async () => {
+  const added = await request<StockResult>(
+    "/admin/products/GAM-001/stock",
+    "POST",
+    adminCookie,
+    { operation: "add", quantity: 6, date: "2026-11-01" },
+  );
+  assert.equal(added.status, 201);
+  assert.equal(added.body.availableQuantity, 10);
+  assert.equal(added.body.update.operation, "add");
+  assert.equal(added.body.update.quantity, 6);
+  assert.equal(added.body.update.date, "2026-11-01");
+  assert.equal(added.body.update.recordedBy, "testadmin");
+  const removed = await request<StockResult>(
+    "/admin/products/GAM-001/stock",
+    "POST",
+    adminCookie,
+    { operation: "remove", quantity: 3, date: todayInCostaRica() },
+  );
+  assert.equal(removed.status, 201);
+  assert.equal(removed.body.availableQuantity, 7);
+  assert.equal(await stockOf("GAM-001"), 7);
+  assert.equal(
+    (
+      await sql`SELECT operacion, registrado_por FROM actualizacion_stock ORDER BY id`
+    )
+      .map((row) => `${row.operacion}:${row.registrado_por}`)
+      .join(","),
+    "Entrada:testadmin,Salida:testadmin",
+  );
+});
+
+test("stock cannot go below zero", async () => {
+  const result = await request(
+    "/admin/products/GAM-001/stock",
+    "POST",
+    adminCookie,
+    { operation: "remove", quantity: 5, date: "2026-11-01" },
+  );
+  assert.equal(result.status, 409);
+  assert.equal(result.body.error.code, "INSUFFICIENT_STOCK");
+  assert.equal(await stockOf("GAM-001"), 4);
+  assert.equal(
+    (await sql`SELECT count(*)::int AS total FROM actualizacion_stock`)[0]!
+      .total,
+    0,
+  );
+});
+
+test("stock updates validate every field", async () => {
+  const result = await request<{
+    error: { code: string; errors: { code: string }[] };
+  }>("/admin/products/GAM-001/stock", "POST", adminCookie, {
+    operation: "steal",
+    quantity: 0,
+    date: "2026-02-30",
+  });
+  assert.equal(result.status, 400);
+  assert.deepEqual(
+    result.body.error.errors.map((error) => error.code),
+    ["INVALID_STOCK_OPERATION", "INVALID_STOCK_QUANTITY", "INVALID_STOCK_DATE"],
+  );
+  const future = await request<{
+    error: { code: string; errors: { code: string }[] };
+  }>("/admin/products/GAM-001/stock", "POST", adminCookie, {
+    operation: "add",
+    quantity: 1.5,
+    date: "2999-01-01",
+  });
+  assert.deepEqual(
+    future.body.error.errors.map((error) => error.code),
+    ["INVALID_STOCK_QUANTITY", "INVALID_STOCK_DATE"],
+  );
+  assert.equal(
+    (
+      await request("/admin/products/MISSING/stock", "POST", adminCookie, {
+        operation: "add",
+        quantity: 1,
+        date: "2026-11-01",
+      })
+    ).status,
+    404,
+  );
+});
+
+test("stock history lists updates newest first with totals", async () => {
+  for (const [operation, quantity, date] of [
+    ["add", 10, "2026-10-01"],
+    ["remove", 2, "2026-10-15"],
+    ["add", 1, "2026-10-15"],
+  ] as const)
+    await request("/admin/products/GAM-001/stock", "POST", adminCookie, {
+      operation,
+      quantity,
+      date,
+    });
+  const history = await request<StockHistory>("/admin/products/GAM-001/stock");
+  assert.equal(history.status, 200);
+  assert.equal(history.body.availableQuantity, 13);
+  assert.equal(history.body.totalAdded, 11);
+  assert.equal(history.body.totalRemoved, 2);
+  assert.deepEqual(
+    history.body.updates.map((update) => [update.date, update.operation]),
+    [
+      ["2026-10-15", "add"],
+      ["2026-10-15", "remove"],
+      ["2026-10-01", "add"],
+    ],
+  );
+  assert.equal((await request("/admin/products/MISSING/stock")).status, 404);
+});
+
+test("product edits accept the current stock but never change it", async () => {
+  const same = await request<AdminProductView>(
+    "/admin/products/GAM-001",
+    "PUT",
+    adminCookie,
+    { availableQuantity: 4, description: "Same stock" },
+  );
+  assert.equal(same.status, 200);
+  assert.equal(same.body.description, "Same stock");
+  const changed = await request("/admin/products/GAM-001", "PUT", adminCookie, {
+    availableQuantity: 50,
+    description: "More stock",
+  });
+  assert.equal(changed.status, 409);
+  assert.equal(changed.body.error.code, "AVAILABLE_QUANTITY_READ_ONLY");
+  assert.equal(await stockOf("GAM-001"), 4);
+});
+
+test("permanent deletion moves the stock history to the archive", async () => {
+  await request("/admin/products/DELETE-001/stock", "POST", adminCookie, {
+    operation: "add",
+    quantity: 2,
+    date: "2026-11-01",
+  });
+  assert.equal(
+    (await request("/admin/products/DELETE-001/permanent", "DELETE")).status,
+    200,
+  );
+  const [row] =
+    await sql`SELECT s.codigo_interno, e.codigo_interno AS archived FROM actualizacion_stock s JOIN producto_eliminado e ON e.id = s.id_producto_eliminado`;
+  assert.equal(row!.codigo_interno, null);
+  assert.equal(row!.archived, "DELETE-001");
+});
+
+test("codes of deleted products are never generated again", async () => {
+  // GAM-002 is the highest code of the category; once deleted it lives only in the archive
+  assert.equal(
+    (await request("/admin/products/GAM-002/permanent", "DELETE")).status,
+    200,
+  );
+  // a restart rebuilds the generators from the database
+  const { initializeGenerators } =
+    await import("../models/ProductCodeGenerator.ts");
+  await initializeGenerators();
+  const created = await request<AdminProductView>(
+    "/admin/products",
+    "POST",
+    adminCookie,
+    {
+      category: "Games",
+      name: "After deletion",
+      description: "New description",
+      itemCost: 20,
+      availableQuantity: 0,
+      stockThreshold: 0,
+      allowsBackToBack: false,
+    },
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.body.internalCode, "GAM-003");
+});

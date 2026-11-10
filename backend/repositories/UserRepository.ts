@@ -1,8 +1,9 @@
 import { db } from "../db/index.ts";
 import { eq, or, sql, type SQL } from "drizzle-orm";
 
-import { administrador, usuario } from "../db/schema.ts";
-import { type User } from "../models/Client.ts";
+import { administrador, usuario, cliente } from "../db/schema.ts";
+import { type User } from "../models/User.ts";
+import { type Client } from "../models/Client.ts";
 
 // passwords are hashed once stored
 const findOneWhere = async (where: SQL | undefined): Promise<User | null> => {
@@ -39,6 +40,25 @@ const UserRepository = {
   findByUsername: async (username: string): Promise<User | null> =>
     findOneWhere(eq(usuario.nombreUsuario, username)),
 
+  // null for admins, they have no client row
+  findClientByUsername: async (username: string): Promise<Client | null> => {
+    const [row] = await db
+      .select({
+        username: usuario.nombreUsuario,
+        email: usuario.correo,
+        legalId: cliente.identificacion,
+        fullName: cliente.nombreCompleto,
+        phoneNumber: cliente.telefono,
+        categoryName: cliente.nombreCategoriaCliente,
+      })
+      .from(cliente)
+      .innerJoin(usuario, eq(usuario.nombreUsuario, cliente.nombreUsuario))
+      .where(eq(cliente.nombreUsuario, username))
+      .limit(1);
+    if (!row) return null;
+    return { ...row, phoneNumber: row.phoneNumber ?? "" };
+  },
+
   exists: async (username: string, email: string): Promise<boolean> => {
     return (
       (await findOneWhere(
@@ -59,6 +79,32 @@ const UserRepository = {
         contrasena: user.passwordHash,
       });
       await tx.insert(administrador).values({ nombreUsuario: user.username });
+    });
+  },
+
+  createClient: async (user: {
+    username: string;
+    passwordHash: string;
+    email: string;
+    fullName: string;
+    phoneNumber: string;
+    legalId: string;
+  }): Promise<void> => {
+    await db.transaction(async (tx) => {
+      // insert in the user table
+      await tx.insert(usuario).values({
+        nombreUsuario: user.username,
+        correo: user.email,
+        contrasena: user.passwordHash,
+      });
+      // insert in the cliente table
+      await tx.insert(cliente).values({
+        nombreUsuario: user.username,
+        identificacion: user.legalId,
+        nombreCompleto: user.fullName,
+        telefono: user.phoneNumber,
+        nombreCategoriaCliente: "regular",
+      });
     });
   },
 };

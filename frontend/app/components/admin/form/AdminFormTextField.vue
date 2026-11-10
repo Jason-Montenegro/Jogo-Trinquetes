@@ -4,6 +4,9 @@ defineProps<{
   error?: string;
   placeholder?: string;
   inputmode?: "text" | "decimal" | "numeric";
+  type?: "text" | "date";
+  min?: string;
+  max?: string;
 }>();
 
 const model = defineModel<string>({ default: "" });
@@ -16,11 +19,13 @@ const errorId = `${id}-error`;
     <label class="form-field__label" :for="id">{{ label }}</label>
     <input
       :id="id"
+      v-model="model"
       :aria-invalid="!!error"
       :aria-describedby="error ? errorId : undefined"
-      v-model="model"
       class="form-field__input"
-      type="text"
+      :type="type ?? 'text'"
+      :min="min"
+      :max="max"
       :inputmode="inputmode"
       :placeholder="placeholder"
     />

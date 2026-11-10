@@ -4,6 +4,7 @@ import type { AdminProduct } from "~/data/adminProducts";
 definePageMeta({
   layout: "admin",
   name: "AdminProductDetail",
+  middleware: "admin",
 });
 
 const route = useRoute();
@@ -41,6 +42,15 @@ watch(
 const deactivateDialog = ref<{ open: (product: AdminProduct) => void } | null>(
   null,
 );
+const deleteDialog = ref<{ open: (product: AdminProduct) => void } | null>(
+  null,
+);
+const deleteError = ref("");
+
+async function onDeleted() {
+  await navigateTo("/admin/products");
+}
+const stockDialog = ref<{ open: (product: AdminProduct) => void } | null>(null);
 
 const title = computed(() =>
   product.value?.platform
@@ -158,7 +168,22 @@ const summary = computed(() =>
             </div>
             <div class="info__field">
               <dt>Existencias</dt>
-              <dd>{{ product.stock }} unidades</dd>
+              <dd class="info__stock">
+                {{ product.stock }} unidades
+                <button
+                  type="button"
+                  class="info__stock-button"
+                  @click="stockDialog?.open(product)"
+                >
+                  Actualizar existencias
+                </button>
+              </dd>
+            </div>
+            <div class="info__field">
+              <dt>Contra pedido</dt>
+              <dd>
+                {{ product.allowsBackToBack ? "Activado" : "Desactivado" }}
+              </dd>
             </div>
           </dl>
           <p v-if="product.description" class="info__description">
@@ -192,6 +217,10 @@ const summary = computed(() =>
         </p>
       </section>
 
+      <p v-if="deleteError" class="delete-error" role="alert">
+        {{ deleteError }}
+      </p>
+
       <div class="actions">
         <NuxtLink
           :to="`/admin/products/${product.id}/edit`"
@@ -215,14 +244,35 @@ const summary = computed(() =>
         >
           Reactivar producto
         </button>
+        <button
+          type="button"
+          class="actions__secondary"
+          @click="deleteDialog?.open(product)"
+        >
+          Eliminar producto
+        </button>
       </div>
     </template>
 
     <AdminProductsDeactivateDialog ref="deactivateDialog" />
+    <AdminProductsDeleteDialog
+      ref="deleteDialog"
+      @deleted="onDeleted"
+      @failed="deleteError = $event"
+    />
+    <AdminProductsStockDialog ref="stockDialog" />
   </div>
 </template>
 
 <style scoped>
+.delete-error {
+  padding: var(--space-3);
+  background-color: var(--color-danger-subtle);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  color: var(--color-danger);
+}
+
 .product-detail {
   display: flex;
   flex-direction: column;
@@ -359,6 +409,29 @@ button:focus-visible {
 .info__field dd {
   font-weight: var(--font-weight-medium);
   color: var(--jogo-text);
+}
+
+.info__stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.info__stock-button {
+  padding: 6px var(--space-3);
+  background-color: var(--jogo-white);
+  border: 1px solid var(--jogo-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--jogo-purple);
+  cursor: pointer;
+}
+
+.info__stock-button:hover {
+  background-color: var(--jogo-lavender);
 }
 
 .info__description {

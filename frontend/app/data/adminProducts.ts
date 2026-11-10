@@ -1,10 +1,3 @@
-export const ADMIN_PRODUCT_CATEGORIES = [
-  "Videojuegos",
-  "Legos",
-  "Trading Cards",
-] as const;
-export type AdminProductCategory = (typeof ADMIN_PRODUCT_CATEGORIES)[number];
-
 export const ADMIN_PRODUCT_STATUSES = ["Activo", "Inactivo"] as const;
 export type AdminProductStatus = (typeof ADMIN_PRODUCT_STATUSES)[number];
 
@@ -13,7 +6,7 @@ export interface AdminProduct {
   name: string;
   sku: string;
   platform?: string;
-  category: AdminProductCategory;
+  category: string;
   stock: number;
   price: number;
   status: AdminProductStatus;
@@ -24,7 +17,12 @@ export interface AdminProduct {
   cost?: number;
   importPercent?: number;
   profitPercent?: number;
+  allowsBackToBack?: boolean;
 }
 
-// What the product form produces; the page adds `id` and `status`.
-export type AdminProductInput = Omit<AdminProduct, "id" | "status">;
+// What the product form produces; the page adds `id` and `status`. The
+// percentages are not part of it, they come from the category.
+export type AdminProductInput = Omit<
+  AdminProduct,
+  "id" | "status" | "importPercent" | "profitPercent"
+>;
