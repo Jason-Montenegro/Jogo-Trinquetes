@@ -46,16 +46,16 @@ VALUES
 
 INSERT INTO imagen_producto (codigo_interno, url, alt_text, es_principal)
 VALUES
-  ('VJS-001', 'https://placehold.co/500x500/003791/FFFFFF?text=Stellar%20Blade%20%28PS5%29', 'Stellar Blade (PS5)', TRUE),
-  ('VJS-002', 'https://placehold.co/500x500/E60012/FFFFFF?text=Kirby%20y%20la%20Tierra%20Olvidada%20%28Switch%29', 'Kirby y la Tierra Olvidada (Switch)', TRUE),
-  ('VJS-003', 'https://placehold.co/500x500/E60012/FFFFFF?text=Super%20Smash%20Bros.%20Ultimate%20%28Switch%29', 'Super Smash Bros. Ultimate (Switch)', TRUE),
-  ('LEG-001', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Minecraft%20La%20Mina%2021180', 'LEGO Minecraft La Mina 21180', TRUE),
-  ('LEG-002', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Creator%20Casa%20en%20la%20Playa%2031139', 'LEGO Creator Casa en la Playa 31139', TRUE),
-  ('TCD-001', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Mazo%20de%20Batalla%20Pikachu%20ex', 'Pokémon TCG Mazo de Batalla Pikachu ex', TRUE),
-  ('TCD-002', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%20Legendary%20Duelists%3A%20Soulburning%20Volcano', 'Yu-Gi-Oh! Legendary Duelists: Soulburning Volcano', TRUE),
-  ('FIG-001', 'https://placehold.co/500x500/E60012/FFFFFF?text=Figura%20amiibo%20Link%20%28Tears%20of%20the%20Kingdom%29', 'Figura amiibo Link (Tears of the Kingdom)', TRUE),
-  ('FIG-002', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Figura%20Pikachu%20de%20vinil%2015%20cm', 'Figura Pikachu de vinil 15 cm', TRUE),
-  ('FIG-003', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Figura%20Mago%20Oscuro%2020%20cm', 'Figura Mago Oscuro 20 cm', TRUE);
+  ('VJS-001', '/uploads/products/stellar-blade-ps5.webp', 'Stellar Blade (PS5)', TRUE),
+  ('VJS-002', '/uploads/products/kirby-y-la-tierra-olvidada-switch.webp', 'Kirby y la Tierra Olvidada (Switch)', TRUE),
+  ('VJS-003', '/uploads/products/super-smash-bros-ultimate-switch.webp', 'Super Smash Bros. Ultimate (Switch)', TRUE),
+  ('LEG-001', '/uploads/products/lego-minecraft-la-mina-21180.webp', 'LEGO Minecraft La Mina 21180', TRUE),
+  ('LEG-002', '/uploads/products/lego-creator-casa-en-la-playa-31139.webp', 'LEGO Creator Casa en la Playa 31139', TRUE),
+  ('TCD-001', '/uploads/products/pokemon-tcg-mazo-de-batalla-pikachu-ex.webp', 'Pokémon TCG Mazo de Batalla Pikachu ex', TRUE),
+  ('TCD-002', '/uploads/products/yu-gi-oh-legendary-duelists-soulburning-volcano.webp', 'Yu-Gi-Oh! Legendary Duelists: Soulburning Volcano', TRUE),
+  ('FIG-001', '/uploads/products/figura-amiibo-link-tears-of-the-kingdom.webp', 'Figura amiibo Link (Tears of the Kingdom)', TRUE),
+  ('FIG-002', '/uploads/products/figura-pikachu-de-vinil-15-cm.webp', 'Figura Pikachu de vinil 15 cm', TRUE),
+  ('FIG-003', '/uploads/products/figura-mago-oscuro-20-cm.webp', 'Figura Mago Oscuro 20 cm', TRUE);
 
 INSERT INTO usuario (nombre_usuario, correo, contrasena)
 VALUES

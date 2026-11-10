@@ -38,14 +38,14 @@ VALUES
 
 INSERT INTO imagen_producto (codigo_interno, url, alt_text, es_principal)
 VALUES
-  ('VJS-001', 'https://placehold.co/500x500/003791/FFFFFF?text=Gran%20Turismo%207%20%28PS5%29', 'Gran Turismo 7 (PS5)', TRUE),
-  ('VJS-002', 'https://placehold.co/500x500/E60012/FFFFFF?text=Animal%20Crossing%3A%20New%20Horizons%20%28Switch%29', 'Animal Crossing: New Horizons (Switch)', TRUE),
-  ('TCD-001', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Sobre%20Escarlata%20y%20P%C3%BArpura', 'Pokémon TCG Sobre Escarlata y Púrpura', TRUE),
-  ('LEG-001', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Speed%20Champions%20McLaren%20Solus%20GT%2076918', 'LEGO Speed Champions McLaren Solus GT 76918', TRUE),
-  ('VJS-003', 'https://placehold.co/500x500/003791/FFFFFF?text=Demon%27s%20Souls%20%28PS5%29', 'Demon''s Souls (PS5)', TRUE),
-  ('COL-001', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%20Figura%20Mago%20Oscuro%20Edici%C3%B3n%20Coleccionista', 'Yu-Gi-Oh! Figura Mago Oscuro Edición Coleccionista', TRUE),
-  ('LEG-002', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Icons%20Ramo%20de%20Flores%2010280', 'LEGO Icons Ramo de Flores 10280', TRUE),
-  ('VJS-004', 'https://placehold.co/500x500/E60012/FFFFFF?text=Splatoon%203%20%28Switch%29', 'Splatoon 3 (Switch)', TRUE);
+  ('VJS-001', '/uploads/products/gran-turismo-7-ps5.webp', 'Gran Turismo 7 (PS5)', TRUE),
+  ('VJS-002', '/uploads/products/animal-crossing-new-horizons-switch.webp', 'Animal Crossing: New Horizons (Switch)', TRUE),
+  ('TCD-001', '/uploads/products/pokemon-tcg-sobre-escarlata-y-purpura.webp', 'Pokémon TCG Sobre Escarlata y Púrpura', TRUE),
+  ('LEG-001', '/uploads/products/lego-speed-champions-mclaren-solus-gt-76918.webp', 'LEGO Speed Champions McLaren Solus GT 76918', TRUE),
+  ('VJS-003', '/uploads/products/demons-souls-ps5.webp', 'Demon''s Souls (PS5)', TRUE),
+  ('COL-001', '/uploads/products/yu-gi-oh-figura-mago-oscuro-edicion-coleccionista.webp', 'Yu-Gi-Oh! Figura Mago Oscuro Edición Coleccionista', TRUE),
+  ('LEG-002', '/uploads/products/lego-icons-ramo-de-flores-10280.webp', 'LEGO Icons Ramo de Flores 10280', TRUE),
+  ('VJS-004', '/uploads/products/splatoon-3-switch.webp', 'Splatoon 3 (Switch)', TRUE);
 
 INSERT INTO usuario (nombre_usuario, correo, contrasena)
 VALUES

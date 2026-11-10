@@ -35,14 +35,14 @@ VALUES
 
 INSERT INTO imagen_producto (codigo_interno, url, alt_text, es_principal)
 VALUES
-  ('VJS-001', 'https://placehold.co/500x500/003791/FFFFFF?text=Horizon%20Forbidden%20West%20%28PS5%29', 'Horizon Forbidden West (PS5)', TRUE),
-  ('LEG-001', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Technic%20Bugatti%20Chiron%2042083', 'LEGO Technic Bugatti Chiron 42083', TRUE),
-  ('TCD-001', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Sobre%20Destinos%20de%20Paldea', 'Pokémon TCG Sobre Destinos de Paldea', TRUE),
-  ('VJS-002', 'https://placehold.co/500x500/E60012/FFFFFF?text=Pok%C3%A9mon%20Escarlata%20%28Switch%29', 'Pokémon Escarlata (Switch)', TRUE),
-  ('VJS-002', 'https://placehold.co/500x500/E60012/FFFFFF?text=Pok%C3%A9mon%20Escarlata%20%28Switch%29%20-%20vista%202', 'Pokémon Escarlata (Switch) - vista 2', FALSE),
-  ('TCD-002', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%20Sobre%20Age%20of%20Overlord', 'Yu-Gi-Oh! Sobre Age of Overlord', TRUE),
-  ('LEG-002', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20City%20Tren%20de%20Carga%2060336', 'LEGO City Tren de Carga 60336', TRUE),
-  ('VJS-003', 'https://placehold.co/500x500/003791/FFFFFF?text=EA%20Sports%20FC%2024%20%28PS5%29', 'EA Sports FC 24 (PS5)', TRUE);
+  ('VJS-001', '/uploads/products/horizon-forbidden-west-ps5.webp', 'Horizon Forbidden West (PS5)', TRUE),
+  ('LEG-001', '/uploads/products/lego-technic-bugatti-chiron-42083.webp', 'LEGO Technic Bugatti Chiron 42083', TRUE),
+  ('TCD-001', '/uploads/products/pokemon-tcg-sobre-destinos-de-paldea.webp', 'Pokémon TCG Sobre Destinos de Paldea', TRUE),
+  ('VJS-002', '/uploads/products/pokemon-escarlata-switch.webp', 'Pokémon Escarlata (Switch)', TRUE),
+  ('VJS-002', '/uploads/products/pokemon-escarlata-switch-2.webp', 'Pokémon Escarlata (Switch) - vista 2', FALSE),
+  ('TCD-002', '/uploads/products/yu-gi-oh-sobre-age-of-overlord.webp', 'Yu-Gi-Oh! Sobre Age of Overlord', TRUE),
+  ('LEG-002', '/uploads/products/lego-city-tren-de-carga-60336.webp', 'LEGO City Tren de Carga 60336', TRUE),
+  ('VJS-003', '/uploads/products/ea-sports-fc-24-ps5.webp', 'EA Sports FC 24 (PS5)', TRUE);
 
 INSERT INTO usuario (nombre_usuario, correo, contrasena)
 VALUES
@@ -98,7 +98,7 @@ SELECT codigo_interno, codigo_externo, nombre, descripcion,
        costo_importacion, costo_item, margen_ganancia,
        cantidad_disponible, umbral_stock, permite_contra_pedido,
        activo, fecha_creacion, '["Videojuegos"]',
-       '[{"url": "https://placehold.co/500x500/E60012/FFFFFF?text=Pok%C3%A9mon%20Escarlata%20%28Switch%29", "altText": "Pokémon Escarlata (Switch)", "isPrimary": true}, {"url": "https://placehold.co/500x500/E60012/FFFFFF?text=Pok%C3%A9mon%20Escarlata%20%28Switch%29%20-%20vista%202", "altText": "Pokémon Escarlata (Switch) - vista 2", "isPrimary": false}]',
+       '[{"url": "/uploads/products/pokemon-escarlata-switch.webp", "altText": "Pokémon Escarlata (Switch)", "isPrimary": true}, {"url": "/uploads/products/pokemon-escarlata-switch-2.webp", "altText": "Pokémon Escarlata (Switch) - vista 2", "isPrimary": false}]',
        'admin_historial'
 FROM producto WHERE codigo_interno = 'VJS-002';
 
@@ -110,7 +110,7 @@ SELECT codigo_interno, codigo_externo, nombre, descripcion,
        costo_importacion, costo_item, margen_ganancia,
        cantidad_disponible, umbral_stock, permite_contra_pedido,
        activo, fecha_creacion, '["Trading Cards"]',
-       '[{"url": "https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%20Sobre%20Age%20of%20Overlord", "altText": "Yu-Gi-Oh! Sobre Age of Overlord", "isPrimary": true}]',
+       '[{"url": "/uploads/products/yu-gi-oh-sobre-age-of-overlord.webp", "altText": "Yu-Gi-Oh! Sobre Age of Overlord", "isPrimary": true}]',
        'admin_historial'
 FROM producto WHERE codigo_interno = 'TCD-002';
 
@@ -122,7 +122,7 @@ SELECT codigo_interno, codigo_externo, nombre, descripcion,
        costo_importacion, costo_item, margen_ganancia,
        cantidad_disponible, umbral_stock, permite_contra_pedido,
        activo, fecha_creacion, '["Legos"]',
-       '[{"url": "https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20City%20Tren%20de%20Carga%2060336", "altText": "LEGO City Tren de Carga 60336", "isPrimary": true}]',
+       '[{"url": "/uploads/products/lego-city-tren-de-carga-60336.webp", "altText": "LEGO City Tren de Carga 60336", "isPrimary": true}]',
        'admin_historial'
 FROM producto WHERE codigo_interno = 'LEG-002';
 

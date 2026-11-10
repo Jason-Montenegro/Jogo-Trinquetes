@@ -45,18 +45,18 @@ VALUES
 
 INSERT INTO imagen_producto (codigo_interno, url, alt_text, es_principal)
 VALUES
-  ('VJS-001', 'https://placehold.co/500x500/003791/FFFFFF?text=Final%20Fantasy%20XVI%20%28PS5%29', 'Final Fantasy XVI (PS5)', TRUE),
-  ('VJS-002', 'https://placehold.co/500x500/E60012/FFFFFF?text=Metroid%20Prime%20Remastered%20%28Switch%29', 'Metroid Prime Remastered (Switch)', TRUE),
-  ('LEG-001', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Marvel%20Hulkbuster%2076210', 'LEGO Marvel Hulkbuster 76210', TRUE),
-  ('TCD-001', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Colecci%C3%B3n%20Premium%20Mew', 'Pokémon TCG Colección Premium Mew', TRUE),
-  ('TCD-002', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%20Structure%20Deck%3A%20Albaz%20Strike', 'Yu-Gi-Oh! Structure Deck: Albaz Strike', TRUE),
-  ('VJS-003', 'https://placehold.co/500x500/003791/FFFFFF?text=Astro%20Bot%20%28PS5%29', 'Astro Bot (PS5)', TRUE),
-  ('VJS-004', 'https://placehold.co/500x500/E60012/FFFFFF?text=Pikmin%204%20%28Switch%29', 'Pikmin 4 (Switch)', TRUE),
-  ('LEG-002', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20City%20Estaci%C3%B3n%20de%20Bomberos%2060320', 'LEGO City Estación de Bomberos 60320', TRUE),
-  ('TCD-003', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Booster%20Box%20Fuerzas%20Temporales', 'Pokémon TCG Booster Box Fuerzas Temporales', TRUE),
-  ('TCD-004', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%20Booster%20Box%20Phantom%20Nightmare', 'Yu-Gi-Oh! Booster Box Phantom Nightmare', TRUE),
-  ('VJS-005', 'https://placehold.co/500x500/003791/FFFFFF?text=Returnal%20%28PS5%29', 'Returnal (PS5)', TRUE),
-  ('LEG-003', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Ideas%20Casa%20del%20%C3%81rbol%2021318', 'LEGO Ideas Casa del Árbol 21318', TRUE);
+  ('VJS-001', '/uploads/products/final-fantasy-xvi-ps5.webp', 'Final Fantasy XVI (PS5)', TRUE),
+  ('VJS-002', '/uploads/products/metroid-prime-remastered-switch.webp', 'Metroid Prime Remastered (Switch)', TRUE),
+  ('LEG-001', '/uploads/products/lego-marvel-hulkbuster-76210.webp', 'LEGO Marvel Hulkbuster 76210', TRUE),
+  ('TCD-001', '/uploads/products/pokemon-tcg-coleccion-premium-mew.webp', 'Pokémon TCG Colección Premium Mew', TRUE),
+  ('TCD-002', '/uploads/products/yu-gi-oh-structure-deck-albaz-strike.webp', 'Yu-Gi-Oh! Structure Deck: Albaz Strike', TRUE),
+  ('VJS-003', '/uploads/products/astro-bot-ps5.webp', 'Astro Bot (PS5)', TRUE),
+  ('VJS-004', '/uploads/products/pikmin-4-switch.webp', 'Pikmin 4 (Switch)', TRUE),
+  ('LEG-002', '/uploads/products/lego-city-estacion-de-bomberos-60320.webp', 'LEGO City Estación de Bomberos 60320', TRUE),
+  ('TCD-003', '/uploads/products/pokemon-tcg-booster-box-fuerzas-temporales.webp', 'Pokémon TCG Booster Box Fuerzas Temporales', TRUE),
+  ('TCD-004', '/uploads/products/yu-gi-oh-booster-box-phantom-nightmare.webp', 'Yu-Gi-Oh! Booster Box Phantom Nightmare', TRUE),
+  ('VJS-005', '/uploads/products/returnal-ps5.webp', 'Returnal (PS5)', TRUE),
+  ('LEG-003', '/uploads/products/lego-ideas-casa-del-arbol-21318.webp', 'LEGO Ideas Casa del Árbol 21318', TRUE);
 
 INSERT INTO usuario (nombre_usuario, correo, contrasena)
 VALUES

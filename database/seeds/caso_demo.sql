@@ -52,27 +52,27 @@ VALUES
 
 INSERT INTO imagen_producto (codigo_interno, url, alt_text, es_principal)
 VALUES
-  ('VJS-001', 'https://placehold.co/500x500/003791/FFFFFF?text=God%20of%20War%20Ragnar%C3%B6k%20%28PS5%29', 'God of War Ragnarök (PS5)', TRUE),
-  ('VJS-001', 'https://placehold.co/500x500/003791/FFFFFF?text=God%20of%20War%20Ragnar%C3%B6k%20%28PS5%29%20-%20vista%202', 'God of War Ragnarök (PS5) - vista 2', FALSE),
-  ('VJS-001', 'https://placehold.co/500x500/003791/FFFFFF?text=God%20of%20War%20Ragnar%C3%B6k%20%28PS5%29%20-%20vista%203', 'God of War Ragnarök (PS5) - vista 3', FALSE),
-  ('VJS-002', 'https://placehold.co/500x500/003791/FFFFFF?text=Marvel%27s%20Spider-Man%202%20%28PS5%29', 'Marvel''s Spider-Man 2 (PS5)', TRUE),
-  ('VJS-002', 'https://placehold.co/500x500/003791/FFFFFF?text=Marvel%27s%20Spider-Man%202%20%28PS5%29%20-%20vista%202', 'Marvel''s Spider-Man 2 (PS5) - vista 2', FALSE),
-  ('VJS-003', 'https://placehold.co/500x500/003791/FFFFFF?text=Astro%20Bot%20%28PS5%29', 'Astro Bot (PS5)', TRUE),
-  ('VJS-004', 'https://placehold.co/500x500/E60012/FFFFFF?text=The%20Legend%20of%20Zelda%3A%20Tears%20of%20the%20Kingdom%20%28Switch%29', 'The Legend of Zelda: Tears of the Kingdom (Switch)', TRUE),
-  ('VJS-004', 'https://placehold.co/500x500/E60012/FFFFFF?text=The%20Legend%20of%20Zelda%3A%20Tears%20of%20the%20Kingdom%20%28Switch%29%20-%20vista%202', 'The Legend of Zelda: Tears of the Kingdom (Switch) - vista 2', FALSE),
-  ('VJS-004', 'https://placehold.co/500x500/E60012/FFFFFF?text=The%20Legend%20of%20Zelda%3A%20Tears%20of%20the%20Kingdom%20%28Switch%29%20-%20vista%203', 'The Legend of Zelda: Tears of the Kingdom (Switch) - vista 3', FALSE),
-  ('VJS-005', 'https://placehold.co/500x500/E60012/FFFFFF?text=Mario%20Kart%208%20Deluxe%20%28Switch%29', 'Mario Kart 8 Deluxe (Switch)', TRUE),
-  ('VJS-006', 'https://placehold.co/500x500/E60012/FFFFFF?text=Super%20Mario%20Bros.%20Wonder%20%28Switch%29', 'Super Mario Bros. Wonder (Switch)', TRUE),
-  ('LEG-001', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Star%20Wars%20Halc%C3%B3n%20Milenario%2075375', 'LEGO Star Wars Halcón Milenario 75375', TRUE),
-  ('LEG-001', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Star%20Wars%20Halc%C3%B3n%20Milenario%2075375%20-%20vista%202', 'LEGO Star Wars Halcón Milenario 75375 - vista 2', FALSE),
-  ('LEG-002', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Icons%20Ramo%20de%20Flores%2010280', 'LEGO Icons Ramo de Flores 10280', TRUE),
-  ('LEG-003', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Harry%20Potter%20Castillo%20de%20Hogwarts%2076419', 'LEGO Harry Potter Castillo de Hogwarts 76419', TRUE),
-  ('TCD-001', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Elite%20Trainer%20Box%20151', 'Pokémon TCG Elite Trainer Box 151', TRUE),
-  ('TCD-002', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Tin%20Charizard%20ex', 'Pokémon TCG Tin Charizard ex', TRUE),
-  ('TCD-003', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Booster%20Box%20Fuerzas%20Temporales', 'Pokémon TCG Booster Box Fuerzas Temporales', TRUE),
-  ('TCD-004', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%2025th%20Anniversary%20Tin%3A%20Dueling%20Heroes', 'Yu-Gi-Oh! 25th Anniversary Tin: Dueling Heroes', TRUE),
-  ('TCD-005', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%20Structure%20Deck%3A%20Albaz%20Strike', 'Yu-Gi-Oh! Structure Deck: Albaz Strike', TRUE),
-  ('TCD-006', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%20Booster%20Box%20Phantom%20Nightmare', 'Yu-Gi-Oh! Booster Box Phantom Nightmare', TRUE);
+  ('VJS-001', '/uploads/products/god-of-war-ragnarok-ps5.webp', 'God of War Ragnarök (PS5)', TRUE),
+  ('VJS-001', '/uploads/products/god-of-war-ragnarok-ps5-2.webp', 'God of War Ragnarök (PS5) - vista 2', FALSE),
+  ('VJS-001', '/uploads/products/god-of-war-ragnarok-ps5-3.webp', 'God of War Ragnarök (PS5) - vista 3', FALSE),
+  ('VJS-002', '/uploads/products/marvels-spider-man-2-ps5.webp', 'Marvel''s Spider-Man 2 (PS5)', TRUE),
+  ('VJS-002', '/uploads/products/marvels-spider-man-2-ps5-2.webp', 'Marvel''s Spider-Man 2 (PS5) - vista 2', FALSE),
+  ('VJS-003', '/uploads/products/astro-bot-ps5.webp', 'Astro Bot (PS5)', TRUE),
+  ('VJS-004', '/uploads/products/the-legend-of-zelda-tears-of-the-kingdom-switch.webp', 'The Legend of Zelda: Tears of the Kingdom (Switch)', TRUE),
+  ('VJS-004', '/uploads/products/the-legend-of-zelda-tears-of-the-kingdom-switch-2.webp', 'The Legend of Zelda: Tears of the Kingdom (Switch) - vista 2', FALSE),
+  ('VJS-004', '/uploads/products/the-legend-of-zelda-tears-of-the-kingdom-switch-3.webp', 'The Legend of Zelda: Tears of the Kingdom (Switch) - vista 3', FALSE),
+  ('VJS-005', '/uploads/products/mario-kart-8-deluxe-switch.webp', 'Mario Kart 8 Deluxe (Switch)', TRUE),
+  ('VJS-006', '/uploads/products/super-mario-bros-wonder-switch.webp', 'Super Mario Bros. Wonder (Switch)', TRUE),
+  ('LEG-001', '/uploads/products/lego-star-wars-halcon-milenario-75375.webp', 'LEGO Star Wars Halcón Milenario 75375', TRUE),
+  ('LEG-001', '/uploads/products/lego-star-wars-halcon-milenario-75375-2.webp', 'LEGO Star Wars Halcón Milenario 75375 - vista 2', FALSE),
+  ('LEG-002', '/uploads/products/lego-icons-ramo-de-flores-10280.webp', 'LEGO Icons Ramo de Flores 10280', TRUE),
+  ('LEG-003', '/uploads/products/lego-harry-potter-castillo-de-hogwarts-76419.webp', 'LEGO Harry Potter Castillo de Hogwarts 76419', TRUE),
+  ('TCD-001', '/uploads/products/pokemon-tcg-elite-trainer-box-151.webp', 'Pokémon TCG Elite Trainer Box 151', TRUE),
+  ('TCD-002', '/uploads/products/pokemon-tcg-tin-charizard-ex.webp', 'Pokémon TCG Tin Charizard ex', TRUE),
+  ('TCD-003', '/uploads/products/pokemon-tcg-booster-box-fuerzas-temporales.webp', 'Pokémon TCG Booster Box Fuerzas Temporales', TRUE),
+  ('TCD-004', '/uploads/products/yu-gi-oh-25th-anniversary-tin-dueling-heroes.webp', 'Yu-Gi-Oh! 25th Anniversary Tin: Dueling Heroes', TRUE),
+  ('TCD-005', '/uploads/products/yu-gi-oh-structure-deck-albaz-strike.webp', 'Yu-Gi-Oh! Structure Deck: Albaz Strike', TRUE),
+  ('TCD-006', '/uploads/products/yu-gi-oh-booster-box-phantom-nightmare.webp', 'Yu-Gi-Oh! Booster Box Phantom Nightmare', TRUE);
 
 INSERT INTO usuario (nombre_usuario, correo, contrasena)
 VALUES

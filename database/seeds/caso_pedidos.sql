@@ -46,18 +46,18 @@ VALUES
 
 INSERT INTO imagen_producto (codigo_interno, url, alt_text, es_principal)
 VALUES
-  ('VJS-001', 'https://placehold.co/500x500/003791/FFFFFF?text=God%20of%20War%20Ragnar%C3%B6k%20%28PS5%29', 'God of War Ragnarök (PS5)', TRUE),
-  ('VJS-002', 'https://placehold.co/500x500/003791/FFFFFF?text=Marvel%27s%20Spider-Man%202%20%28PS5%29', 'Marvel''s Spider-Man 2 (PS5)', TRUE),
-  ('VJS-003', 'https://placehold.co/500x500/003791/FFFFFF?text=Elden%20Ring%20%28PS5%29', 'Elden Ring (PS5)', TRUE),
-  ('VJS-004', 'https://placehold.co/500x500/E60012/FFFFFF?text=The%20Legend%20of%20Zelda%3A%20Tears%20of%20the%20Kingdom%20%28Switch%29', 'The Legend of Zelda: Tears of the Kingdom (Switch)', TRUE),
-  ('VJS-005', 'https://placehold.co/500x500/E60012/FFFFFF?text=Mario%20Kart%208%20Deluxe%20%28Switch%29', 'Mario Kart 8 Deluxe (Switch)', TRUE),
-  ('VJS-006', 'https://placehold.co/500x500/E60012/FFFFFF?text=Super%20Mario%20Bros.%20Wonder%20%28Switch%29', 'Super Mario Bros. Wonder (Switch)', TRUE),
-  ('LEG-001', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Star%20Wars%20Halc%C3%B3n%20Milenario%2075375', 'LEGO Star Wars Halcón Milenario 75375', TRUE),
-  ('LEG-002', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Harry%20Potter%20Castillo%20de%20Hogwarts%2076419', 'LEGO Harry Potter Castillo de Hogwarts 76419', TRUE),
-  ('LEG-003', 'https://placehold.co/500x500/D4AA00/FFFFFF?text=LEGO%20Technic%20Ferrari%20Daytona%20SP3%2042143', 'LEGO Technic Ferrari Daytona SP3 42143', TRUE),
-  ('TCD-001', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Elite%20Trainer%20Box%20151', 'Pokémon TCG Elite Trainer Box 151', TRUE),
-  ('TCD-002', 'https://placehold.co/500x500/FFCB05/FFFFFF?text=Pok%C3%A9mon%20TCG%20Tin%20Charizard%20ex', 'Pokémon TCG Tin Charizard ex', TRUE),
-  ('TCD-003', 'https://placehold.co/500x500/6A0DAD/FFFFFF?text=Yu-Gi-Oh%21%2025th%20Anniversary%20Tin%3A%20Dueling%20Heroes', 'Yu-Gi-Oh! 25th Anniversary Tin: Dueling Heroes', TRUE);
+  ('VJS-001', '/uploads/products/god-of-war-ragnarok-ps5.webp', 'God of War Ragnarök (PS5)', TRUE),
+  ('VJS-002', '/uploads/products/marvels-spider-man-2-ps5.webp', 'Marvel''s Spider-Man 2 (PS5)', TRUE),
+  ('VJS-003', '/uploads/products/elden-ring-ps5.webp', 'Elden Ring (PS5)', TRUE),
+  ('VJS-004', '/uploads/products/the-legend-of-zelda-tears-of-the-kingdom-switch.webp', 'The Legend of Zelda: Tears of the Kingdom (Switch)', TRUE),
+  ('VJS-005', '/uploads/products/mario-kart-8-deluxe-switch.webp', 'Mario Kart 8 Deluxe (Switch)', TRUE),
+  ('VJS-006', '/uploads/products/super-mario-bros-wonder-switch.webp', 'Super Mario Bros. Wonder (Switch)', TRUE),
+  ('LEG-001', '/uploads/products/lego-star-wars-halcon-milenario-75375.webp', 'LEGO Star Wars Halcón Milenario 75375', TRUE),
+  ('LEG-002', '/uploads/products/lego-harry-potter-castillo-de-hogwarts-76419.webp', 'LEGO Harry Potter Castillo de Hogwarts 76419', TRUE),
+  ('LEG-003', '/uploads/products/lego-technic-ferrari-daytona-sp3-42143.webp', 'LEGO Technic Ferrari Daytona SP3 42143', TRUE),
+  ('TCD-001', '/uploads/products/pokemon-tcg-elite-trainer-box-151.webp', 'Pokémon TCG Elite Trainer Box 151', TRUE),
+  ('TCD-002', '/uploads/products/pokemon-tcg-tin-charizard-ex.webp', 'Pokémon TCG Tin Charizard ex', TRUE),
+  ('TCD-003', '/uploads/products/yu-gi-oh-25th-anniversary-tin-dueling-heroes.webp', 'Yu-Gi-Oh! 25th Anniversary Tin: Dueling Heroes', TRUE);
 
 INSERT INTO usuario (nombre_usuario, correo, contrasena)
 VALUES
