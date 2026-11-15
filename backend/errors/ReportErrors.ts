@@ -1,0 +1,19 @@
+import AppError from "./AppError.ts";
+
+export class InvalidReportDateError extends AppError {
+  constructor(code: "INVALID_REPORT_FROM" | "INVALID_REPORT_TO", why: string) {
+    super(code, `Invalid report date: ${why}`, 400);
+  }
+}
+
+export class InvalidReportRangeError extends AppError {
+  constructor(why: string) {
+    super("INVALID_REPORT_RANGE", `Invalid report range: ${why}`, 400);
+  }
+}
+
+export class InvalidReportGroupByError extends AppError {
+  constructor(why: string) {
+    super("INVALID_REPORT_GROUP_BY", `Invalid report grouping: ${why}`, 400);
+  }
+}

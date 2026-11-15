@@ -24,16 +24,23 @@
     gap: var(--space-3);
     height: 56px;
     padding: 0 18px;
+    overflow-x: auto;
     background-color: var(--jogo-lavender);
   }
 
   .admin-mobile-nav__link {
-    width: 100px;
+    flex-shrink: 0;
     font-size: 14px;
     font-weight: var(--font-weight-medium);
     line-height: 1.45;
     color: var(--jogo-purple);
     text-decoration: none;
+  }
+
+  .admin-mobile-nav__link.router-link-active {
+    font-weight: var(--font-weight-bold);
+    text-decoration: underline;
+    text-underline-offset: 6px;
   }
 
   .admin-mobile-nav__link:focus-visible {

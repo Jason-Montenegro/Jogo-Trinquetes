@@ -1,0 +1,83 @@
+// Sales by period: calendar periods (day, ISO week starting Monday, month)
+// and the dates in them, as "YYYY-MM-DD" strings in UTC so time zones never shift a day.
+
+export const GROUP_BY_VALUES = ["day", "week", "month"] as const;
+export type GroupBy = (typeof GROUP_BY_VALUES)[number];
+
+// a report never has more periods than this (a little over a year by day)
+export const MAX_REPORT_PERIODS = 400;
+
+export type SalesPeriod = {
+  start: string; // YYYY-MM-DD, first day of the period inside the requested range
+  end: string; // YYYY-MM-DD, last day of the period inside the requested range
+  orders: number; // orders placed in the period, cancelled ones excluded
+  amount: number; // USD, sum of quantity × unit price of their lines
+  previousAmount: number | null; // amount of the period before; null for the first one
+  change: number | null; // % change from the period before, 1 decimal; null without a previous amount
+};
+
+export type SalesByPeriodReport = {
+  from: string;
+  to: string;
+  groupBy: GroupBy;
+  totalOrders: number;
+  totalAmount: number; // USD
+  periods: SalesPeriod[]; // oldest first, empty periods included
+};
+
+const toDate = (value: string) => new Date(`${value}T00:00:00Z`);
+const toText = (date: Date) => date.toISOString().slice(0, 10);
+
+export const isCalendarDate = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(toDate(value).getTime()) &&
+  toText(toDate(value)) === value;
+
+// first day of the period that contains the date
+export const periodStart = (value: string, groupBy: GroupBy): string => {
+  const date = toDate(value);
+  if (groupBy === "week")
+    date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  if (groupBy === "month") date.setUTCDate(1);
+  return toText(date);
+};
+
+// first day of the following period, for a period start
+export const nextPeriodStart = (start: string, groupBy: GroupBy): string => {
+  const date = toDate(start);
+  if (groupBy === "day") date.setUTCDate(date.getUTCDate() + 1);
+  if (groupBy === "week") date.setUTCDate(date.getUTCDate() + 7);
+  if (groupBy === "month") date.setUTCMonth(date.getUTCMonth() + 1);
+  return toText(date);
+};
+
+const previousDay = (value: string): string => {
+  const date = toDate(value);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return toText(date);
+};
+
+// the periods that touch [from, to], cut to the range
+export const periodsBetween = (
+  from: string,
+  to: string,
+  groupBy: GroupBy,
+): { key: string; start: string; end: string }[] => {
+  const periods = [];
+  for (
+    let key = periodStart(from, groupBy);
+    key <= to && periods.length <= MAX_REPORT_PERIODS;
+    key = nextPeriodStart(key, groupBy)
+  ) {
+    const last = previousDay(nextPeriodStart(key, groupBy));
+    periods.push({
+      key,
+      start: key < from ? from : key,
+      end: last > to ? to : last,
+    });
+  }
+  return periods;
+};
+
+export const roundCents = (value: number) =>
+  Math.round((value + Number.EPSILON) * 100) / 100;
