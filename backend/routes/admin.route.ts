@@ -25,6 +25,7 @@ import {
   getCategoryByName,
   updateCategory,
 } from "../controllers/CategoriesController.ts";
+import { getSalesByPeriod } from "../controllers/ReportsController.ts";
 
 /*
 Everything under /api/v1/admin needs an admin session.
@@ -374,5 +375,39 @@ Side effects: deletes the category. The abbreviation is freed; a later category 
               continues its code numbers.
 */
 AdminRouter.delete("/categories/:name", deleteCategory);
+
+/*
+GET /api/v1/admin/reports/sales-by-period
+
+Sales grouped by day, week (Monday to Sunday) or month, with the % change from the period before.
+
+Receives (query):
+{
+  from: string, // required, "YYYY-MM-DD", first day included
+  to: string, // required, "YYYY-MM-DD", last day included, not before from
+  groupBy: string, // day | week | month (default: week)
+}
+- periods are calendar periods cut to the range: from = Wednesday groups that week from Wednesday on
+- at most 400 periods, so grouping by day covers a little over a year
+
+Returns 200:
+{
+  from, to, groupBy,
+  totalOrders: number,
+  totalAmount: number, // USD
+  periods: [{
+    start: "YYYY-MM-DD", end: "YYYY-MM-DD", // inside [from, to]
+    orders: number,
+    amount: number, // USD, sum of quantity × unit price stored in each order line
+    previousAmount: number | null, // null for the first period
+    change: number | null, // % with 1 decimal, e.g. -7.1; null for the first period or when the previous amount is 0
+  }] // oldest first, periods without sales included with 0
+}
+- the date of an order is its fecha_solicitud; cancelled orders are left out
+Errors: 400 VALIDATION_FAILED, errors has INVALID_REPORT_FROM, INVALID_REPORT_TO,
+            INVALID_REPORT_GROUP_BY or INVALID_REPORT_RANGE (from after to, or too many periods).
+Side effects: none (read only).
+*/
+AdminRouter.get("/reports/sales-by-period", getSalesByPeriod);
 
 export default AdminRouter;

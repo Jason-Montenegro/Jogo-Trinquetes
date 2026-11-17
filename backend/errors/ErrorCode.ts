@@ -81,6 +81,12 @@ type CartErrorCode =
   | "PRODUCT_UNAVAILABLE"
   | "INSUFFICIENT_STOCK";
 
+type ReportErrorCode =
+  | "INVALID_REPORT_FROM"
+  | "INVALID_REPORT_TO"
+  | "INVALID_REPORT_RANGE"
+  | "INVALID_REPORT_GROUP_BY";
+
 type GeneralErrorCode =
   | "VALIDATION_FAILED"
   | "MALFORMED_JSON"
@@ -103,6 +109,7 @@ type ErrorCode =
   | StockErrorCode
   | CartErrorCode
   | CheckoutErrorCode
-  | OrderUpdateErrorCode;
+  | OrderUpdateErrorCode
+  | ReportErrorCode;
 
 export type { ErrorCode as default };
