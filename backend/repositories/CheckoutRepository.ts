@@ -46,6 +46,7 @@ export type StoredOrder = {
   delivery: DeliveryAddress;
   lines: {
     internalCode: string;
+    name: string; // the product name when it was sold
     archived: ArchivedLineProduct | null; // the product was deleted after the order
     quantity: number;
     unitPrice: number;
@@ -254,6 +255,7 @@ const CheckoutRepository = {
       },
       lines: rows.map((row) => ({
         internalCode: row.codigoInterno,
+        name: row.nombreProducto,
         archived: row.archived,
         quantity: row.cantidad,
         unitPrice: Number(row.precioUnitario),

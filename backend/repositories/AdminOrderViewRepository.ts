@@ -8,13 +8,7 @@ import { type OrderStatusName } from "../dtos/AdminOrderUpdateData.ts";
 
 import { db } from "../db/index.ts";
 import { findOrderLines } from "./OrderLines.ts";
-import {
-  cliente,
-  imagenProducto,
-  pedido,
-  producto,
-  usuario,
-} from "../db/schema.ts";
+import { cliente, imagenProducto, pedido, usuario } from "../db/schema.ts";
 
 // what the admin orders screens show: customer, delivery, lines with product names
 export type AdminOrderView = {
@@ -31,7 +25,7 @@ export type AdminOrderView = {
     internalCode: string;
     name: string;
     image: string | null;
-    productDeleted: boolean; // permanently deleted after the order; name and image come from its archive
+    productDeleted: boolean; // permanently deleted after the order; the image comes from its archive
     quantity: number;
     unitPrice: number; // USD, IVA included
     subtotal: number; // USD
@@ -57,7 +51,8 @@ const buildViews = async (
     db.select().from(usuario).where(inArray(usuario.nombreUsuario, usernames)),
   ]);
 
-  // archived lines carry their own name and image; only live products are looked up
+  // every line carries the name it was sold as; archived lines also carry their
+  // image, so only the images of live products are looked up
   const codes = [
     ...new Set(
       details
@@ -65,24 +60,15 @@ const buildViews = async (
         .map((line) => line.codigoInterno),
     ),
   ];
-  const [products, images] = codes.length
-    ? await Promise.all([
-        db
-          .select()
-          .from(producto)
-          .where(inArray(producto.codigoInterno, codes)),
-        db
-          .select()
-          .from(imagenProducto)
-          .where(inArray(imagenProducto.codigoInterno, codes)),
-      ])
-    : [[], []];
+  const images = codes.length
+    ? await db
+        .select()
+        .from(imagenProducto)
+        .where(inArray(imagenProducto.codigoInterno, codes))
+    : [];
 
   const clientByUser = new Map(clients.map((row) => [row.nombreUsuario, row]));
   const userByName = new Map(users.map((row) => [row.nombreUsuario, row]));
-  const productByCode = new Map(
-    products.map((row) => [row.codigoInterno, row]),
-  );
 
   return orders.map((order): AdminOrderView => {
     const lines = details.filter(
@@ -100,10 +86,7 @@ const buildViews = async (
       const unitPrice = Number(line.precioUnitario);
       return {
         internalCode: line.codigoInterno,
-        name:
-          line.archived?.name ??
-          productByCode.get(line.codigoInterno)?.nombre ??
-          line.codigoInterno,
+        name: line.nombreProducto,
         image,
         productDeleted: line.archived !== null,
         quantity: line.cantidad,
