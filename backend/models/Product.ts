@@ -74,7 +74,7 @@ const roundCents = (value: number) =>
   Math.round((value + Number.EPSILON) * 100) / 100;
 
 // every step is rounded to cents so the parts always add up to the total
-const calculateProductPrice = (
+export const calculateProductPrice = (
   itemCost: number,
   importationCostPercent: number,
   profitMarginPercent: number,

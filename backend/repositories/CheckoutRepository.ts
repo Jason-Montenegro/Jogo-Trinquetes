@@ -11,6 +11,7 @@ import {
   pedido,
   producto,
 } from "../db/schema.ts";
+import { calculateProductPrice } from "../models/Product.ts";
 import {
   InsufficientStockError,
   ProductUnavailableError,
@@ -20,7 +21,6 @@ import { UnknownDeliveryDistrictError } from "../errors/CheckoutErrors.ts";
 export type OrderLine = {
   internalCode: string;
   quantity: number;
-  unitPrice: number; // USD, IVA included
 };
 
 export type DeliveryAddress = {
@@ -87,7 +87,10 @@ const CheckoutRepository = {
           throw new ProductUnavailableError(line.internalCode);
 
         const [category] = await tx
-          .select({ active: categoria.activo })
+          .select({
+            name: categoria.nombreCategoria,
+            active: categoria.activo,
+          })
           .from(clasifica)
           .innerJoin(
             categoria,
@@ -111,12 +114,22 @@ const CheckoutRepository = {
             .set({ cantidadDisponible: stock - fromStock })
             .where(eq(producto.codigoInterno, line.internalCode));
 
+        // price and cost come from the locked row, so they match each other
+        // and stay as they were sold even if the product changes later
+        const pricing = calculateProductPrice(
+          Number(product.costoItem),
+          Number(product.costoImportacion ?? 0),
+          Number(product.margenGanancia),
+        );
         detailRows.push({
           numeroGuia: "",
           codigoInterno: line.internalCode,
           cantidad: line.quantity,
-          precioUnitario: line.unitPrice.toFixed(2),
+          precioUnitario: pricing.price.toFixed(2),
           contraPedido: line.quantity > fromStock,
+          costoUnitario: pricing.totalCost.toFixed(2),
+          nombreProducto: product.nombre,
+          nombreCategoria: category.name,
         });
       }
 

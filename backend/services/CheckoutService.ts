@@ -16,7 +16,8 @@ const roundCents = (value: number) =>
 const CheckoutService = {
   getLocations: async () => LocationRepository.findAll(),
 
-  // the order uses exactly what the cart shows: its items, prices and availability
+  // the order uses the items the cart shows; prices, costs and stock are read
+  // again under lock when the order is written
   placeOrder: async (
     username: string,
     data: CheckoutData,
@@ -40,7 +41,6 @@ const CheckoutService = {
       cart.items.map((item) => ({
         internalCode: item.internalCode,
         quantity: item.quantity,
-        unitPrice: item.unitPrice,
       })),
     );
     return { trackingNumber };

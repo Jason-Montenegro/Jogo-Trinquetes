@@ -474,6 +474,15 @@ export const detallePedido = pgTable(
     id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
     // the archive of the deleted product, linked by id because codes can be reused
     idProductoEliminado: integer("id_producto_eliminado"),
+    // what the product was when it was sold, copied at checkout so later edits to
+    // the product do not rewrite past orders or the reports built on them
+    costoUnitario: numeric("costo_unitario", {
+      precision: 12,
+      scale: 2,
+    }).notNull(), // item cost plus importation, without margin or tax
+    nombreProducto: varchar("nombre_producto", { length: 150 }).notNull(),
+    // null only for lines older than this column whose family could not be recovered
+    nombreCategoria: varchar("nombre_categoria", { length: 50 }),
   },
   (table) => [
     check("detalle_pedido_cantidad_check", sql`${table.cantidad} > 0`),
@@ -508,6 +517,11 @@ export const detallePedido = pgTable(
       .onUpdate("restrict")
       .onDelete("restrict"),
     check("rvw_precio_unitario", sql`${table.precioUnitario} >= 0`),
+    check("rvw_costo_unitario", sql`${table.costoUnitario} >= 0`),
+    check(
+      "rvw_detalle_pedido_nombre_producto",
+      sql`${table.nombreProducto} <> ''`,
+    ),
     check(
       "rvw_detalle_pedido_producto",
       sql`num_nonnulls(${table.codigoInterno}, ${table.idProductoEliminado}) >= 1`,
