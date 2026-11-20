@@ -64,6 +64,13 @@
       "when": 1795190292417,
       "tag": "0009_detalle_pedido_venta",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795212764093,
+      "tag": "0010_detalle_pedido_bloqueo",
+      "breakpoints": true
     }
   ]
 }
