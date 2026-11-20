@@ -101,9 +101,14 @@ VALUES
   ('JT-2026-005', 'mateo_soto', CURRENT_DATE - 5, NULL, 'En proceso', 'Tarjeta', 'Alajuela', 'Alajuela', 'Del parque central 100 m norte y 50 m este'),
   ('JT-2026-006', 'sofia_rojas', CURRENT_DATE - 1, NULL, 'Pendiente', 'Tarjeta', 'Escazú', 'San Rafael', 'Del Centro Comercial Multiplaza 200 m sur');
 
--- the unit price is the product price with tax when the order was placed
-INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
-VALUES
+-- the unit price is the product price with tax when the order was placed;
+-- cost, name and family are copied from the product, as checkout does
+INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido,
+                            costo_unitario, nombre_producto, nombre_categoria)
+SELECT l.numero_guia, l.codigo_interno, l.cantidad, l.precio_unitario, l.contra_pedido,
+       p.costo_item + round(p.costo_item * coalesce(p.costo_importacion, 0) / 100, 2),
+       p.nombre, c.nombre_categoria
+FROM (VALUES
   ('JT-2026-001', 'VJS-001', 1, 81.35, FALSE),
   ('JT-2026-001', 'TCD-001', 2, 86.17, FALSE),
   ('JT-2026-002', 'VJS-005', 1, 81.35, FALSE),
@@ -115,7 +120,10 @@ VALUES
   ('JT-2026-005', 'VJS-002', 1, 113.89, FALSE),
   ('JT-2026-005', 'VJS-006', 1, 97.62, TRUE),
   ('JT-2026-006', 'LEG-003', 3, 260.67, TRUE),
-  ('JT-2026-006', 'TCD-001', 1, 86.17, FALSE);
+  ('JT-2026-006', 'TCD-001', 1, 86.17, FALSE)
+) AS l (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
+JOIN producto AS p USING (codigo_interno)
+JOIN clasifica AS c USING (codigo_interno);
 
 INSERT INTO actualizacion_stock (codigo_interno, operacion, cantidad, fecha_actualizacion, registrado_por)
 VALUES
