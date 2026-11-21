@@ -62,6 +62,8 @@ before(async () => {
   ({ db } = await import("../db/index.ts"));
   await db.$client.unsafe(`SET search_path TO "${schema}"`);
   const { default: AdminRouter } = await import("../routes/admin.route.ts");
+  const { default: CheckoutRouter } =
+    await import("../routes/checkout.route.ts");
   const { default: OrdersRouter } = await import("../routes/orders.route.ts");
   const { default: ProductsRouter } =
     await import("../routes/products.route.ts");
@@ -73,6 +75,7 @@ before(async () => {
   const app = express();
   app.use(cookieParser());
   app.use("/api/v1/admin", AdminRouter);
+  app.use("/api/v1/checkout", CheckoutRouter);
   app.use("/api/v1/orders", OrdersRouter);
   app.use("/api/v1/products", ProductsRouter);
   app.use(notFoundHandler);
@@ -135,7 +138,8 @@ beforeEach(async () => {
   ]) {
     await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
       VALUES (${guide!}, 'testclient', ${date!}, ${status!}, ${payment!}, 'Central', 'Carmen', 'Test address')`;
-    await sql`INSERT INTO detalle_pedido VALUES (${guide!}, 'ORDERED-001', 2, 31.25, false)`;
+    await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, costo_unitario, nombre_producto, nombre_categoria)
+      VALUES (${guide!}, 'ORDERED-001', 2, 31.25, false, 22.60, 'ORDERED-001', 'Games')`;
   }
   const { initializeGenerators } =
     await import("../models/ProductCodeGenerator.ts");
@@ -228,8 +232,8 @@ test("order pagination rejects invalid query values", async () => {
 });
 
 test("an empty order list returns a complete empty page", async () => {
-  await sql`DELETE FROM detalle_pedido`;
-  await sql`DELETE FROM pedido`;
+  // lines of delivered and cancelled orders cannot be deleted one by one
+  await sql`TRUNCATE detalle_pedido, pedido`;
   assert.deepEqual((await request<Page<Order>>("/orders")).body, {
     items: [],
     total: 0,
@@ -310,9 +314,9 @@ test("permanent deletion keeps the orders and empties the carts", async () => {
   const [archive] =
     await sql`SELECT id FROM producto_eliminado WHERE codigo_interno = 'ORDERED-001'`;
   assert.ok(archive);
-  // the lines keep quantity and price, and point to the archive
+  // the lines keep what they were sold as, and point to the archive
   const lines =
-    await sql`SELECT numero_guia, codigo_interno, id_producto_eliminado, cantidad, precio_unitario FROM detalle_pedido ORDER BY numero_guia`;
+    await sql`SELECT numero_guia, codigo_interno, id_producto_eliminado, cantidad, precio_unitario, costo_unitario, nombre_producto, nombre_categoria FROM detalle_pedido ORDER BY numero_guia`;
   assert.deepEqual(
     lines.map((line) => [
       line.numero_guia,
@@ -320,6 +324,9 @@ test("permanent deletion keeps the orders and empties the carts", async () => {
       line.id_producto_eliminado,
       line.cantidad,
       Number(line.precio_unitario),
+      Number(line.costo_unitario),
+      line.nombre_producto,
+      line.nombre_categoria,
     ]),
     ["ORDER-A", "ORDER-B", "ORDER-C"].map((guide) => [
       guide,
@@ -327,6 +334,9 @@ test("permanent deletion keeps the orders and empties the carts", async () => {
       archive.id,
       2,
       31.25,
+      22.6,
+      "ORDERED-001",
+      "Games",
     ]),
   );
   assert.equal(
@@ -390,6 +400,131 @@ test("order lines only change product when it is renamed or deleted", async () =
     ),
     ["ORDERED-002"],
   );
+});
+
+test("checkout stores the price, cost, name and family the product had", async () => {
+  const placed = await request<{ trackingNumber: string }>(
+    "/checkout/orders",
+    "POST",
+    clientCookie,
+    { canton: "Central", district: "Carmen", details: "Test address" },
+  );
+  assert.equal(placed.status, 201);
+  const guide = placed.body.trackingNumber;
+
+  // 20.50 + 10.25 % importation = 22.60 cost; + 30.75 % margin + 13 % IVA = 33.39
+  const sold = [33.39, 22.6, "DELETE-001", "Games"];
+  const stored = async () =>
+    (
+      await sql`SELECT precio_unitario, costo_unitario, nombre_producto, nombre_categoria FROM detalle_pedido WHERE numero_guia = ${guide}`
+    ).map((line) => [
+      Number(line.precio_unitario),
+      Number(line.costo_unitario),
+      line.nombre_producto,
+      line.nombre_categoria,
+    ]);
+  assert.deepEqual(await stored(), [sold]);
+
+  // later changes to the product leave the sale as it was
+  await sql`UPDATE producto SET nombre = 'Renamed', costo_item = 99, margen_ganancia = 50 WHERE codigo_interno = 'DELETE-001'`;
+  await sql`UPDATE clasifica SET nombre_categoria = 'Other' WHERE codigo_interno = 'DELETE-001'`;
+  assert.deepEqual(await stored(), [sold]);
+
+  const order = await request<{
+    items: { name: string; unitPrice: number }[];
+  }>(`/checkout/orders/${guide}`, "GET", clientCookie);
+  assert.equal(order.status, 200);
+  assert.deepEqual(
+    order.body.items.map((item) => [item.name, item.unitPrice]),
+    [["DELETE-001", 33.39]],
+  );
+  const view = await request<{ items: { name: string; unitPrice: number }[] }>(
+    `/orders/view/${guide}`,
+  );
+  assert.deepEqual(
+    view.body.items.map((item) => [item.name, item.unitPrice]),
+    [["DELETE-001", 33.39]],
+  );
+});
+
+test("order lines can change while the order is pending", async () => {
+  await sql`UPDATE detalle_pedido SET precio_unitario = 30, costo_unitario = 20, nombre_producto = 'Edited', nombre_categoria = 'Other', cantidad = 3 WHERE numero_guia = 'ORDER-A'`;
+  const [line] =
+    await sql`SELECT precio_unitario, costo_unitario, nombre_producto, nombre_categoria, cantidad FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  assert.deepEqual(
+    [
+      Number(line!.precio_unitario),
+      Number(line!.costo_unitario),
+      line!.nombre_producto,
+      line!.nombre_categoria,
+      line!.cantidad,
+    ],
+    [30, 20, "Edited", "Other", 3],
+  );
+  await sql`DELETE FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+});
+
+test("order lines in progress or shipped keep their sale values", async () => {
+  for (const status of ["En proceso", "Enviado"]) {
+    await sql`UPDATE pedido SET estado = ${status} WHERE numero_guia = 'ORDER-A'`;
+    for (const change of [
+      sql`UPDATE detalle_pedido SET precio_unitario = 1 WHERE numero_guia = 'ORDER-A'`,
+      sql`UPDATE detalle_pedido SET costo_unitario = 1 WHERE numero_guia = 'ORDER-A'`,
+      sql`UPDATE detalle_pedido SET nombre_producto = 'Other name' WHERE numero_guia = 'ORDER-A'`,
+      sql`UPDATE detalle_pedido SET nombre_categoria = NULL WHERE numero_guia = 'ORDER-A'`,
+    ])
+      await assert.rejects(
+        change,
+        (error: { constraint_name?: string }) =>
+          error.constraint_name === "rvw_detalle_pedido_venta",
+      );
+  }
+  // the rest of the line can still change
+  await sql`UPDATE detalle_pedido SET precio_unitario = precio_unitario, cantidad = 3, contra_pedido = true WHERE numero_guia = 'ORDER-A'`;
+  const [line] =
+    await sql`SELECT cantidad, contra_pedido, precio_unitario FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  assert.deepEqual(
+    [line!.cantidad, line!.contra_pedido, Number(line!.precio_unitario)],
+    [3, true, 31.25],
+  );
+});
+
+test("order lines of delivered or cancelled orders never change", async () => {
+  // ORDER-B is delivered and ORDER-C cancelled
+  for (const guide of ["ORDER-B", "ORDER-C"]) {
+    for (const change of [
+      sql`UPDATE detalle_pedido SET cantidad = 3 WHERE numero_guia = ${guide}`,
+      sql`UPDATE detalle_pedido SET contra_pedido = true WHERE numero_guia = ${guide}`,
+      sql`UPDATE detalle_pedido SET precio_unitario = 1 WHERE numero_guia = ${guide}`,
+      sql`UPDATE detalle_pedido SET nombre_producto = 'Other name' WHERE numero_guia = ${guide}`,
+      sql`UPDATE detalle_pedido SET numero_guia = 'ORDER-A' WHERE numero_guia = ${guide}`,
+      sql`DELETE FROM detalle_pedido WHERE numero_guia = ${guide}`,
+    ])
+      await assert.rejects(
+        change,
+        (error: { constraint_name?: string }) =>
+          error.constraint_name === "rvw_detalle_pedido_cerrado",
+      );
+  }
+
+  // renaming and permanently deleting the product still move the link
+  await sql`UPDATE producto SET codigo_interno = 'ORDERED-002' WHERE codigo_interno = 'ORDERED-001'`;
+  const deleted = await request(
+    "/admin/products/ORDERED-002/permanent",
+    "DELETE",
+  );
+  assert.equal(deleted.status, 200);
+  const lines =
+    await sql`SELECT codigo_interno, id_producto_eliminado, cantidad, precio_unitario, nombre_producto FROM detalle_pedido WHERE numero_guia IN ('ORDER-B', 'ORDER-C')`;
+  assert.equal(lines.length, 2);
+  for (const line of lines) {
+    assert.equal(line.codigo_interno, null);
+    assert.ok(line.id_producto_eliminado);
+    assert.deepEqual(
+      [line.cantidad, Number(line.precio_unitario), line.nombre_producto],
+      [2, 31.25, "ORDERED-001"],
+    );
+  }
 });
 
 test("deactivation keeps its original route and does not create history", async () => {
