@@ -64,7 +64,7 @@ const productsTotal = computed(() =>
         </h3>
         <AdminOrdersProductRow
           v-for="item in order.items"
-          :key="item.name"
+          :key="item.id ?? item.name"
           :item="item"
         />
         <hr class="panel__separator" />
@@ -80,6 +80,16 @@ const productsTotal = computed(() =>
         <div class="summary-row summary-row--total">
           <p class="summary-row__label">Total</p>
           <p class="summary-row__value">{{ formatPrice(order.total) }}</p>
+        </div>
+        <div v-if="order.balanceAdjustment" class="summary-row">
+          <p class="summary-row__label">
+            {{
+              order.balanceAdjustment > 0 ? "Saldo a cobrar" : "Crédito a favor"
+            }}
+          </p>
+          <p class="summary-row__value">
+            {{ formatPrice(Math.abs(order.balanceAdjustment)) }}
+          </p>
         </div>
         <p class="panel__note">{{ order.paymentMethod }}</p>
       </section>
@@ -241,6 +251,7 @@ const productsTotal = computed(() =>
 
 /* Acciones */
 .actions {
+  flex-wrap: wrap;
   display: flex;
   gap: var(--space-3);
 }

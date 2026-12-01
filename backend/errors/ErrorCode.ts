@@ -66,7 +66,10 @@ type StockErrorCode =
   | "AVAILABLE_QUANTITY_READ_ONLY";
 
 type OrderUpdateErrorCode =
-  "ORDER_LOCKED" | "INVALID_ORDER_STATUS" | "INVALID_DELIVERY_DATE";
+  | "ORDER_LOCKED"
+  | "INVALID_ORDER_ITEMS"
+  | "INVALID_ORDER_STATUS"
+  | "INVALID_DELIVERY_DATE";
 
 type CheckoutErrorCode =
   | "EMPTY_CART"

@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, like } from "drizzle-orm";
 
+import { recordAudit } from "./AuditRepository.ts";
 import { db } from "../db/index.ts";
 import { findOrderLines, type ArchivedLineProduct } from "./OrderLines.ts";
 import {
@@ -117,6 +118,7 @@ const CheckoutRepository = {
           cantidad: line.quantity,
           precioUnitario: line.unitPrice.toFixed(2),
           contraPedido: line.quantity > fromStock,
+          unidadesReservadas: fromStock,
         });
       }
 
@@ -169,6 +171,20 @@ const CheckoutRepository = {
         ),
       );
 
+      await recordAudit(
+        username,
+        "checkout.payment_simulated",
+        trackingNumber,
+        {
+          method: "Tarjeta",
+          total: Number(
+            lines
+              .reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
+              .toFixed(2),
+          ),
+        },
+        tx,
+      );
       return trackingNumber;
     });
   },

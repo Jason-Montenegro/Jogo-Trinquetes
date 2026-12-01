@@ -3,6 +3,7 @@ import type { AdminOrder, AdminOrderStatus } from "~/data/adminOrders";
 import { toColones } from "~/utils/apiCart";
 
 export interface ApiAdminOrderItem {
+  id: number;
   internalCode: string;
   name: string;
   image: string | null;
@@ -14,6 +15,7 @@ export interface ApiAdminOrderItem {
 }
 
 export interface ApiAdminOrder {
+  balanceAdjustment: number;
   trackingNumber: string;
   status: string; // Spanish, as stored
   orderDate: string; // YYYY-MM-DD
@@ -59,6 +61,7 @@ export function fromApiAdminOrder(order: ApiAdminOrder): AdminOrder {
     ],
     status: STATUS_FROM_DB[order.status] ?? "pending",
     items: order.items.map((item) => ({
+      id: item.id,
       name: item.name,
       image: item.image ?? LOGO,
       productDeleted: item.productDeleted,
@@ -67,6 +70,7 @@ export function fromApiAdminOrder(order: ApiAdminOrder): AdminOrder {
         Math.round(toColones(item.unitPrice) * item.quantity * 100) / 100,
     })),
     total: toColones(order.total),
+    balanceAdjustment: toColones(order.balanceAdjustment ?? 0),
     paymentMethod: order.paymentMethod,
   };
 }
