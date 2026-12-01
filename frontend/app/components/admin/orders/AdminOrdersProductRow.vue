@@ -8,7 +8,7 @@ defineProps<{
 
 <template>
   <div class="product-row">
-    <img class="product-row__image" :src="item.image" :alt="item.name" />
+    <AdminOrdersThumbnail class="product-row__image" :src="item.image" />
     <div class="product-row__info">
       <p class="product-row__name">{{ item.name }}</p>
       <p v-if="item.productDeleted" class="product-row__deleted">
@@ -34,8 +34,6 @@ defineProps<{
   flex: none;
   width: 56px;
   height: 64px;
-  object-fit: contain;
-  border-radius: 6px;
 }
 
 .product-row__info {

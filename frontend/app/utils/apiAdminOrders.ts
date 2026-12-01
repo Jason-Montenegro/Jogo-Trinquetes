@@ -1,24 +1,30 @@
-// Admin order screens: turns the backend's order view into the shape the screens use.
 import type { AdminOrder, AdminOrderStatus } from "~/data/adminOrders";
 import { toColones } from "~/utils/apiCart";
+
+import type { ApiPublicProduct } from "~/utils/apiProducts";
+
+export type OrderAddition = {
+  product: ApiPublicProduct;
+  quantity: number | string;
+};
 
 export interface ApiAdminOrderItem {
   id: number;
   internalCode: string;
   name: string;
   image: string | null;
-  productDeleted: boolean; // name and image come from the deleted product's archive
+  productDeleted: boolean;
   quantity: number;
-  unitPrice: number; // USD
-  subtotal: number; // USD
+  unitPrice: number;
+  subtotal: number;
   backorder: boolean;
 }
 
 export interface ApiAdminOrder {
   balanceAdjustment: number;
   trackingNumber: string;
-  status: string; // Spanish, as stored
-  orderDate: string; // YYYY-MM-DD
+  status: string;
+  orderDate: string;
   deliveryDate: string | null;
   customerUsername: string;
   customerName: string;
@@ -26,7 +32,7 @@ export interface ApiAdminOrder {
   paymentMethod: string;
   delivery: { canton: string; district: string; details: string };
   items: ApiAdminOrderItem[];
-  total: number; // USD
+  total: number;
 }
 
 export interface ApiAdminOrderPage {
@@ -47,7 +53,6 @@ const STATUS_FROM_DB: Record<string, AdminOrderStatus> = {
 
 const LOGO = "/images/general/logo-jogo-trinquetes.png";
 
-// the screens show colones, like the catalog and cart
 export function fromApiAdminOrder(order: ApiAdminOrder): AdminOrder {
   return {
     trackingNumber: order.trackingNumber,

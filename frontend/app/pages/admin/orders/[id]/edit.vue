@@ -1,7 +1,12 @@
 <script lang="ts" setup>
-import { toColones } from "~/utils/apiCart";
+import AdminOrdersItemEditor from "~/components/admin/orders/AdminOrdersItemEditor.vue";
 import { ADMIN_ORDER_STATUS_LABELS, isOrderLocked } from "~/data/adminOrders";
-import { fromApiAdminOrder, type ApiAdminOrder } from "~/utils/apiAdminOrders";
+import {
+  fromApiAdminOrder,
+  type ApiAdminOrder,
+  type ApiAdminOrderItem,
+  type OrderAddition,
+} from "~/utils/apiAdminOrders";
 
 definePageMeta({
   layout: "admin",
@@ -22,8 +27,7 @@ const { data: apiOrder } = await useAsyncData(
 const order = computed(() =>
   apiOrder.value ? fromApiAdminOrder(apiOrder.value) : undefined,
 );
-
-// the screen uses the same Spanish labels the database stores
+const items = computed(() => apiOrder.value?.items ?? []);
 const statusLabels = computed(() =>
   Object.values(ADMIN_ORDER_STATUS_LABELS).filter(
     (label) =>
@@ -34,39 +38,16 @@ const statusLabels = computed(() =>
 const canEditItems = computed(() =>
   ["Pendiente", "En proceso"].includes(apiOrder.value?.status ?? ""),
 );
-const quantities = ref<Record<number, number>>({});
-const additions = ref<{ internalCode: string; quantity: number }[]>([]);
-const productCode = ref("");
-const changeInTotal = computed(() =>
-  (apiOrder.value?.items ?? []).reduce(
-    (sum, item) =>
-      sum +
-      ((quantities.value[item.id] ?? item.quantity) - item.quantity) *
-        item.unitPrice,
-    0,
-  ),
-);
-
-function addProduct() {
-  const internalCode = productCode.value.trim();
-  if (!internalCode) return;
-  if (
-    apiOrder.value?.items.some(
-      (item) => item.internalCode === internalCode && !item.productDeleted,
-    ) ||
-    additions.value.some((item) => item.internalCode === internalCode)
-  ) {
-    error.value = "El producto ya está en el pedido.";
-    return;
-  }
-  additions.value.push({ internalCode, quantity: 1 });
-  productCode.value = "";
-  error.value = "";
-}
+const quantities = ref<Record<number, number | string>>({});
+const additions = ref<OrderAddition[]>([]);
 const status = ref("");
 const deliveryDate = ref("");
 const error = ref("");
 const saving = ref(false);
+const ready = ref(false);
+onMounted(() => {
+  ready.value = true;
+});
 
 watch(
   apiOrder,
@@ -78,25 +59,82 @@ watch(
       value.items.map((item) => [item.id, item.quantity]),
     );
     additions.value = [];
-    productCode.value = "";
+    error.value = "";
   },
   { immediate: true },
 );
 
+const quantityOf = (item: ApiAdminOrderItem) =>
+  quantities.value[item.id] ?? item.quantity;
+const validQuantity = (
+  quantity: number | string,
+  min: number,
+  max = 2147483647,
+) =>
+  typeof quantity === "number" &&
+  Number.isInteger(quantity) &&
+  quantity >= min &&
+  quantity <= max;
+const validItems = computed(
+  () =>
+    items.value.every((item) =>
+      validQuantity(
+        quantityOf(item),
+        0,
+        item.productDeleted ? item.quantity : undefined,
+      ),
+    ) &&
+    additions.value.every(({ product, quantity }) =>
+      validQuantity(
+        quantity,
+        1,
+        product.allowsBackToBack ? undefined : product.availableQuantity,
+      ),
+    ),
+);
+const draftTotal = computed(() => {
+  const savedLines = items.value.reduce(
+    (sum, item) =>
+      sum + Math.round(item.unitPrice * 100) * Number(quantityOf(item)),
+    0,
+  );
+  const newLines = additions.value.reduce(
+    (sum, item) =>
+      sum +
+      Math.round(item.product.pricing.price * 100) * Number(item.quantity),
+    0,
+  );
+  return (savedLines + newLines) / 100;
+});
+const adjustment = computed(
+  () =>
+    Math.round((draftTotal.value - (apiOrder.value?.total ?? 0)) * 100) / 100,
+);
 const detailRoute = computed(() => ({
   name: "AdminOrderDetail",
   params: { id: number.value },
 }));
 
 async function save() {
-  // the date picker gives YYYY-MM-DD, or "" when empty
+  if (!ready.value || saving.value) return;
   const date = deliveryDate.value;
   if (date && order.value && date < order.value.orderDate) {
     error.value =
       "La fecha de entrega no puede ser anterior a la fecha del pedido.";
     return;
   }
-
+  if (canEditItems.value && !validItems.value) {
+    error.value = "Revisá las cantidades y las existencias de los productos.";
+    return;
+  }
+  if (
+    canEditItems.value &&
+    !additions.value.length &&
+    !items.value.some((item) => Number(quantityOf(item)) > 0)
+  ) {
+    error.value = "El pedido debe conservar al menos un producto.";
+    return;
+  }
   saving.value = true;
   error.value = "";
   try {
@@ -108,17 +146,23 @@ async function save() {
         ...(canEditItems.value
           ? {
               items: [
-                ...(apiOrder.value?.items ?? []).flatMap((item) =>
-                  quantities.value[item.id] !== item.quantity
-                    ? [{ id: item.id, quantity: quantities.value[item.id] }]
-                    : [],
-                ),
-                ...additions.value,
+                ...items.value
+                  .filter((item) => quantityOf(item) !== item.quantity)
+                  .map((item) => ({
+                    id: item.id,
+                    quantity: Number(quantityOf(item)),
+                  })),
+                ...additions.value.map(({ product, quantity }) => ({
+                  internalCode: product.internalCode,
+                  quantity: Number(quantity),
+                })),
               ],
             }
           : {}),
       },
     });
+    clearNuxtData(`admin-order-${number.value}`);
+    clearNuxtData(`order-history-${number.value}`);
     await navigateTo(detailRoute.value);
   } catch (failure) {
     error.value = orderUpdateErrorMessage(failure);
@@ -131,11 +175,11 @@ function orderUpdateErrorMessage(failure: unknown): string {
   const code = (failure as { data?: { error?: { code?: string } } } | undefined)
     ?.data?.error?.code;
   if (code === "INVALID_ORDER_ITEMS")
-    return "Revisa los códigos, las cantidades y las existencias de los productos.";
+    return "Revisá los códigos, las cantidades y las existencias de los productos.";
   if (code === "ORDER_LOCKED") return "Este pedido ya no se puede modificar.";
   if (code === "INVALID_DELIVERY_DATE")
     return "La fecha de entrega no puede ser anterior a la fecha del pedido.";
-  return "No se pudo guardar el pedido. Intenta de nuevo.";
+  return "No se pudo guardar el pedido. Intentá de nuevo.";
 }
 </script>
 
@@ -146,110 +190,118 @@ function orderUpdateErrorMessage(failure: unknown): string {
     :order="order"
   >
     <template #fields>
-      <AdminFormSelect
-        v-model="status"
-        label="Estado"
-        placeholder="Selecciona un estado"
-        :options="statusLabels"
+      <div class="edit-fields">
+        <AdminFormSelect
+          v-model="status"
+          label="Estado"
+          placeholder="Seleccioná un estado"
+          :options="statusLabels"
+        />
+        <AdminFormTextField
+          v-model="deliveryDate"
+          label="Fecha de entrega"
+          type="date"
+          :min="order.orderDate"
+        />
+      </div>
+      <AdminNotice v-if="status === 'Entregado' || status === 'Cancelado'">
+        Al guardar este estado ya no se podrá modificar el pedido.
+      </AdminNotice>
+    </template>
+    <template v-if="canEditItems" #items>
+      <AdminOrdersItemEditor
+        v-model:quantities="quantities"
+        v-model:additions="additions"
+        :items="items"
+        :disabled="!ready || saving"
       />
-      <AdminFormTextField
-        v-model="deliveryDate"
-        label="Fecha de entrega"
-        type="date"
-        :min="order.orderDate"
-        :error="error"
-      />
-      <p class="closing-notice">
-        Al guardar como Entregado o Cancelado, el pedido quedará bloqueado para
-        posteriores cambios.
-      </p>
+    </template>
+    <template v-if="canEditItems && validItems && adjustment !== 0" #summary>
+      <dl class="draft-summary" aria-live="polite">
+        <div>
+          <dt>Total estimado</dt>
+          <dd>{{ formatPrice(toColones(draftTotal)) }}</dd>
+        </div>
+        <div>
+          <dt>
+            {{
+              adjustment > 0
+                ? "Aumento de este cambio"
+                : "Reducción de este cambio"
+            }}
+          </dt>
+          <dd>{{ formatPrice(toColones(Math.abs(adjustment))) }}</dd>
+        </div>
+      </dl>
     </template>
     <template #actions>
-      <section v-if="canEditItems" class="order-items">
-        <h3>Modificar productos</h3>
-        <p>Escribe 0 para quitar un producto del pedido.</p>
-        <label v-for="item in apiOrder?.items" :key="item.id">
-          {{ item.name }}
-          <input
-            v-model.number="quantities[item.id]"
-            type="number"
-            min="0"
-            :max="item.productDeleted ? item.quantity : undefined"
-            :aria-label="`Cantidad de ${item.name}`"
-          />
-        </label>
-        <label v-for="(item, index) in additions" :key="item.internalCode">
-          {{ item.internalCode }}
-          <input
-            v-model.number="item.quantity"
-            type="number"
-            min="1"
-            :aria-label="`Cantidad de ${item.internalCode}`"
-          />
-          <button type="button" @click="additions.splice(index, 1)">
-            Quitar
-          </button>
-        </label>
-        <label>
-          Código interno del producto
-          <input
-            v-model="productCode"
-            type="text"
-            maxlength="50"
-            @keydown.enter.prevent="addProduct"
-          />
-          <button type="button" @click="addProduct">Agregar</button>
-        </label>
-        <p v-if="!additions.length">
-          Ajuste de este cambio: {{ formatPrice(toColones(changeInTotal)) }}
-        </p>
-        <p v-else>El precio de los productos nuevos se calcula al guardar.</p>
-      </section>
-      <button
-        type="button"
-        class="actions__primary"
-        :disabled="saving"
-        @click="save"
+      <p v-if="error" class="edit-error" role="alert">{{ error }}</p>
+      <AdminButton :disabled="!ready || saving" @click="save">
+        {{ saving ? "Guardando…" : "Guardar cambios" }}
+      </AdminButton>
+      <AdminButton :to="detailRoute" variant="light" class="cancel-edit"
+        >Cancelar</AdminButton
       >
-        Guardar cambios
-      </button>
-      <NuxtLink :to="detailRoute" class="actions__secondary">Cancelar</NuxtLink>
     </template>
   </AdminOrdersDetail>
-  <p v-else-if="order" class="order-not-found">
-    Este pedido ya no se puede modificar.
+  <p v-else class="order-not-found">
+    {{
+      order
+        ? "Este pedido ya no se puede modificar."
+        : "No encontramos este pedido."
+    }}
   </p>
-  <p v-else class="order-not-found">No encontramos este pedido.</p>
 </template>
 
 <style scoped>
-.order-items {
+.edit-fields {
   display: grid;
-  flex-basis: 100%;
-  gap: 8px;
-  padding: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
 }
-.order-items input {
-  max-width: 12rem;
-  margin-inline: 6px;
-}
-
-.closing-notice {
-  padding: var(--space-3);
-  background-color: var(--jogo-surface);
+.draft-summary {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--jogo-border);
   border-radius: var(--radius-md);
-  font-size: 13px;
+  background: var(--jogo-surface);
+  font-size: var(--font-size-sm);
+}
+.draft-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.draft-summary dt {
   color: var(--jogo-muted);
 }
-
+.draft-summary dd {
+  margin: 0;
+  color: var(--jogo-purple);
+  font-weight: var(--font-weight-bold);
+  text-align: right;
+}
+.cancel-edit {
+  border: 1px solid var(--jogo-border);
+}
+.cancel-edit:hover {
+  background: var(--jogo-surface);
+}
+.edit-error {
+  flex-basis: 100%;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-danger);
+  background: var(--color-danger-subtle);
+}
 .order-not-found {
-  padding: 36px 40px;
+  padding: clamp(18px, 3vw, 40px);
   color: var(--jogo-muted);
 }
-
-@media (max-width: 768px) {
-  .order-not-found {
-    padding: 28px 18px;
+@media (max-width: 500px) {
+  .edit-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

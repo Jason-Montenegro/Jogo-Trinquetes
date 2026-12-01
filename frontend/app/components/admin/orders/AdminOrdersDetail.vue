@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import { ADMIN_ORDER_STATUS_LABELS, type AdminOrder } from "~/data/adminOrders";
 
-// Compartido por detalle y modificar pedido.
 const props = defineProps<{
   title: string;
   order: AdminOrder;
@@ -24,50 +23,59 @@ const productsTotal = computed(() =>
     </div>
 
     <div class="order-detail__panels">
-      <section class="panel panel--data" aria-labelledby="order-data-title">
-        <h3 id="order-data-title" class="panel__title">Datos del pedido</h3>
-        <div class="field field--customer">
-          <p class="field__label">Cliente</p>
-          <p class="field__customer-name">{{ order.customerName }}</p>
-          <p class="field__customer-email">{{ order.customerEmail }}</p>
-        </div>
-        <hr class="panel__separator" />
-        <div class="field">
-          <p class="field__label">Fecha de solicitud</p>
-          <p class="field__value">{{ order.orderDate }}</p>
-        </div>
-        <slot name="fields">
+      <div class="order-detail__main">
+        <slot name="items" />
+        <section class="panel panel--data" aria-labelledby="order-data-title">
+          <h3 id="order-data-title" class="panel__title">Datos del pedido</h3>
+          <div class="field field--customer">
+            <p class="field__label">Cliente</p>
+            <p class="field__customer-name">{{ order.customerName }}</p>
+            <p class="field__customer-email">{{ order.customerEmail }}</p>
+          </div>
+          <hr class="panel__separator" />
           <div class="field">
-            <p class="field__label">Fecha de entrega</p>
+            <p class="field__label">Fecha de solicitud</p>
+            <p class="field__value">{{ order.orderDate }}</p>
+          </div>
+          <slot name="fields">
+            <div class="field">
+              <p class="field__label">Fecha de entrega</p>
+              <p class="field__value">
+                {{ order.deliveryDate ?? "Sin registrar" }}
+              </p>
+            </div>
+          </slot>
+          <hr class="panel__separator" />
+          <div class="field">
+            <p class="field__label">Dirección de entrega</p>
             <p class="field__value">
-              {{ order.deliveryDate ?? "Sin registrar" }}
+              <template v-for="(line, index) in order.address" :key="index">
+                <br v-if="index > 0" />{{ line }}
+              </template>
             </p>
           </div>
-        </slot>
-        <hr class="panel__separator" />
-        <div class="field">
-          <p class="field__label">Dirección de entrega</p>
-          <p class="field__value">
-            <template v-for="(line, index) in order.address" :key="index">
-              <br v-if="index > 0" />{{ line }}
-            </template>
-          </p>
+        </section>
+        <div v-if="!$slots.items" class="actions">
+          <slot name="actions" />
         </div>
-      </section>
+        <slot name="history" />
+      </div>
 
       <section
         class="panel panel--summary"
         aria-labelledby="order-products-title"
       >
         <h3 id="order-products-title" class="panel__title">
-          Productos del pedido
+          {{ $slots.items ? "Resumen del pedido" : "Productos del pedido" }}
         </h3>
-        <AdminOrdersProductRow
-          v-for="item in order.items"
-          :key="item.id ?? item.name"
-          :item="item"
-        />
-        <hr class="panel__separator" />
+        <template v-if="!$slots.items">
+          <AdminOrdersProductRow
+            v-for="item in order.items"
+            :key="item.id ?? item.name"
+            :item="item"
+          />
+          <hr class="panel__separator" />
+        </template>
         <div class="summary-row">
           <p class="summary-row__label">Productos</p>
           <p class="summary-row__value">{{ formatPrice(productsTotal) }}</p>
@@ -78,10 +86,15 @@ const productsTotal = computed(() =>
         </div>
         <hr class="panel__separator" />
         <div class="summary-row summary-row--total">
-          <p class="summary-row__label">Total</p>
+          <p class="summary-row__label">
+            {{ $slots.items ? "Total actual" : "Total" }}
+          </p>
           <p class="summary-row__value">{{ formatPrice(order.total) }}</p>
         </div>
-        <div v-if="order.balanceAdjustment" class="summary-row">
+        <div
+          v-if="order.balanceAdjustment"
+          class="summary-row summary-row--balance"
+        >
           <p class="summary-row__label">
             {{
               order.balanceAdjustment > 0 ? "Saldo a cobrar" : "Crédito a favor"
@@ -91,12 +104,12 @@ const productsTotal = computed(() =>
             {{ formatPrice(Math.abs(order.balanceAdjustment)) }}
           </p>
         </div>
-        <p class="panel__note">{{ order.paymentMethod }}</p>
+        <slot name="summary" />
+        <p class="panel__note">Pago: {{ order.paymentMethod }}</p>
+        <div v-if="$slots.items" class="actions actions--summary">
+          <slot name="actions" />
+        </div>
       </section>
-    </div>
-
-    <div class="actions">
-      <slot name="actions" />
     </div>
   </div>
 </template>
@@ -106,7 +119,10 @@ const productsTotal = computed(() =>
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  padding: 36px 40px 40px;
+  width: 100%;
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: clamp(18px, 3vw, 40px);
   line-height: 1.45;
 }
 
@@ -141,12 +157,18 @@ const productsTotal = computed(() =>
 }
 
 .order-detail__panels {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(17rem, 1fr);
+  align-items: start;
   gap: var(--space-5);
 }
 
-/* Paneles */
+.order-detail__main {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-5);
+}
+
 .panel {
   display: flex;
   flex-direction: column;
@@ -158,12 +180,9 @@ const productsTotal = computed(() =>
   border-radius: var(--radius-lg);
 }
 
-.panel--data {
-  flex: 647 1 0;
-}
-
 .panel--summary {
-  flex: 464 1 0;
+  position: sticky;
+  top: var(--space-5);
 }
 
 .panel__title {
@@ -185,7 +204,6 @@ const productsTotal = computed(() =>
   color: var(--jogo-muted);
 }
 
-/* Datos */
 .field {
   display: flex;
   flex-direction: column;
@@ -219,7 +237,6 @@ const productsTotal = computed(() =>
   color: var(--jogo-muted);
 }
 
-/* Resumen */
 .summary-row {
   display: flex;
   align-items: center;
@@ -238,6 +255,16 @@ const productsTotal = computed(() =>
   color: var(--jogo-text);
 }
 
+.summary-row--balance {
+  padding: var(--space-3);
+  background: var(--jogo-lavender);
+  border-radius: var(--radius-md);
+}
+
+.summary-row--balance .summary-row__value {
+  color: var(--jogo-purple);
+}
+
 .summary-row--total .summary-row__label {
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
@@ -249,11 +276,15 @@ const productsTotal = computed(() =>
   color: var(--jogo-purple);
 }
 
-/* Acciones */
 .actions {
   flex-wrap: wrap;
   display: flex;
   gap: var(--space-3);
+}
+
+.actions--summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .actions :slotted(.actions__primary),
@@ -295,6 +326,16 @@ const productsTotal = computed(() =>
   outline-offset: 2px;
 }
 
+@media (max-width: 1040px) {
+  .order-detail__panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel--summary {
+    position: static;
+  }
+}
+
 @media (max-width: 768px) {
   .order-detail {
     padding: 28px 18px;
@@ -302,11 +343,6 @@ const productsTotal = computed(() =>
 
   .order-detail__title {
     font-size: 26px;
-  }
-
-  .order-detail__panels {
-    flex-direction: column;
-    align-items: stretch;
   }
 
   .panel {
