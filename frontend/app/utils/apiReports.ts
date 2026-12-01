@@ -1,16 +1,15 @@
-// Admin reports: the backend's sales by period report and the labels the screen shows.
 import { toColones } from "~/utils/apiCart";
 import { todayInCostaRica } from "~/utils/apiStock";
 
 export type ReportGroupBy = "day" | "week" | "month";
 
 export interface ApiSalesPeriod {
-  start: string; // YYYY-MM-DD
-  end: string; // YYYY-MM-DD
+  start: string;
+  end: string;
   orders: number;
-  amount: number; // USD
-  previousAmount: number | null; // USD, null for the first period
-  change: number | null; // %, null without a previous amount
+  amount: number;
+  previousAmount: number | null;
+  change: number | null;
 }
 
 export interface ApiSalesByPeriodReport {
@@ -18,23 +17,24 @@ export interface ApiSalesByPeriodReport {
   to: string;
   groupBy: ReportGroupBy;
   totalOrders: number;
-  totalAmount: number; // USD
+  totalAmount: number;
   periods: ApiSalesPeriod[];
 }
 
 export interface SalesPeriodRow {
-  label: string; // "Semana 3", "07/09/2026", "Septiembre 2026"
-  shortLabel: string; // under the chart bar: "S3", "07/09", "Sep"
-  range: string; // "21/09 – 27/09/2026"
+  label: string;
+  shortLabel: string;
+  range: string;
   orders: number;
-  amount: number; // colones
-  previousAmount: number | null; // colones
+  amount: number;
+  previousAmount: number | null;
   change: number | null;
 }
 
-// reports with a screen, in the order of the tabs
 export const adminReports = [
   { to: "/admin/reports/sales-by-period", label: "Por período" },
+  { to: "/admin/reports/client-family", label: "Cliente por familia" },
+  { to: "/admin/reports/inventory-value", label: "Inventario valorizado" },
 ];
 
 export const GROUP_BY_OPTIONS: { value: ReportGroupBy; label: string }[] = [
@@ -72,7 +72,6 @@ const parts = (date: string) => {
   return { year, month, day };
 };
 
-// "2026-09-07" -> "07/09/2026"
 export function formatReportDate(date: string): string {
   const { year, month, day } = parts(date);
   return `${day}/${month}/${year}`;
@@ -121,19 +120,16 @@ export function toSalesPeriodRows(
   });
 }
 
-// "-7.1" -> "−7,1 %"
 export function formatChange(change: number, signed = false): string {
   const text = Math.abs(change).toFixed(1).replace(".", ",");
   if (!signed || change === 0) return `${text} %`;
   return `${change > 0 ? "+" : "−"}${text} %`;
 }
 
-// bar labels: whole colones, "₡512 300"
 export function formatColonesShort(amount: number): string {
   return formatPrice(Math.round(amount)).replace(/,00$/, "");
 }
 
-// the default range: the current week and the 7 before it, Monday to today
 export function defaultReportRange(): { from: string; to: string } {
   const to = todayInCostaRica();
   const date = new Date(`${to}T00:00:00Z`);
