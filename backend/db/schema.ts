@@ -375,6 +375,9 @@ export const pedido = pgTable(
   "pedido",
   {
     numeroGuia: varchar("numero_guia", { length: 50 }).primaryKey(),
+    saldoAjuste: numeric("saldo_ajuste", { precision: 18, scale: 2 })
+      .notNull()
+      .default("0"),
     nombreUsuario: varchar("nombre_usuario", { length: 30 }).notNull(),
     fechaSolicitud: date("fecha_solicitud", { mode: "string" })
       .notNull()
@@ -458,6 +461,21 @@ export const detalleCarrito = pgTable(
 
 // Order lines outlive their product, like actualizacion_stock: deleting a product
 // moves its lines to the archive (id_producto_eliminado) and empties codigo_interno.
+export const auditoria = pgTable(
+  "auditoria",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    actor: text("actor"),
+    accion: text("accion").notNull(),
+    referencia: text("referencia"),
+    datos: jsonb("datos").$type<Record<string, unknown>>(),
+    fecha: timestamp("fecha", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("auditoria_referencia_idx").on(table.referencia, table.id)],
+);
+
 export const detallePedido = pgTable(
   "detalle_pedido",
   {
@@ -469,6 +487,7 @@ export const detallePedido = pgTable(
       precision: 12,
       scale: 2,
     }).notNull(),
+    unidadesReservadas: integer("unidades_reservadas"),
     contraPedido: boolean("contra_pedido").notNull().default(false),
     // codigo_interno can be null, so it cannot be part of the primary key
     id: integer("id").generatedAlwaysAsIdentity().primaryKey(),

@@ -1,5 +1,6 @@
 import { type CookieOptions, type Request, type Response } from "express";
 
+import { recordAuditSafely } from "../repositories/AuditRepository.ts";
 import AuthService from "../services/AuthService.ts";
 import LoginData from "../dtos/LoginData.ts";
 import {
@@ -29,8 +30,10 @@ const login = async (req: Request, res: Response) => {
   try {
     const loginData = new LoginData(req.body?.username, req.body?.password);
     const user = await startSession(res, loginData);
+    await recordAuditSafely(user.username, "auth.login");
     res.status(200).json({ user });
   } catch (error) {
+    await recordAuditSafely(null, "auth.login_failed");
     handleError(error, res);
   }
 };
@@ -67,6 +70,7 @@ const signup = async (req: Request, res: Response) => {
       res,
       new LoginData(clientData.userData.username, clientData.userData.password),
     );
+    await recordAuditSafely(user.username, "auth.signup");
     res.status(201).json({ user });
   } catch (error) {
     handleError(error, res);
