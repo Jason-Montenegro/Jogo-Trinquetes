@@ -1,0 +1,44 @@
+\ir catalogo.sql
+
+INSERT INTO usuario (nombre_usuario, correo, contrasena)
+VALUES ('admin_reportes', 'admin@reportes.test', :'hash_prueba');
+
+INSERT INTO administrador (nombre_usuario)
+VALUES ('admin_reportes');
+
+INSERT INTO usuario (nombre_usuario, correo, contrasena)
+SELECT 'reporte_' || n, 'reporte' || n || '@reportes.test', :'hash_prueba'
+FROM generate_series(1, 36) AS n;
+
+INSERT INTO cliente (nombre_usuario, identificacion, nombre_completo, telefono, nombre_categoria_cliente)
+SELECT 'reporte_' || n, '9-1000-' || lpad(n::text, 4, '0'),
+       'Cliente Reportes ' || n, '8000-' || lpad(n::text, 4, '0'), 'regular'
+FROM generate_series(1, 36) AS n;
+
+INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado,
+                    metodo_pago, nombre_canton, nombre_distrito, senias)
+SELECT 'REPORTES-' || lpad(n::text, 3, '0'), 'reporte_' || ((n - 1) % 36 + 1),
+       CURRENT_DATE - (n - 1) / 2,
+       CASE WHEN n % 19 = 0 THEN 'Cancelado' WHEN n <= 12 THEN 'Pendiente' ELSE 'Entregado' END,
+       'Tarjeta', 'San José', 'Carmen', 'Dirección de prueba ' || n
+FROM generate_series(1, 240) AS n;
+
+WITH productos AS (
+  SELECT p.*, row_number() OVER (PARTITION BY c.nombre_categoria ORDER BY p.codigo_interno) AS posicion,
+         count(*) OVER (PARTITION BY c.nombre_categoria) AS total
+  FROM producto p
+  JOIN clasifica c USING (codigo_interno)
+)
+INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, unidades_reservadas)
+SELECT 'REPORTES-' || lpad(n::text, 3, '0'), p.codigo_interno, 1 + n % 3,
+       round(round(round(p.costo_item * (1 + coalesce(p.costo_importacion, 0) / 100), 2)
+                   * (1 + p.margen_ganancia / 100), 2) * 1.13, 2),
+       1 + n % 3
+FROM generate_series(1, 240) AS n
+JOIN productos p ON p.posicion = (n - 1) % p.total + 1;
+
+UPDATE producto
+SET umbral_stock = 5,
+    cantidad_disponible = CASE WHEN codigo_interno IN (
+      SELECT min(codigo_interno) FROM clasifica GROUP BY nombre_categoria
+    ) THEN 3 ELSE 20 END;
