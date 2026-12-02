@@ -111,9 +111,18 @@ VALUES
   ('JT-2026-024', 'elena_quesada', CURRENT_DATE - 1, NULL, 'Pendiente', 'Tarjeta', 'San José', 'Carmen', 'Avenida 2, edificio azul, apartamento 4B'),
   ('JT-2026-025', 'ana_mora', CURRENT_DATE - 0, NULL, 'Pendiente', 'Transferencia', 'Escazú', 'San Rafael', 'Del Centro Comercial Multiplaza 200 m sur');
 
--- the unit price is the product price with tax when the order was placed
-INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
-VALUES
+-- these orders were already shipped, delivered or cancelled, and lines can no longer be
+-- added to them (rvw_detalle_pedido_bloqueo); the check is off while their lines load
+ALTER TABLE detalle_pedido DISABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
+-- the unit price is the product price with tax when the order was placed;
+-- cost, name and family are copied from the product, as checkout does
+INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido,
+                            costo_unitario, nombre_producto, nombre_categoria)
+SELECT l.numero_guia, l.codigo_interno, l.cantidad, l.precio_unitario, l.contra_pedido,
+       p.costo_item + round(p.costo_item * coalesce(p.costo_importacion, 0) / 100, 2),
+       p.nombre, c.nombre_categoria
+FROM (VALUES
   ('JT-2026-001', 'VJS-006', 2, 97.62, TRUE),
   ('JT-2026-001', 'VJS-001', 3, 81.35, FALSE),
   ('JT-2026-002', 'TCD-002', 3, 43.08, FALSE),
@@ -163,4 +172,9 @@ VALUES
   ('JT-2026-023', 'TCD-001', 2, 86.17, FALSE),
   ('JT-2026-024', 'VJS-001', 1, 81.35, FALSE),
   ('JT-2026-025', 'VJS-006', 2, 97.62, TRUE),
-  ('JT-2026-025', 'VJS-001', 3, 81.35, FALSE);
+  ('JT-2026-025', 'VJS-001', 3, 81.35, FALSE)
+) AS l (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
+JOIN producto AS p USING (codigo_interno)
+JOIN clasifica AS c USING (codigo_interno);
+
+ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;

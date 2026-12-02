@@ -1,12 +1,6 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.ts";
-import {
-  auditoria,
-  categoria,
-  clasifica,
-  cliente,
-  producto,
-} from "../db/schema.ts";
+import { categoria, clasifica, cliente, producto } from "../db/schema.ts";
 import { TAX_RATE } from "../models/Product.ts";
 
 export async function clientFamilyMatrix(from: string, to: string) {
@@ -212,22 +206,4 @@ export async function marginByFamily(from: string, to: string) {
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
-}
-
-export function orderHistory(number: string) {
-  return db
-    .select({
-      id: auditoria.id,
-      actor: auditoria.actor,
-      date: auditoria.fecha,
-      changes: auditoria.datos,
-    })
-    .from(auditoria)
-    .where(
-      and(
-        eq(auditoria.referencia, number),
-        eq(auditoria.accion, "order.updated"),
-      ),
-    )
-    .orderBy(desc(auditoria.id));
 }

@@ -4,9 +4,9 @@ import { detallePedido, productoEliminado } from "../db/schema.ts";
 
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-// the product a line was sold as, when it has been permanently deleted since
+// what is left of a product permanently deleted after the sale; the name the
+// line was sold as is in nombreProducto, for every line
 export type ArchivedLineProduct = {
-  name: string;
   image: string | null; // url of its principal image
 };
 
@@ -37,7 +37,6 @@ export const findOrderLines = async (
     archived:
       line.codigoInterno === null && archive
         ? {
-            name: archive.nombre,
             image:
               archive.imagenes.find((image) => image.isPrimary)?.url ?? null,
           }

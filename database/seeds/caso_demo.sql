@@ -101,9 +101,18 @@ VALUES
   ('JT-2026-005', 'mateo_soto', CURRENT_DATE - 5, NULL, 'En proceso', 'Tarjeta', 'Alajuela', 'Alajuela', 'Del parque central 100 m norte y 50 m este'),
   ('JT-2026-006', 'sofia_rojas', CURRENT_DATE - 1, NULL, 'Pendiente', 'Tarjeta', 'Escazú', 'San Rafael', 'Del Centro Comercial Multiplaza 200 m sur');
 
--- the unit price is the product price with tax when the order was placed
-INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
-VALUES
+-- these orders were already shipped, delivered or cancelled, and lines can no longer be
+-- added to them (rvw_detalle_pedido_bloqueo); the check is off while their lines load
+ALTER TABLE detalle_pedido DISABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
+-- the unit price is the product price with tax when the order was placed;
+-- cost, name and family are copied from the product, as checkout does
+INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido,
+                            costo_unitario, nombre_producto, nombre_categoria)
+SELECT l.numero_guia, l.codigo_interno, l.cantidad, l.precio_unitario, l.contra_pedido,
+       p.costo_item + round(p.costo_item * coalesce(p.costo_importacion, 0) / 100, 2),
+       p.nombre, c.nombre_categoria
+FROM (VALUES
   ('JT-2026-001', 'VJS-001', 1, 81.35, FALSE),
   ('JT-2026-001', 'TCD-001', 2, 86.17, FALSE),
   ('JT-2026-002', 'VJS-005', 1, 81.35, FALSE),
@@ -114,8 +123,28 @@ VALUES
   ('JT-2026-004', 'TCD-003', 1, 247.61, FALSE),
   ('JT-2026-005', 'VJS-002', 1, 113.89, FALSE),
   ('JT-2026-005', 'VJS-006', 1, 97.62, TRUE),
-  ('JT-2026-006', 'LEG-003', 3, 260.67, TRUE),
-  ('JT-2026-006', 'TCD-001', 1, 86.17, FALSE);
+  ('JT-2026-006', 'LEG-003', 2, 260.67, TRUE),
+  ('JT-2026-006', 'TCD-001', 1, 86.17, FALSE)
+) AS l (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
+JOIN producto AS p USING (codigo_interno)
+JOIN clasifica AS c USING (codigo_interno);
+
+ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
+-- admin_demo lowered LEG-003 in JT-2026-006 (still pending) from 3 to 2 units, so the
+-- store owes sofia_rojas one unit; the database adds it to her credit
+INSERT INTO modificacion_pedido (numero_guia, registrado_por, fecha)
+VALUES ('JT-2026-006', 'admin_demo', now() - interval '2 hours');
+
+INSERT INTO cambio_pedido (id_modificacion, tipo, codigo_interno, nombre_producto, precio_unitario,
+                           cantidad_anterior, cantidad_nueva)
+SELECT (SELECT max(id) FROM modificacion_pedido), 'Producto', codigo_interno, nombre, 260.67, 3, 2
+FROM producto WHERE codigo_interno = 'LEG-003';
+
+INSERT INTO movimiento_credito (nombre_usuario, monto, motivo, numero_guia, id_cambio, registrado_por, fecha)
+SELECT 'sofia_rojas', 260.67, nombre || ': cantidad 3 → 2', 'JT-2026-006',
+       (SELECT max(id) FROM cambio_pedido), 'admin_demo', now() - interval '2 hours'
+FROM producto WHERE codigo_interno = 'LEG-003';
 
 INSERT INTO actualizacion_stock (codigo_interno, operacion, cantidad, fecha_actualizacion, registrado_por)
 VALUES

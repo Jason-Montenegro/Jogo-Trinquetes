@@ -16,7 +16,8 @@ const roundCents = (value: number) =>
 const CheckoutService = {
   getLocations: async () => LocationRepository.findAll(),
 
-  // the order uses exactly what the cart shows: its items, prices and availability
+  // the order uses the items the cart shows; prices, costs and stock are read
+  // again under lock when the order is written
   placeOrder: async (
     username: string,
     data: CheckoutData,
@@ -40,7 +41,6 @@ const CheckoutService = {
       cart.items.map((item) => ({
         internalCode: item.internalCode,
         quantity: item.quantity,
-        unitPrice: item.unitPrice,
       })),
     );
     return { trackingNumber };
@@ -58,15 +58,15 @@ const CheckoutService = {
 
     const items = await Promise.all(
       stored.lines.map(async (line) => {
-        // a deleted product's code may belong to a newer product, so archived
-        // lines never look the product up
+        // the line keeps the name it was sold as; only the image of a live product
+        // is looked up, since a deleted product's code may belong to a newer one
         const product = line.archived
           ? null
           : await ProductRepository.findById(line.internalCode);
         const view = product ? toPublicProductView(product) : null;
         return {
           internalCode: line.internalCode,
-          name: line.archived?.name ?? product?.name ?? line.internalCode,
+          name: line.name,
           image: line.archived?.image ?? view?.primaryImage?.url ?? null,
           productDeleted: line.archived !== null,
           quantity: line.quantity,
