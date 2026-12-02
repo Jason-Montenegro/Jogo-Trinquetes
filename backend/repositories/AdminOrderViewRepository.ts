@@ -7,6 +7,10 @@ import { UnknownOrderError } from "../errors/OrderErrors.ts";
 import { type OrderStatusName } from "../dtos/AdminOrderUpdateData.ts";
 
 import { changeOrderItems, type ItemChange } from "./AdminOrderItems.ts";
+import {
+  RESTOCK_ON_CANCEL_STATUSES,
+  releaseReservedStock,
+} from "./OrderStock.ts";
 import { recordAudit } from "./AuditRepository.ts";
 import { db } from "../db/index.ts";
 import { findOrderLines } from "./OrderLines.ts";
@@ -190,6 +194,13 @@ const AdminOrderViewRepository = {
       const adjustment = changes.items.length
         ? await changeOrderItems(tx, trackingNumber, changes.items)
         : { delta: 0, details: [] };
+      // shipped orders keep their stock: the units already left the warehouse
+      // and are registered with a stock update if they come back
+      const restocked =
+        changes.status === "Cancelado" &&
+        RESTOCK_ON_CANCEL_STATUSES.includes(order.estado)
+          ? await releaseReservedStock(tx, trackingNumber)
+          : [];
       const data: Record<string, unknown> = {};
       if (order.estado !== changes.status)
         data.status = { before: order.estado, after: changes.status };
@@ -202,6 +213,7 @@ const AdminOrderViewRepository = {
         data.items = adjustment.details;
         data.adjustment = adjustment.delta;
       }
+      if (restocked.length) data.restocked = restocked;
       if (!Object.keys(data).length) return;
       await tx
         .update(pedido)

@@ -39,6 +39,18 @@ export function checkoutErrorMessage(error: unknown): string {
   return cartErrorMessage(error);
 }
 
+// the client can cancel until the order is shipped, like the backend
+export const CANCELLABLE_ORDER_STATUSES = ["Pendiente", "En proceso"];
+
+export function cancelOrderErrorMessage(error: unknown): string {
+  const code = (error as { data?: { error?: { code?: string } } } | undefined)
+    ?.data?.error?.code;
+  if (code === "ORDER_NOT_CANCELLABLE")
+    return "Este pedido ya no se puede cancelar porque fue enviado, entregado o cancelado.";
+  if (code === "UNKNOWN_ORDER") return "No encontramos este pedido.";
+  return "No pudimos cancelar el pedido. Intenta de nuevo más tarde.";
+}
+
 export interface ApiOrderSummary {
   trackingNumber: string;
   status: string;

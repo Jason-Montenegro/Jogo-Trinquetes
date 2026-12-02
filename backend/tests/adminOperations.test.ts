@@ -66,6 +66,8 @@ before(async () => {
   const { default: ProductsRouter } =
     await import("../routes/products.route.ts");
   const { default: AuthRouter } = await import("../routes/auth.route.ts");
+  const { default: CheckoutRouter } =
+    await import("../routes/checkout.route.ts");
   const { errorHandler, notFoundHandler } =
     await import("../errors/handleError.ts");
   const { default: SessionToken } = await import("../models/SessionToken.ts");
@@ -77,6 +79,7 @@ before(async () => {
   app.use("/api/v1/orders", OrdersRouter);
   app.use("/api/v1/products", ProductsRouter);
   app.use("/api/v1/auth", AuthRouter);
+  app.use("/api/v1/checkout", CheckoutRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
   listener = await new Promise<Server>((resolve) => {
@@ -102,7 +105,7 @@ after(async () => {
 
 beforeEach(async () => {
   await sql.unsafe(
-    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, promocion, producto_eliminado, actualizacion_stock RESTART IDENTITY CASCADE`,
+    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, promocion, producto_eliminado, actualizacion_stock, auditoria RESTART IDENTITY CASCADE`,
   );
   await sql`INSERT INTO usuario VALUES ('testadmin', 'admin@example.invalid', 'unused'), ('testclient', 'client@example.invalid', 'unused')`;
   await sql`INSERT INTO administrador VALUES ('testadmin')`;
@@ -877,4 +880,97 @@ test("a client changes its phone, and its email only with the current password",
 
   assert.equal((await update({}, "")).status, 401);
   assert.equal((await update({}, adminCookie)).body.error.code, "NOT_CLIENT");
+});
+
+test("a client cancels its pending or in-process order and the reserved units return to stock", async () => {
+  // one unit came from stock and one is on backorder
+  await sql`UPDATE pedido SET estado = 'En proceso' WHERE numero_guia = 'ORDER-A'`;
+  await sql`UPDATE detalle_pedido SET unidades_reservadas = 1, contra_pedido = true WHERE numero_guia = 'ORDER-A'`;
+  const stock = async () =>
+    (
+      await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = 'ORDERED-001'`
+    )[0]!.cantidad_disponible;
+  const cancel = (number: string, cookie = clientCookie) =>
+    request<{ status: string; error: { code: string } }>(
+      `/checkout/orders/${number}/cancel`,
+      "POST",
+      cookie,
+    );
+
+  const cancelled = await cancel("ORDER-A");
+  assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.body.status, "Cancelado");
+  assert.equal(await stock(), 5);
+  const [line] =
+    await sql`SELECT unidades_reservadas FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  assert.equal(line!.unidades_reservadas, 0);
+  const [audit] =
+    await sql`SELECT actor, accion, datos FROM auditoria WHERE referencia = 'ORDER-A'`;
+  assert.deepEqual(
+    { ...audit },
+    {
+      actor: "testclient",
+      accion: "order.updated",
+      datos: {
+        status: { before: "En proceso", after: "Cancelado" },
+        cancelledByClient: true,
+        restocked: [{ code: "ORDERED-001", units: 1 }],
+      },
+    },
+  );
+
+  // cancelling twice, or a delivered order, changes nothing
+  for (const number of ["ORDER-A", "ORDER-B", "ORDER-C"]) {
+    const refused = await cancel(number);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error.code, "ORDER_NOT_CANCELLABLE");
+  }
+  assert.equal(await stock(), 5);
+
+  assert.equal(
+    (await cancel("ORDER-UNKNOWN")).body.error.code,
+    "UNKNOWN_ORDER",
+  );
+  assert.equal((await cancel("ORDER-A", "")).status, 401);
+  assert.equal((await cancel("ORDER-A", adminCookie)).status, 403);
+});
+
+test("an older pending line without a reserved count returns all its units", async () => {
+  const cancelled = await request<{ status: string }>(
+    "/checkout/orders/ORDER-A/cancel",
+    "POST",
+    clientCookie,
+  );
+  assert.equal(cancelled.status, 200);
+  const [product] =
+    await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = 'ORDERED-001'`;
+  assert.equal(product!.cantidad_disponible, 6);
+});
+
+test("an administrator cancelling a pending or in-process order restocks it, but not a shipped one", async () => {
+  await sql`UPDATE detalle_pedido SET unidades_reservadas = 2 WHERE numero_guia = 'ORDER-A'`;
+  const stock = async () =>
+    (
+      await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = 'ORDERED-001'`
+    )[0]!.cantidad_disponible;
+  const cancel = (number: string) =>
+    request(`/orders/view/${number}`, "PATCH", adminCookie, {
+      status: "Cancelado",
+      deliveryDate: null,
+    });
+
+  assert.equal((await cancel("ORDER-A")).status, 200);
+  assert.equal(await stock(), 6);
+  const [audit] =
+    await sql`SELECT actor, datos FROM auditoria WHERE referencia = 'ORDER-A' AND accion = 'order.updated'`;
+  assert.equal(audit!.actor, "testadmin");
+  assert.deepEqual(audit!.datos.restocked, [{ code: "ORDERED-001", units: 2 }]);
+
+  // a shipped order keeps its stock: the units already left the warehouse
+  await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
+    VALUES ('ORDER-D', 'testclient', '2026-11-04', 'Enviado', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, unidades_reservadas)
+    VALUES ('ORDER-D', 'ORDERED-001', 3, 31.25, false, 3)`;
+  assert.equal((await cancel("ORDER-D")).status, 200);
+  assert.equal(await stock(), 6);
 });
