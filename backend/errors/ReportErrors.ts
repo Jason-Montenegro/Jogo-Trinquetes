@@ -17,3 +17,9 @@ export class InvalidReportGroupByError extends AppError {
     super("INVALID_REPORT_GROUP_BY", `Invalid report grouping: ${why}`, 400);
   }
 }
+
+export class InvalidReportFilterError extends AppError {
+  constructor(why: string) {
+    super("INVALID_REPORT_FILTER", `Invalid report filter: ${why}`, 400);
+  }
+}

@@ -68,17 +68,27 @@ SELECT 'JT-2026-' || lpad(n::text, 6, '0'),
 FROM generate_series(1, 100000) AS n,
      LATERAL (SELECT (100000 - n) / 137 AS dias) AS d;
 
--- each order buys one product of each category; the unit price follows the same
--- steps as calculateProductPrice: cost plus importation, plus margin, plus 13 % tax
-INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
+-- these orders were already shipped, delivered or cancelled, and lines can no longer be
+-- added to them (rvw_detalle_pedido_bloqueo); the check is off while their lines load
+ALTER TABLE detalle_pedido DISABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
+-- each order buys one product of each category; the unit price and cost follow the
+-- same steps as calculateProductPrice: cost plus importation, plus margin, plus 13 % tax
+INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido,
+                            costo_unitario, nombre_producto, nombre_categoria)
 SELECT 'JT-2026-' || lpad(n::text, 6, '0'), p.codigo_interno, 1 + n % 3,
        round(round(round(p.costo_item * (1 + p.costo_importacion / 100), 2)
                    * (1 + p.margen_ganancia / 100), 2) * 1.13, 2),
-       FALSE
+       FALSE,
+       round(p.costo_item * (1 + p.costo_importacion / 100), 2),
+       p.nombre, cl.nombre_categoria
 FROM generate_series(1, 100000) AS n
 CROSS JOIN (VALUES ('VJS'), ('LEG'), ('TCD')) AS c(abreviatura)
 JOIN producto AS p
-  ON p.codigo_interno = c.abreviatura || '-' || lpad((n % 167 + 1)::text, 3, '0');
+  ON p.codigo_interno = c.abreviatura || '-' || lpad((n % 167 + 1)::text, 3, '0')
+JOIN clasifica AS cl ON cl.codigo_interno = p.codigo_interno;
+
+ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;
 
 -- refresh the planner statistics so EXPLAIN reflects the new volume
 ANALYZE producto, clasifica, imagen_producto, usuario, cliente, pedido, detalle_pedido;

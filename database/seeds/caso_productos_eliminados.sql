@@ -67,9 +67,18 @@ VALUES
   ('JT-2026-003', 'nora_alfaro', CURRENT_DATE - 12, NULL, 'Enviado', 'Transferencia', 'Montes de Oca', 'San Pedro', 'Frente a la Universidad de Costa Rica, casa 12'),
   ('JT-2026-004', 'oscar_leiva', CURRENT_DATE - 3, NULL, 'Pendiente', 'Efectivo', 'Cartago', 'Oriental', 'Costado norte de la Basílica de los Ángeles');
 
--- the unit price is the product price with tax when the order was placed
-INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
-VALUES
+-- these orders were already shipped, delivered or cancelled, and lines can no longer be
+-- added to them (rvw_detalle_pedido_bloqueo); the check is off while their lines load
+ALTER TABLE detalle_pedido DISABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
+-- the unit price is the product price with tax when the order was placed;
+-- cost, name and family are copied from the product, as checkout does
+INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido,
+                            costo_unitario, nombre_producto, nombre_categoria)
+SELECT l.numero_guia, l.codigo_interno, l.cantidad, l.precio_unitario, l.contra_pedido,
+       p.costo_item + round(p.costo_item * coalesce(p.costo_importacion, 0) / 100, 2),
+       p.nombre, c.nombre_categoria
+FROM (VALUES
   ('JT-2026-001', 'VJS-002', 1, 97.62, FALSE),
   ('JT-2026-001', 'VJS-001', 1, 65.08, FALSE),
   ('JT-2026-002', 'VJS-002', 2, 97.62, FALSE),
@@ -77,7 +86,12 @@ VALUES
   ('JT-2026-003', 'VJS-003', 1, 97.62, FALSE),
   ('JT-2026-003', 'TCD-001', 6, 10.33, FALSE),
   ('JT-2026-004', 'TCD-002', 2, 7.73, FALSE),
-  ('JT-2026-004', 'LEG-001', 1, 536.68, FALSE);
+  ('JT-2026-004', 'LEG-001', 1, 536.68, FALSE)
+) AS l (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
+JOIN producto AS p USING (codigo_interno)
+JOIN clasifica AS c USING (codigo_interno);
+
+ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;
 
 INSERT INTO actualizacion_stock (codigo_interno, operacion, cantidad, fecha_actualizacion, registrado_por)
 VALUES
