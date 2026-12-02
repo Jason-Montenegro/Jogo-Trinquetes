@@ -3,8 +3,12 @@ import {
   getInventoryValue,
   getMarginByFamily,
   getTopProducts,
-  getOrderHistory,
 } from "../controllers/AdditionalReportsController.ts";
+import {
+  getClientCredit,
+  getOrderHistory,
+  getOrderLog,
+} from "../controllers/OrderLogController.ts";
 import express from "express";
 import { Router } from "express";
 
@@ -81,6 +85,18 @@ AdminRouter.get("/reports/margin", getMarginByFamily);
 // top 10 by units and amount between from and to, and active products without
 // sales in the last `days` days (default 30, 1 to 3650)
 AdminRouter.get("/reports/top-products", getTopProducts);
+// the order log: every save of an order by an administrator, newest first
+// GET /reports/order-log?from&to&trackingNumber&admin&page&pageSize (all optional)
+// Returns 200: { items: [{ modificationId, date, trackingNumber, admin: { username, email },
+//   kind: "product" | "credit" | "status" | "deliveryDate", change?, product?, before, after }],
+//   total, page, pageSize, totalPages }
+AdminRouter.get("/reports/order-log", getOrderLog);
+// Returns 200: the saves of one order: [{ id, actor, date, changes: { status?, deliveryDate?,
+//   items?: [{ code, name, unitPrice, before, after }], adjustment? } }]
 AdminRouter.get("/orders/:trackingNumber/history", getOrderHistory);
+// Returns 200: { username, name, email, credit, movements: [{ id, date, trackingNumber,
+//   reason, amount, balance, registeredBy }] }; credit and amounts are USD, positive in
+//   the client's favour. Errors: 404 UNKNOWN_CLIENT
+AdminRouter.get("/clients/:username/credit", getClientCredit);
 
 export default AdminRouter;

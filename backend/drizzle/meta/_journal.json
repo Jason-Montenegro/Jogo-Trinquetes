@@ -64,6 +64,27 @@
       "when": 1796058143932,
       "tag": "0009_auditoria_pedidos",
       "breakpoints": false
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796238914036,
+      "tag": "0010_detalle_pedido_venta",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796238915585,
+      "tag": "0011_detalle_pedido_bloqueo",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796239240578,
+      "tag": "0012_credito_bitacora_pedido",
+      "breakpoints": true
     }
   ]
 }

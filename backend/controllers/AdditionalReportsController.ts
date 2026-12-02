@@ -8,7 +8,6 @@ import {
   inventoryValue,
   marginByFamily,
   topProducts,
-  orderHistory,
 } from "../repositories/AdditionalReportsRepository.ts";
 
 export async function getClientFamilyMatrix(req: Request, res: Response) {
@@ -46,14 +45,6 @@ export async function getTopProducts(req: Request, res: Response) {
 export async function getInventoryValue(_req: Request, res: Response) {
   try {
     res.json(await inventoryValue());
-  } catch (error) {
-    handleError(error, res);
-  }
-}
-
-export async function getOrderHistory(req: Request, res: Response) {
-  try {
-    res.json(await orderHistory(String(req.params.trackingNumber)));
   } catch (error) {
     handleError(error, res);
   }

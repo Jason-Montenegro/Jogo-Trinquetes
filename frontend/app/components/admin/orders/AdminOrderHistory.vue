@@ -9,9 +9,6 @@ type HistoryEntry = {
     deliveryDate?: Change<string | null>;
     items?: ({ code: string } & Change<number>)[];
     adjustment?: number;
-    // set when the client cancels the order from the store
-    cancelledByClient?: boolean;
-    restocked?: { code: string; units: number }[];
   } | null;
 };
 
@@ -83,20 +80,6 @@ const formatDelivery = (date: string | null) =>
                 {{ entry.changes.status.before }}
                 <span aria-hidden="true">→</span>
                 {{ entry.changes.status.after }}
-              </dd>
-            </div>
-            <div v-if="entry.changes?.cancelledByClient">
-              <dt>Cancelación</dt>
-              <dd>Cancelado por el cliente desde la tienda</dd>
-            </div>
-            <div
-              v-for="item in entry.changes?.restocked"
-              :key="`restock-${item.code}`"
-            >
-              <dt>{{ productNames[item.code] ?? item.code }}</dt>
-              <dd>
-                Devuelto al inventario · {{ item.units }}
-                {{ item.units === 1 ? "unidad" : "unidades" }}
               </dd>
             </div>
             <div v-if="entry.changes?.deliveryDate">

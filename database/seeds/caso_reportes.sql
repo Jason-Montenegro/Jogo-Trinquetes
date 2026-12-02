@@ -23,19 +23,28 @@ SELECT 'REPORTES-' || lpad(n::text, 3, '0'), 'reporte_' || ((n - 1) % 36 + 1),
        'Tarjeta', 'San José', 'Carmen', 'Dirección de prueba ' || n
 FROM generate_series(1, 240) AS n;
 
+-- these orders were already shipped, delivered or cancelled, and lines can no longer be
+-- added to them (rvw_detalle_pedido_bloqueo); the check is off while their lines load
+ALTER TABLE detalle_pedido DISABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
 WITH productos AS (
-  SELECT p.*, row_number() OVER (PARTITION BY c.nombre_categoria ORDER BY p.codigo_interno) AS posicion,
+  SELECT p.*, c.nombre_categoria, row_number() OVER (PARTITION BY c.nombre_categoria ORDER BY p.codigo_interno) AS posicion,
          count(*) OVER (PARTITION BY c.nombre_categoria) AS total
   FROM producto p
   JOIN clasifica c USING (codigo_interno)
 )
-INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, unidades_reservadas)
+INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, unidades_reservadas,
+                            costo_unitario, nombre_producto, nombre_categoria)
 SELECT 'REPORTES-' || lpad(n::text, 3, '0'), p.codigo_interno, 1 + n % 3,
        round(round(round(p.costo_item * (1 + coalesce(p.costo_importacion, 0) / 100), 2)
                    * (1 + p.margen_ganancia / 100), 2) * 1.13, 2),
-       1 + n % 3
+       1 + n % 3,
+       round(p.costo_item * (1 + coalesce(p.costo_importacion, 0) / 100), 2),
+       p.nombre, p.nombre_categoria
 FROM generate_series(1, 240) AS n
 JOIN productos p ON p.posicion = (n - 1) % p.total + 1;
+
+ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;
 
 UPDATE producto
 SET umbral_stock = 5,

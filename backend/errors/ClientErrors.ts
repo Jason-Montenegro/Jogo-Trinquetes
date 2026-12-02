@@ -17,3 +17,9 @@ export class InvalidPhoneNumberError extends AppError {
     super("INVALID_PHONE_NUMBER", `Invalid phone number: ${why}`, 400);
   }
 }
+
+export class UnknownClientError extends AppError {
+  constructor(username: string) {
+    super("UNKNOWN_CLIENT", `Unknown client: ${username}`, 404);
+  }
+}

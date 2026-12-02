@@ -37,7 +37,7 @@ Errors: 404 UNKNOWN_ORDER when the order does not exist or belongs to another cl
         409 ORDER_NOT_CANCELLABLE when it is already "Enviado", "Entregado" or "Cancelado".
 Side effects: the units taken from stock go back to their products (units on backorder
               and lines of deleted products return nothing), and "order.updated" is
-              recorded with the client as actor, so it shows in the order log.
+              recorded in the audit log with the client as actor.
 */
 const CheckoutRouter: Router = Router();
 
