@@ -36,7 +36,10 @@ import {
   getCategoryByName,
   updateCategory,
 } from "../controllers/CategoriesController.ts";
-import { getSalesByPeriod } from "../controllers/ReportsController.ts";
+import {
+  getSalesByClient,
+  getSalesByPeriod,
+} from "../controllers/ReportsController.ts";
 
 const AdminRouter: Router = Router();
 
@@ -78,6 +81,16 @@ AdminRouter.patch("/categories/:name/activate", activateCategory);
 AdminRouter.delete("/categories/:name", deleteCategory);
 
 AdminRouter.get("/reports/sales-by-period", getSalesByPeriod);
+
+// what each client bought between two dates, cancelled orders left out
+// GET /reports/sales-by-client?from=YYYY-MM-DD&to=YYYY-MM-DD&top=10&order=desc
+//   top: a whole number from 1 to 1000 or "all" (default 10)
+//   order: "desc" biggest buyers first (default) or "asc" smallest first; top cuts after sorting
+// Returns 200: { from, to, top, order, totalClients, totalOrders, totalAmount, averageTicket,
+//   clients: [{ rank, username, name, email, amount, orders, averageTicket, lastPurchase }] }
+//   amounts in USD; the totals cover every client with purchases, not only the top
+// Errors: 400 VALIDATION_FAILED with INVALID_REPORT_FROM / _TO / _RANGE / _TOP / _ORDER
+AdminRouter.get("/reports/sales-by-client", getSalesByClient);
 
 AdminRouter.get("/reports/client-family", getClientFamilyMatrix);
 AdminRouter.get("/reports/inventory-value", getInventoryValue);

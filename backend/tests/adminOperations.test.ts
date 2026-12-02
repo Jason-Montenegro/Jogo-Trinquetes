@@ -1170,6 +1170,145 @@ test("codes of deleted products are never generated again", async () => {
   assert.equal(created.body.internalCode, "GAM-003");
 });
 
+type SalesByClient = {
+  top: number | null;
+  order: string;
+  totalClients: number;
+  totalOrders: number;
+  totalAmount: number;
+  averageTicket: number;
+  clients: {
+    rank: number;
+    username: string;
+    name: string;
+    email: string;
+    amount: number;
+    orders: number;
+    averageTicket: number;
+    lastPurchase: string;
+  }[];
+};
+
+test("sales by client rank clients by amount bought, with a top N either way", async () => {
+  // testclient already has ORDER-A and ORDER-B (2 × 31.25 each) and the cancelled ORDER-C
+  for (const [username, name] of [
+    ["smallclient", "Ana Small"],
+    ["bigclient", "Bruno Big"],
+  ]) {
+    await sql`INSERT INTO usuario VALUES (${username!}, ${username + "@example.invalid"}, 'unused')`;
+    await sql`INSERT INTO cliente VALUES (${username!}, ${username!.toUpperCase()}, ${name!}, NULL, 'regular')`;
+  }
+  for (const [guide, username, date, code, quantity, price] of [
+    ["ORDER-D", "smallclient", "2026-11-05", "OTH-001", 3, 33.39],
+    ["ORDER-E", "smallclient", "2026-10-01", "OTH-001", 1, 500], // before the range
+    ["ORDER-F", "bigclient", "2026-11-04", "GAM-001", 2, 150],
+    ["ORDER-G", "bigclient", "2026-11-06", "GAM-001", 1, 150],
+  ] as const) {
+    await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
+      VALUES (${guide}, ${username}, ${date}, 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+    await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, costo_unitario, nombre_producto, nombre_categoria)
+      VALUES (${guide}, ${code}, ${quantity}, ${price}, 1, ${code}, 'Games')`;
+  }
+  const range = "from=2026-11-01&to=2026-11-30";
+  const report = async (query: string) => {
+    const result = await request<SalesByClient>(
+      `/admin/reports/sales-by-client?${range}&${query}`,
+    );
+    assert.equal(result.status, 200, query);
+    return result.body;
+  };
+  const rows = (body: SalesByClient) =>
+    body.clients.map((client) => [
+      client.rank,
+      client.username,
+      client.amount,
+      client.orders,
+      client.averageTicket,
+      client.lastPurchase,
+    ]);
+
+  // biggest buyers first by default, ten of them at most
+  const all = await report("");
+  assert.deepEqual(
+    [all.top, all.order, all.totalClients, all.totalOrders],
+    [10, "desc", 3, 5],
+  );
+  assert.deepEqual([all.totalAmount, all.averageTicket], [675.17, 135.03]);
+  assert.deepEqual(rows(all), [
+    [1, "bigclient", 450, 2, 225, "2026-11-06"],
+    [2, "testclient", 125, 2, 62.5, "2026-11-03"],
+    [3, "smallclient", 100.17, 1, 100.17, "2026-11-05"],
+  ]);
+  assert.deepEqual(
+    [all.clients[0]!.name, all.clients[0]!.email],
+    ["Bruno Big", "bigclient@example.invalid"],
+  );
+
+  // the top cuts the list after sorting; the totals still cover every client
+  const topTwo = await report("top=2");
+  assert.deepEqual(
+    topTwo.clients.map((client) => client.username),
+    ["bigclient", "testclient"],
+  );
+  assert.deepEqual(
+    [topTwo.totalClients, topTwo.totalOrders, topTwo.totalAmount],
+    [3, 5, 675.17],
+  );
+  const smallestTwo = await report("top=2&order=asc");
+  assert.deepEqual(
+    smallestTwo.clients.map((client) => [client.rank, client.username]),
+    [
+      [1, "smallclient"],
+      [2, "testclient"],
+    ],
+  );
+  const everyone = await report("top=all&order=asc");
+  assert.equal(everyone.top, null);
+  assert.equal(everyone.clients.length, 3);
+
+  const empty = await request<SalesByClient>(
+    "/admin/reports/sales-by-client?from=2030-01-01&to=2030-01-31",
+  );
+  assert.deepEqual(
+    [
+      empty.body.totalClients,
+      empty.body.totalOrders,
+      empty.body.totalAmount,
+      empty.body.averageTicket,
+      empty.body.clients,
+    ],
+    [0, 0, 0, 0, []],
+  );
+});
+
+test("sales by client validate the query", async () => {
+  for (const [query, code] of [
+    ["to=2026-11-30", "INVALID_REPORT_FROM"],
+    ["from=2026-11-01&to=30/11/2026", "INVALID_REPORT_TO"],
+    ["from=2026-11-30&to=2026-11-01", "INVALID_REPORT_RANGE"],
+    ["from=2026-11-01&to=2026-11-30&top=0", "INVALID_REPORT_TOP"],
+    ["from=2026-11-01&to=2026-11-30&top=2.5", "INVALID_REPORT_TOP"],
+    ["from=2026-11-01&to=2026-11-30&top=1001", "INVALID_REPORT_TOP"],
+    ["from=2026-11-01&to=2026-11-30&order=up", "INVALID_REPORT_ORDER"],
+  ] as const) {
+    const result = await request<{
+      error: { code: string; errors?: { code: string }[] };
+    }>("/admin/reports/sales-by-client?" + query);
+    assert.equal(result.status, 400, query);
+    assert.equal(result.body.error.code, "VALIDATION_FAILED", query);
+    assert.ok(
+      result.body.error.errors?.some((error) => error.code === code),
+      query,
+    );
+  }
+  const client = await request(
+    "/admin/reports/sales-by-client?from=2026-11-01&to=2026-11-30",
+    "GET",
+    clientCookie,
+  );
+  assert.equal(client.status, 403);
+});
+
 test("margin report compares sales without IVA against the family margin", async () => {
   await sql`UPDATE categoria SET margen_ganancia = 30.75 WHERE nombre_categoria = 'Games'`;
   const report = await request<{
