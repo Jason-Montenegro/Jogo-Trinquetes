@@ -26,16 +26,14 @@ function onSelect(event: Event) {
   </nav>
   <div class="report-select">
     <label class="report-select__label" :for="id">Reporte</label>
-    <select
-      :id="id"
-      class="report-select__input"
-      :value="current"
-      @change="onSelect"
-    >
+    <!-- selected goes on the option: a <select> value is not part of the server
+         render, so after a full page load the browser would show the first report -->
+    <select :id="id" class="report-select__input" @change="onSelect">
       <option
         v-for="report in adminReports"
         :key="report.to"
         :value="report.to"
+        :selected="report.to === current"
       >
         {{ report.label }}
       </option>

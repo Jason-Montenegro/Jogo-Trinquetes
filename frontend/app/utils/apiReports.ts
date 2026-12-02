@@ -21,6 +21,42 @@ export interface ApiSalesByPeriodReport {
   periods: ApiSalesPeriod[];
 }
 
+export type ReportSortOrder = "desc" | "asc";
+
+// one client of GET /admin/reports/sales-by-client; amounts in USD
+export interface ApiClientSales {
+  rank: number;
+  username: string;
+  name: string;
+  email: string;
+  amount: number;
+  orders: number;
+  averageTicket: number;
+  lastPurchase: string; // YYYY-MM-DD
+}
+
+export interface ApiSalesByClientReport {
+  from: string;
+  to: string;
+  top: number | null; // null: every client
+  order: ReportSortOrder;
+  totalClients: number; // every client with purchases, also beyond the top
+  totalOrders: number;
+  totalAmount: number;
+  averageTicket: number;
+  clients: ApiClientSales[];
+}
+
+// the "Mostrar" choices of the sales by client report, as the API takes them
+export const TOP_OPTIONS = [
+  { value: "5", label: "Top 5" },
+  { value: "10", label: "Top 10" },
+  { value: "20", label: "Top 20" },
+  { value: "50", label: "Top 50" },
+  { value: "all", label: "Todos" },
+] as const;
+export type ReportTop = (typeof TOP_OPTIONS)[number]["value"];
+
 export interface SalesPeriodRow {
   label: string;
   shortLabel: string;
@@ -32,6 +68,7 @@ export interface SalesPeriodRow {
 }
 
 export const adminReports = [
+  { to: "/admin/reports/sales-by-client", label: "Por cliente" },
   { to: "/admin/reports/sales-by-period", label: "Por período" },
   { to: "/admin/reports/client-family", label: "Cliente por familia" },
   { to: "/admin/reports/inventory-value", label: "Inventario valorizado" },

@@ -4,7 +4,7 @@ definePageMeta({
   layout: "admin",
   name: "AdminReports",
   middleware: "admin",
-  redirect: "/admin/reports/sales-by-period",
+  redirect: "/admin/reports/sales-by-client",
 });
 </script>
 
