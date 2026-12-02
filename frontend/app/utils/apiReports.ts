@@ -34,6 +34,7 @@ export interface SalesPeriodRow {
 export const adminReports = [
   { to: "/admin/reports/sales-by-period", label: "Por período" },
   { to: "/admin/reports/client-family", label: "Cliente por familia" },
+  { to: "/admin/reports/margin", label: "Margen de ganancia" },
   { to: "/admin/reports/inventory-value", label: "Inventario valorizado" },
 ];
 

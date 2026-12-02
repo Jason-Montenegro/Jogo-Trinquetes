@@ -1,6 +1,7 @@
 import {
   getClientFamilyMatrix,
   getInventoryValue,
+  getMarginByFamily,
   getOrderHistory,
 } from "../controllers/AdditionalReportsController.ts";
 import express from "express";
@@ -75,6 +76,7 @@ AdminRouter.get("/reports/sales-by-period", getSalesByPeriod);
 
 AdminRouter.get("/reports/client-family", getClientFamilyMatrix);
 AdminRouter.get("/reports/inventory-value", getInventoryValue);
+AdminRouter.get("/reports/margin", getMarginByFamily);
 AdminRouter.get("/orders/:trackingNumber/history", getOrderHistory);
 
 export default AdminRouter;
