@@ -23,3 +23,15 @@ export class InvalidReportFilterError extends AppError {
     super("INVALID_REPORT_FILTER", `Invalid report filter: ${why}`, 400);
   }
 }
+
+export class InvalidReportTopError extends AppError {
+  constructor(why: string) {
+    super("INVALID_REPORT_TOP", `Invalid report top: ${why}`, 400);
+  }
+}
+
+export class InvalidReportOrderError extends AppError {
+  constructor(why: string) {
+    super("INVALID_REPORT_ORDER", `Invalid report order: ${why}`, 400);
+  }
+}

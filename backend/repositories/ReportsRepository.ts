@@ -1,7 +1,36 @@
-import { and, between, countDistinct, eq, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  between,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  max,
+  ne,
+  sql,
+  sum,
+} from "drizzle-orm";
 import { db } from "../db/index.ts";
-import { detallePedido, pedido } from "../db/schema.ts";
-import { type GroupBy } from "../models/SalesReport.ts";
+import { cliente, detallePedido, pedido, usuario } from "../db/schema.ts";
+import { type GroupBy, type SortOrder } from "../models/SalesReport.ts";
+
+export type ClientSalesRow = {
+  username: string;
+  name: string;
+  email: string;
+  amount: number; // USD
+  orders: number;
+  lastPurchase: string; // YYYY-MM-DD
+};
+
+// the clients asked for, and totals over every client with purchases in the range
+export type ClientSalesPage = {
+  clients: ClientSalesRow[];
+  totalClients: number;
+  totalOrders: number;
+  totalAmount: number; // USD
+};
 
 export type PeriodSales = {
   key: string; // YYYY-MM-DD, first day of the calendar period
@@ -40,6 +69,96 @@ const ReportsRepository = {
       orders: Number(row.orders),
       amount: Number(row.amount),
     }));
+  },
+
+  // amount, orders and latest order of each client with purchases in the range,
+  // cancelled orders left out, sorted by amount and cut to the top N. Like
+  // salesByPeriod, the amount uses the unit price stored in each line.
+  // Each order is totalled once, then each client over its orders, so no sort by
+  // order is needed; names and emails join only the client rows. The window totals
+  // run before the LIMIT, so they cover every client, not only the top.
+  salesByClient: async (
+    from: string,
+    to: string,
+    top: number | null,
+    order: SortOrder,
+  ): Promise<ClientSalesPage> => {
+    const orderTotals = db.$with("order_totals").as(
+      db
+        .select({
+          nombreUsuario: pedido.nombreUsuario,
+          fechaSolicitud: pedido.fechaSolicitud,
+          amount:
+            sql<string>`sum(${detallePedido.cantidad} * ${detallePedido.precioUnitario})`.as(
+              "amount",
+            ),
+        })
+        .from(pedido)
+        .innerJoin(
+          detallePedido,
+          eq(detallePedido.numeroGuia, pedido.numeroGuia),
+        )
+        .where(
+          and(
+            ne(pedido.estado, "Cancelado"),
+            between(pedido.fechaSolicitud, from, to),
+          ),
+        )
+        .groupBy(pedido.numeroGuia),
+    );
+    const clientTotals = db.$with("client_totals").as(
+      db
+        .select({
+          nombreUsuario: orderTotals.nombreUsuario,
+          amount: sum(orderTotals.amount).as("amount"),
+          orders: count().as("orders"),
+          lastPurchase: max(orderTotals.fechaSolicitud).as("last_purchase"),
+        })
+        .from(orderTotals)
+        .groupBy(orderTotals.nombreUsuario),
+    );
+
+    const query = db
+      .with(orderTotals, clientTotals)
+      .select({
+        username: clientTotals.nombreUsuario,
+        name: cliente.nombreCompleto,
+        email: usuario.correo,
+        amount: clientTotals.amount,
+        orders: clientTotals.orders,
+        lastPurchase: clientTotals.lastPurchase,
+        totalClients: sql<number>`count(*) OVER ()`.mapWith(Number),
+        totalOrders: sql<number>`sum(${clientTotals.orders}) OVER ()`.mapWith(
+          Number,
+        ),
+        totalAmount: sql<string>`sum(${clientTotals.amount}) OVER ()`,
+      })
+      .from(clientTotals)
+      .innerJoin(cliente, eq(cliente.nombreUsuario, clientTotals.nombreUsuario))
+      .innerJoin(usuario, eq(usuario.nombreUsuario, clientTotals.nombreUsuario))
+      // ties keep a stable order: by name, then username
+      .orderBy(
+        order === "desc" ? desc(clientTotals.amount) : asc(clientTotals.amount),
+        asc(cliente.nombreCompleto),
+        asc(clientTotals.nombreUsuario),
+      )
+      .$dynamic();
+    const rows = await (top === null ? query : query.limit(top));
+
+    const first = rows[0];
+    return {
+      clients: rows.map((row) => ({
+        username: row.username,
+        name: row.name,
+        email: row.email,
+        amount: Number(row.amount),
+        orders: Number(row.orders),
+        lastPurchase: row.lastPurchase!,
+      })),
+      totalClients: first?.totalClients ?? 0,
+      totalOrders: first?.totalOrders ?? 0,
+      totalAmount: Number(first?.totalAmount ?? 0),
+    };
   },
 };
 

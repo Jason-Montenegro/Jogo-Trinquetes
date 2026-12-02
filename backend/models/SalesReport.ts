@@ -25,6 +25,37 @@ export type SalesByPeriodReport = {
   periods: SalesPeriod[]; // oldest first, empty periods included
 };
 
+// Sales by client: what each client bought in a date range, cancelled orders left out.
+
+export const SORT_ORDERS = ["desc", "asc"] as const;
+export type SortOrder = (typeof SORT_ORDERS)[number];
+
+// the largest Top N; without one the report lists every client with purchases
+export const MAX_REPORT_TOP = 1000;
+
+export type ClientSales = {
+  rank: number; // position in the report, from 1
+  username: string;
+  name: string;
+  email: string;
+  amount: number; // USD, sum of quantity × unit price of the lines of their orders
+  orders: number;
+  averageTicket: number; // USD, amount ÷ orders
+  lastPurchase: string; // YYYY-MM-DD, their latest order inside the range
+};
+
+export type SalesByClientReport = {
+  from: string;
+  to: string;
+  top: number | null; // null: every client with purchases
+  order: SortOrder; // desc: biggest buyers first; asc: smallest first
+  totalClients: number; // clients with purchases in the range, also those beyond the top
+  totalOrders: number;
+  totalAmount: number; // USD
+  averageTicket: number; // USD, totalAmount ÷ totalOrders; 0 without orders
+  clients: ClientSales[];
+};
+
 const toDate = (value: string) => new Date(`${value}T00:00:00Z`);
 const toText = (date: Date) => date.toISOString().slice(0, 10);
 
