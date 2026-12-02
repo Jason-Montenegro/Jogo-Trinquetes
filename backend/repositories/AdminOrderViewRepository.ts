@@ -1,4 +1,4 @@
-import { count, desc, eq, inArray, sql } from "drizzle-orm";
+import { count, desc, eq, inArray } from "drizzle-orm";
 import {
   OrderLockedError,
   InvalidOrderUpdateError,
@@ -7,7 +7,9 @@ import { UnknownOrderError } from "../errors/OrderErrors.ts";
 import { type OrderStatusName } from "../dtos/AdminOrderUpdateData.ts";
 
 import { changeOrderItems, type ItemChange } from "./AdminOrderItems.ts";
-import { recordAudit } from "./AuditRepository.ts";
+import OrderLogRepository, {
+  type OrderModification,
+} from "./OrderLogRepository.ts";
 import { db } from "../db/index.ts";
 import { findOrderLines } from "./OrderLines.ts";
 import { cliente, imagenProducto, pedido, usuario } from "../db/schema.ts";
@@ -23,7 +25,11 @@ export type AdminOrderView = {
   customerEmail: string;
   paymentMethod: string;
   delivery: { canton: string; district: string; details: string };
+  // USD moved by admin changes to this order: positive when the client owes the
+  // store, negative when the store owes the client
   balanceAdjustment: number;
+  // USD; the client's whole credit account: positive in their favour
+  customerCredit: number;
   items: {
     id: number;
     internalCode: string;
@@ -49,10 +55,11 @@ const buildViews = async (
   const trackingNumbers = orders.map((order) => order.numeroGuia);
   const usernames = [...new Set(orders.map((order) => order.nombreUsuario))];
 
-  const [details, clients, users] = await Promise.all([
+  const [details, clients, users, balances] = await Promise.all([
     findOrderLines(trackingNumbers),
     db.select().from(cliente).where(inArray(cliente.nombreUsuario, usernames)),
     db.select().from(usuario).where(inArray(usuario.nombreUsuario, usernames)),
+    OrderLogRepository.balances(trackingNumbers),
   ]);
 
   // every line carries the name it was sold as; archived lines also carry their
@@ -109,7 +116,8 @@ const buildViews = async (
       customerName: client?.nombreCompleto ?? order.nombreUsuario,
       customerEmail: user?.correo ?? "",
       paymentMethod: order.metodoPago,
-      balanceAdjustment: Number(order.saldoAjuste),
+      balanceAdjustment: balances.get(order.numeroGuia) ?? 0,
+      customerCredit: Number(client?.credito ?? 0),
       delivery: {
         canton: order.nombreCanton,
         district: order.nombreDistrito,
@@ -137,7 +145,10 @@ const AdminOrderViewRepository = {
     return { items: await buildViews(orders), total };
   },
 
-  // delivered and cancelled orders are locked; the lock is checked under a row lock
+  // delivered and cancelled orders are locked, and shipped orders only move forward;
+  // products change only while the order is Pendiente or En proceso (the database
+  // enforces the same, rvw_detalle_pedido_bloqueo). Checked under a row lock.
+  // Every save is logged with its changes, and line changes move the client's credit.
   update: async (
     trackingNumber: string,
     changes: {
@@ -170,31 +181,29 @@ const AdminOrderViewRepository = {
       )
         throw new OrderLockedError(trackingNumber);
 
-      const adjustment = changes.items.length
-        ? await changeOrderItems(tx, trackingNumber, changes.items)
-        : { delta: 0, details: [] };
-      const data: Record<string, unknown> = {};
+      const items = changes.items.length
+        ? (await changeOrderItems(tx, trackingNumber, changes.items)).details
+        : [];
+      const modification: OrderModification = {
+        trackingNumber,
+        client: order.nombreUsuario,
+        admin: actor,
+        items,
+      };
       if (order.estado !== changes.status)
-        data.status = { before: order.estado, after: changes.status };
-      if (order.fechaEntrega !== changes.deliveryDate)
-        data.deliveryDate = {
-          before: order.fechaEntrega,
+        modification.status = { before: order.estado, after: changes.status };
+      if ((order.fechaEntrega ?? null) !== changes.deliveryDate)
+        modification.deliveryDate = {
+          before: order.fechaEntrega ?? null,
           after: changes.deliveryDate,
         };
-      if (adjustment.details.length) {
-        data.items = adjustment.details;
-        data.adjustment = adjustment.delta;
-      }
-      if (!Object.keys(data).length) return;
+      if (!modification.status && !modification.deliveryDate && !items.length)
+        return;
       await tx
         .update(pedido)
-        .set({
-          estado: changes.status,
-          fechaEntrega: changes.deliveryDate,
-          saldoAjuste: sql`${pedido.saldoAjuste} + ${adjustment.delta.toFixed(2)}::numeric`,
-        })
+        .set({ estado: changes.status, fechaEntrega: changes.deliveryDate })
         .where(eq(pedido.numeroGuia, trackingNumber));
-      await recordAudit(actor, "order.updated", trackingNumber, data, tx);
+      await OrderLogRepository.record(tx, modification);
     });
   },
 

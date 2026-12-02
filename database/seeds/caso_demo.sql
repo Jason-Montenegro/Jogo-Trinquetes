@@ -123,13 +123,28 @@ FROM (VALUES
   ('JT-2026-004', 'TCD-003', 1, 247.61, FALSE),
   ('JT-2026-005', 'VJS-002', 1, 113.89, FALSE),
   ('JT-2026-005', 'VJS-006', 1, 97.62, TRUE),
-  ('JT-2026-006', 'LEG-003', 3, 260.67, TRUE),
+  ('JT-2026-006', 'LEG-003', 2, 260.67, TRUE),
   ('JT-2026-006', 'TCD-001', 1, 86.17, FALSE)
 ) AS l (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
 JOIN producto AS p USING (codigo_interno)
 JOIN clasifica AS c USING (codigo_interno);
 
 ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
+-- admin_demo lowered LEG-003 in JT-2026-006 (still pending) from 3 to 2 units, so the
+-- store owes sofia_rojas one unit; the database adds it to her credit
+INSERT INTO modificacion_pedido (numero_guia, registrado_por, fecha)
+VALUES ('JT-2026-006', 'admin_demo', now() - interval '2 hours');
+
+INSERT INTO cambio_pedido (id_modificacion, tipo, codigo_interno, nombre_producto, precio_unitario,
+                           cantidad_anterior, cantidad_nueva)
+SELECT (SELECT max(id) FROM modificacion_pedido), 'Producto', codigo_interno, nombre, 260.67, 3, 2
+FROM producto WHERE codigo_interno = 'LEG-003';
+
+INSERT INTO movimiento_credito (nombre_usuario, monto, motivo, numero_guia, id_cambio, registrado_por, fecha)
+SELECT 'sofia_rojas', 260.67, nombre || ': cantidad 3 → 2', 'JT-2026-006',
+       (SELECT max(id) FROM cambio_pedido), 'admin_demo', now() - interval '2 hours'
+FROM producto WHERE codigo_interno = 'LEG-003';
 
 INSERT INTO actualizacion_stock (codigo_interno, operacion, cantidad, fecha_actualizacion, registrado_por)
 VALUES

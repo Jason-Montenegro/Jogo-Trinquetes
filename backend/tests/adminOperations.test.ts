@@ -234,8 +234,8 @@ test("order pagination rejects invalid query values", async () => {
 });
 
 test("an empty order list returns a complete empty page", async () => {
-  // lines of delivered and cancelled orders cannot be deleted one by one
-  await sql`TRUNCATE detalle_pedido, pedido`;
+  // lines of closed orders cannot be deleted one by one, and the order log keeps them
+  await sql`TRUNCATE detalle_pedido, pedido CASCADE`;
   assert.deepEqual((await request<Page<Order>>("/orders")).body, {
     items: [],
     total: 0,
@@ -531,6 +531,292 @@ test("order lines of shipped, delivered or cancelled orders never change", async
       [2, 31.25, "ORDERED-001"],
     );
   }
+});
+
+type AdminOrderView = {
+  status: string;
+  balanceAdjustment: number;
+  customerCredit: number;
+  items: { id: number; internalCode: string; quantity: number }[];
+};
+
+test("admin changes to an order are logged and move the client's credit", async () => {
+  const [line] =
+    await sql`SELECT id FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  // one unit of ORDERED-001 (31.25) is returned and two of GAM-001 (33.39) are added
+  const first = await request<AdminOrderView>(
+    "/orders/view/ORDER-A",
+    "PATCH",
+    adminCookie,
+    {
+      status: "Pendiente",
+      deliveryDate: null,
+      items: [
+        { id: line!.id, quantity: 1 },
+        { internalCode: "GAM-001", quantity: 2 },
+      ],
+    },
+  );
+  assert.equal(first.status, 200);
+  assert.equal(first.body.balanceAdjustment, 35.53); // 2 × 33.39 − 31.25
+  assert.equal(first.body.customerCredit, -35.53);
+  const added =
+    await sql`SELECT id, precio_unitario, costo_unitario, nombre_producto, nombre_categoria FROM detalle_pedido WHERE numero_guia = 'ORDER-A' AND codigo_interno = 'GAM-001'`;
+  assert.deepEqual(
+    added.map((row) => [
+      Number(row.precio_unitario),
+      Number(row.costo_unitario),
+      row.nombre_producto,
+      row.nombre_categoria,
+    ]),
+    [[33.39, 22.6, "GAM-001", "Games"]],
+  );
+
+  // the order moves on and GAM-001 is removed again, returning its two units
+  const second = await request<AdminOrderView>(
+    "/orders/view/ORDER-A",
+    "PATCH",
+    adminCookie,
+    {
+      status: "En proceso",
+      deliveryDate: "2026-11-20",
+      items: [{ id: added[0]!.id, quantity: 0 }],
+    },
+  );
+  assert.equal(second.status, 200);
+  assert.equal(second.body.balanceAdjustment, -31.25);
+  assert.equal(second.body.customerCredit, 31.25);
+
+  const history = await request<
+    {
+      actor: string;
+      changes: {
+        status?: { before: string; after: string };
+        deliveryDate?: { before: string | null; after: string | null };
+        items?: {
+          code: string;
+          name: string;
+          unitPrice: number;
+          before: number;
+          after: number;
+        }[];
+        adjustment?: number;
+      };
+    }[]
+  >("/admin/orders/ORDER-A/history");
+  assert.equal(history.status, 200);
+  assert.deepEqual(
+    history.body.map((entry) => [entry.actor, entry.changes]),
+    [
+      [
+        "testadmin",
+        {
+          status: { before: "Pendiente", after: "En proceso" },
+          deliveryDate: { before: null, after: "2026-11-20" },
+          items: [
+            {
+              code: "GAM-001",
+              name: "GAM-001",
+              unitPrice: 33.39,
+              before: 2,
+              after: 0,
+            },
+          ],
+          adjustment: -66.78,
+        },
+      ],
+      [
+        "testadmin",
+        {
+          items: [
+            {
+              code: "ORDERED-001",
+              name: "ORDERED-001",
+              unitPrice: 31.25,
+              before: 2,
+              after: 1,
+            },
+            {
+              code: "GAM-001",
+              name: "GAM-001",
+              unitPrice: 33.39,
+              before: 0,
+              after: 2,
+            },
+          ],
+          adjustment: 35.53,
+        },
+      ],
+    ],
+  );
+
+  const credit = await request<{
+    credit: number;
+    movements: {
+      trackingNumber: string;
+      reason: string;
+      amount: number;
+      balance: number;
+      registeredBy: string;
+    }[];
+  }>("/admin/clients/testclient/credit");
+  assert.equal(credit.status, 200);
+  assert.equal(credit.body.credit, 31.25);
+  assert.deepEqual(
+    credit.body.movements.map((movement) => [
+      movement.trackingNumber,
+      movement.reason,
+      movement.amount,
+      movement.balance,
+      movement.registeredBy,
+    ]),
+    [
+      ["ORDER-A", "GAM-001 retirado del pedido", 66.78, 31.25, "testadmin"],
+      ["ORDER-A", "GAM-001 agregado (×2)", -66.78, -35.53, "testadmin"],
+      ["ORDER-A", "ORDERED-001: cantidad 2 → 1", 31.25, 31.25, "testadmin"],
+    ],
+  );
+
+  type LogEntry = {
+    trackingNumber: string;
+    admin: { username: string; email: string };
+    kind: string;
+    change?: string;
+    product?: { code: string };
+    before: unknown;
+    after: unknown;
+  };
+  const log = await request<{ items: LogEntry[]; total: number }>(
+    "/admin/reports/order-log?trackingNumber=ORDER-&admin=testadmin",
+  );
+  assert.equal(log.status, 200);
+  assert.equal(log.body.total, 7);
+  assert.deepEqual(
+    log.body.items.map((entry) => [
+      entry.kind,
+      entry.change ?? null,
+      entry.product?.code ?? null,
+      entry.before,
+      entry.after,
+    ]),
+    [
+      ["product", "removed", "GAM-001", 2, 0],
+      ["credit", "credit", null, -35.53, 31.25],
+      ["status", null, null, "Pendiente", "En proceso"],
+      ["deliveryDate", null, null, null, "2026-11-20"],
+      ["product", "quantity", "ORDERED-001", 2, 1],
+      ["product", "added", "GAM-001", 0, 2],
+      ["credit", "debt", null, 0, -35.53],
+    ],
+  );
+  assert.deepEqual(log.body.items[0]!.admin, {
+    username: "testadmin",
+    email: "admin@example.invalid",
+  });
+  const secondPage = await request<{ items: LogEntry[]; total: number }>(
+    "/admin/reports/order-log?page=2&pageSize=5",
+  );
+  assert.deepEqual(
+    [secondPage.body.total, secondPage.body.items.map((entry) => entry.kind)],
+    [7, ["product", "credit"]],
+  );
+  for (const query of [
+    "trackingNumber=ORDER-B",
+    "admin=someone-else",
+    "from=2999-01-01",
+  ]) {
+    const empty = await request<{ items: LogEntry[]; total: number }>(
+      "/admin/reports/order-log?" + query,
+    );
+    assert.deepEqual([empty.body.total, empty.body.items], [0, []], query);
+  }
+  const invalid = await request("/admin/reports/order-log?from=yesterday");
+  assert.equal(invalid.status, 400);
+  const missing = await request("/admin/clients/nobody/credit");
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.error.code, "UNKNOWN_CLIENT");
+});
+
+test("shipped orders reject product changes", async () => {
+  const [line] =
+    await sql`SELECT id FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  const shipped = await request("/orders/view/ORDER-A", "PATCH", adminCookie, {
+    status: "Enviado",
+    deliveryDate: null,
+  });
+  assert.equal(shipped.status, 200);
+  const change = await request("/orders/view/ORDER-A", "PATCH", adminCookie, {
+    status: "Enviado",
+    deliveryDate: null,
+    items: [{ id: line!.id, quantity: 1 }],
+  });
+  assert.equal(change.status, 409);
+  assert.equal(change.body.error.code, "ORDER_LOCKED");
+  assert.equal(
+    (await sql`SELECT count(*)::int AS total FROM movimiento_credito`)[0]!
+      .total,
+    0,
+  );
+});
+
+test("the order log and the credit account are read only", async () => {
+  await request("/orders/view/ORDER-A", "PATCH", adminCookie, {
+    status: "Pendiente",
+    deliveryDate: null,
+    items: [{ internalCode: "GAM-001", quantity: 1 }],
+  });
+  const rejects = (query: Promise<unknown>, constraint: string) =>
+    assert.rejects(
+      query,
+      (error: { constraint_name?: string }) =>
+        error.constraint_name === constraint,
+    );
+  for (const [table, update] of [
+    ["modificacion_pedido", "UPDATE modificacion_pedido SET fecha = now()"],
+    ["cambio_pedido", "UPDATE cambio_pedido SET cantidad_nueva = 5"],
+    ["movimiento_credito", "UPDATE movimiento_credito SET monto = monto + 1"],
+  ] as const) {
+    await rejects(sql.unsafe(update), `rvw_${table}_solo_lectura`);
+    await rejects(
+      sql.unsafe(`DELETE FROM ${table}`),
+      `rvw_${table}_solo_lectura`,
+    );
+  }
+  // the credit only moves through movements, which must match their order and change
+  await rejects(
+    sql`UPDATE cliente SET credito = 100 WHERE nombre_usuario = 'testclient'`,
+    "rvw_cliente_credito",
+  );
+  await sql`INSERT INTO usuario VALUES ('otherclient', 'other@example.invalid', 'unused')`;
+  await sql`INSERT INTO cliente VALUES ('otherclient', 'OTHER-ID', 'Other Client', NULL, 'regular')`;
+  await rejects(
+    sql`INSERT INTO movimiento_credito (nombre_usuario, monto, motivo, numero_guia) VALUES ('otherclient', 5, 'Wrong order', 'ORDER-A')`,
+    "rvw_movimiento_credito_pedido",
+  );
+  const [change] = await sql`SELECT id FROM cambio_pedido`;
+  await rejects(
+    sql`INSERT INTO movimiento_credito (nombre_usuario, monto, motivo, numero_guia, id_cambio, registrado_por) VALUES ('testclient', -1, 'Wrong amount', 'ORDER-A', ${change!.id}, 'testadmin')`,
+    "rvw_movimiento_credito_cambio_pedido",
+  );
+  // a movement of its own, such as a manual credit, still works
+  await sql`INSERT INTO movimiento_credito (nombre_usuario, monto, motivo) VALUES ('otherclient', 10, 'Manual credit')`;
+  assert.deepEqual(
+    (
+      await sql`SELECT nombre_usuario, credito FROM cliente ORDER BY nombre_usuario`
+    ).map((row) => [row.nombre_usuario, Number(row.credito)]),
+    [
+      ["otherclient", 10],
+      ["testclient", -33.39],
+    ],
+  );
+  // renaming the client carries the log and the movements along
+  await sql`UPDATE usuario SET nombre_usuario = 'renamedclient' WHERE nombre_usuario = 'testclient'`;
+  assert.equal(
+    (
+      await sql`SELECT count(*)::int AS total FROM movimiento_credito WHERE nombre_usuario = 'renamedclient'`
+    )[0]!.total,
+    1,
+  );
 });
 
 test("deactivation keeps its original route and does not create history", async () => {
