@@ -67,6 +67,10 @@ VALUES
   ('JT-2026-003', 'nora_alfaro', CURRENT_DATE - 12, NULL, 'Enviado', 'Transferencia', 'Montes de Oca', 'San Pedro', 'Frente a la Universidad de Costa Rica, casa 12'),
   ('JT-2026-004', 'oscar_leiva', CURRENT_DATE - 3, NULL, 'Pendiente', 'Efectivo', 'Cartago', 'Oriental', 'Costado norte de la Basílica de los Ángeles');
 
+-- these orders were already shipped, delivered or cancelled, and lines can no longer be
+-- added to them (rvw_detalle_pedido_bloqueo); the check is off while their lines load
+ALTER TABLE detalle_pedido DISABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
 -- the unit price is the product price with tax when the order was placed;
 -- cost, name and family are copied from the product, as checkout does
 INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido,
@@ -86,6 +90,8 @@ FROM (VALUES
 ) AS l (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
 JOIN producto AS p USING (codigo_interno)
 JOIN clasifica AS c USING (codigo_interno);
+
+ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;
 
 INSERT INTO actualizacion_stock (codigo_interno, operacion, cantidad, fecha_actualizacion, registrado_por)
 VALUES

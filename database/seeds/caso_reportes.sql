@@ -23,6 +23,10 @@ SELECT 'REPORTES-' || lpad(n::text, 3, '0'), 'reporte_' || ((n - 1) % 36 + 1),
        'Tarjeta', 'San José', 'Carmen', 'Dirección de prueba ' || n
 FROM generate_series(1, 240) AS n;
 
+-- these orders were already shipped, delivered or cancelled, and lines can no longer be
+-- added to them (rvw_detalle_pedido_bloqueo); the check is off while their lines load
+ALTER TABLE detalle_pedido DISABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
 WITH productos AS (
   SELECT p.*, c.nombre_categoria, row_number() OVER (PARTITION BY c.nombre_categoria ORDER BY p.codigo_interno) AS posicion,
          count(*) OVER (PARTITION BY c.nombre_categoria) AS total
@@ -39,6 +43,8 @@ SELECT 'REPORTES-' || lpad(n::text, 3, '0'), p.codigo_interno, 1 + n % 3,
        p.nombre, p.nombre_categoria
 FROM generate_series(1, 240) AS n
 JOIN productos p ON p.posicion = (n - 1) % p.total + 1;
+
+ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;
 
 UPDATE producto
 SET umbral_stock = 5,

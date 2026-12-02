@@ -111,6 +111,10 @@ VALUES
   ('JT-2026-024', 'elena_quesada', CURRENT_DATE - 1, NULL, 'Pendiente', 'Tarjeta', 'San José', 'Carmen', 'Avenida 2, edificio azul, apartamento 4B'),
   ('JT-2026-025', 'ana_mora', CURRENT_DATE - 0, NULL, 'Pendiente', 'Transferencia', 'Escazú', 'San Rafael', 'Del Centro Comercial Multiplaza 200 m sur');
 
+-- these orders were already shipped, delivered or cancelled, and lines can no longer be
+-- added to them (rvw_detalle_pedido_bloqueo); the check is off while their lines load
+ALTER TABLE detalle_pedido DISABLE TRIGGER rvw_detalle_pedido_bloqueo;
+
 -- the unit price is the product price with tax when the order was placed;
 -- cost, name and family are copied from the product, as checkout does
 INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido,
@@ -172,3 +176,5 @@ FROM (VALUES
 ) AS l (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
 JOIN producto AS p USING (codigo_interno)
 JOIN clasifica AS c USING (codigo_interno);
+
+ALTER TABLE detalle_pedido ENABLE TRIGGER rvw_detalle_pedido_bloqueo;

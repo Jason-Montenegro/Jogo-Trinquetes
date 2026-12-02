@@ -136,10 +136,12 @@ beforeEach(async () => {
     ["ORDER-B", "2026-11-03", "Entregado", "Tarjeta"],
     ["ORDER-C", "2026-11-02", "Cancelado", "Efectivo"],
   ]) {
+    // lines are only added while the order is open, so it reaches its state afterwards
     await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
-      VALUES (${guide!}, 'testclient', ${date!}, ${status!}, ${payment!}, 'Central', 'Carmen', 'Test address')`;
+      VALUES (${guide!}, 'testclient', ${date!}, 'Pendiente', ${payment!}, 'Central', 'Carmen', 'Test address')`;
     await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, costo_unitario, nombre_producto, nombre_categoria)
       VALUES (${guide!}, 'ORDERED-001', 2, 31.25, false, 22.60, 'ORDERED-001', 'Games')`;
+    await sql`UPDATE pedido SET estado = ${status!} WHERE numero_guia = ${guide!}`;
   }
   const { initializeGenerators } =
     await import("../models/ProductCodeGenerator.ts");
@@ -464,22 +466,20 @@ test("order lines can change while the order is pending", async () => {
   await sql`DELETE FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
 });
 
-test("order lines in progress or shipped keep their sale values", async () => {
-  for (const status of ["En proceso", "Enviado"]) {
-    await sql`UPDATE pedido SET estado = ${status} WHERE numero_guia = 'ORDER-A'`;
-    for (const change of [
-      sql`UPDATE detalle_pedido SET precio_unitario = 1 WHERE numero_guia = 'ORDER-A'`,
-      sql`UPDATE detalle_pedido SET costo_unitario = 1 WHERE numero_guia = 'ORDER-A'`,
-      sql`UPDATE detalle_pedido SET nombre_producto = 'Other name' WHERE numero_guia = 'ORDER-A'`,
-      sql`UPDATE detalle_pedido SET nombre_categoria = NULL WHERE numero_guia = 'ORDER-A'`,
-    ])
-      await assert.rejects(
-        change,
-        (error: { constraint_name?: string }) =>
-          error.constraint_name === "rvw_detalle_pedido_venta",
-      );
-  }
-  // the rest of the line can still change
+test("order lines in progress keep their sale values but can be added and removed", async () => {
+  await sql`UPDATE pedido SET estado = 'En proceso' WHERE numero_guia = 'ORDER-A'`;
+  for (const change of [
+    sql`UPDATE detalle_pedido SET precio_unitario = 1 WHERE numero_guia = 'ORDER-A'`,
+    sql`UPDATE detalle_pedido SET costo_unitario = 1 WHERE numero_guia = 'ORDER-A'`,
+    sql`UPDATE detalle_pedido SET nombre_producto = 'Other name' WHERE numero_guia = 'ORDER-A'`,
+    sql`UPDATE detalle_pedido SET nombre_categoria = NULL WHERE numero_guia = 'ORDER-A'`,
+  ])
+    await assert.rejects(
+      change,
+      (error: { constraint_name?: string }) =>
+        error.constraint_name === "rvw_detalle_pedido_venta",
+    );
+  // the rest of the line can still change, and lines can come and go
   await sql`UPDATE detalle_pedido SET precio_unitario = precio_unitario, cantidad = 3, contra_pedido = true WHERE numero_guia = 'ORDER-A'`;
   const [line] =
     await sql`SELECT cantidad, contra_pedido, precio_unitario FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
@@ -487,18 +487,24 @@ test("order lines in progress or shipped keep their sale values", async () => {
     [line!.cantidad, line!.contra_pedido, Number(line!.precio_unitario)],
     [3, true, 31.25],
   );
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, costo_unitario, nombre_producto)
+    VALUES ('ORDER-A', 'GAM-001', 1, 33.39, 22.60, 'GAM-001')`;
+  await sql`DELETE FROM detalle_pedido WHERE numero_guia = 'ORDER-A' AND codigo_interno = 'GAM-001'`;
 });
 
-test("order lines of delivered or cancelled orders never change", async () => {
-  // ORDER-B is delivered and ORDER-C cancelled
-  for (const guide of ["ORDER-B", "ORDER-C"]) {
+test("order lines of shipped, delivered or cancelled orders never change", async () => {
+  // ORDER-A is shipped here, ORDER-B is delivered and ORDER-C cancelled
+  await sql`UPDATE pedido SET estado = 'Enviado' WHERE numero_guia = 'ORDER-A'`;
+  for (const guide of ["ORDER-A", "ORDER-B", "ORDER-C"]) {
     for (const change of [
       sql`UPDATE detalle_pedido SET cantidad = 3 WHERE numero_guia = ${guide}`,
       sql`UPDATE detalle_pedido SET contra_pedido = true WHERE numero_guia = ${guide}`,
       sql`UPDATE detalle_pedido SET precio_unitario = 1 WHERE numero_guia = ${guide}`,
       sql`UPDATE detalle_pedido SET nombre_producto = 'Other name' WHERE numero_guia = ${guide}`,
-      sql`UPDATE detalle_pedido SET numero_guia = 'ORDER-A' WHERE numero_guia = ${guide}`,
+      sql`UPDATE detalle_pedido SET numero_guia = 'ORDER-Z' WHERE numero_guia = ${guide}`,
       sql`DELETE FROM detalle_pedido WHERE numero_guia = ${guide}`,
+      sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, costo_unitario, nombre_producto)
+        VALUES (${guide}, 'GAM-001', 1, 33.39, 22.60, 'GAM-001')`,
     ])
       await assert.rejects(
         change,
@@ -515,8 +521,8 @@ test("order lines of delivered or cancelled orders never change", async () => {
   );
   assert.equal(deleted.status, 200);
   const lines =
-    await sql`SELECT codigo_interno, id_producto_eliminado, cantidad, precio_unitario, nombre_producto FROM detalle_pedido WHERE numero_guia IN ('ORDER-B', 'ORDER-C')`;
-  assert.equal(lines.length, 2);
+    await sql`SELECT codigo_interno, id_producto_eliminado, cantidad, precio_unitario, nombre_producto FROM detalle_pedido`;
+  assert.equal(lines.length, 3);
   for (const line of lines) {
     assert.equal(line.codigo_interno, null);
     assert.ok(line.id_producto_eliminado);
