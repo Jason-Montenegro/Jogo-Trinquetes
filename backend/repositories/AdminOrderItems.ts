@@ -1,6 +1,12 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/index.ts";
-import { categoria, clasifica, detallePedido, producto } from "../db/schema.ts";
+import {
+  categoria,
+  clasifica,
+  detallePedido,
+  producto,
+  productoEliminado,
+} from "../db/schema.ts";
 import { calculateProductPrice } from "../models/Product.ts";
 import { OrderItemsError } from "../errors/OrderErrors.ts";
 
@@ -8,15 +14,36 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type ItemChange =
   { id: number; quantity: number } | { internalCode: string; quantity: number };
 
+// a line that changed: added when before is 0, removed when after is 0
+export type ItemChangeDetail = {
+  id?: number; // the existing line, absent for added products
+  code: string; // the code it was sold under, also for deleted products
+  name: string; // the name it was sold as
+  unitPrice: number; // USD, IVA included
+  before: number;
+  after: number;
+};
+
 export async function changeOrderItems(
   tx: Transaction,
   number: string,
   changes: ItemChange[],
 ) {
-  const lines = await tx
-    .select()
+  const rows = await tx
+    .select({
+      line: detallePedido,
+      archivedCode: productoEliminado.codigoInterno,
+    })
     .from(detallePedido)
+    .leftJoin(
+      productoEliminado,
+      eq(productoEliminado.id, detallePedido.idProductoEliminado),
+    )
     .where(eq(detallePedido.numeroGuia, number));
+  const lines = rows.map((row) => row.line);
+  const archivedCode = new Map(
+    rows.map((row) => [row.line.id, row.archivedCode]),
+  );
   const edits = new Map<number, number>();
   const additions = changes.filter((item) => "internalCode" in item);
 
@@ -65,7 +92,7 @@ export async function changeOrderItems(
   const productByCode = new Map(
     products.map((item) => [item.codigoInterno, item]),
   );
-  const details = [];
+  const details: ItemChangeDetail[] = [];
   let deltaCents = 0;
 
   for (const line of changed) {
@@ -113,7 +140,9 @@ export async function changeOrderItems(
       Math.round(Number(line.precioUnitario) * 100);
     details.push({
       id: line.id,
-      code: line.codigoInterno ?? "Producto eliminado",
+      code: line.codigoInterno ?? archivedCode.get(line.id) ?? "",
+      name: line.nombreProducto,
+      unitPrice: Number(line.precioUnitario),
       before: line.cantidad,
       after: quantity,
     });
@@ -158,7 +187,13 @@ export async function changeOrderItems(
       nombreCategoria: activeCategory.name,
     });
     deltaCents += quantity * Math.round(price * 100);
-    details.push({ code, before: 0, after: quantity });
+    details.push({
+      code,
+      name: product.nombre,
+      unitPrice: price,
+      before: 0,
+      after: quantity,
+    });
   }
 
   if (!Number.isSafeInteger(deltaCents))
