@@ -7,6 +7,10 @@ import { UnknownOrderError } from "../errors/OrderErrors.ts";
 import { type OrderStatusName } from "../dtos/AdminOrderUpdateData.ts";
 
 import { changeOrderItems, type ItemChange } from "./AdminOrderItems.ts";
+import {
+  RESTOCK_ON_CANCEL_STATUSES,
+  releaseReservedStock,
+} from "./OrderStock.ts";
 import OrderLogRepository, {
   type OrderModification,
 } from "./OrderLogRepository.ts";
@@ -190,6 +194,13 @@ const AdminOrderViewRepository = {
         admin: actor,
         items,
       };
+      // shipped orders keep their stock: the units already left the warehouse
+      // and are registered with a stock update if they come back
+      if (
+        changes.status === "Cancelado" &&
+        RESTOCK_ON_CANCEL_STATUSES.includes(order.estado)
+      )
+        await releaseReservedStock(tx, trackingNumber);
       if (order.estado !== changes.status)
         modification.status = { before: order.estado, after: changes.status };
       if ((order.fechaEntrega ?? null) !== changes.deliveryDate)

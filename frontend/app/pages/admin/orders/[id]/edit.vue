@@ -206,6 +206,15 @@ function orderUpdateErrorMessage(failure: unknown): string {
       </div>
       <AdminNotice v-if="status === 'Entregado' || status === 'Cancelado'">
         Al guardar este estado ya no se podrá modificar el pedido.
+        <template v-if="status === 'Cancelado' && canEditItems">
+          Las unidades que se tomaron del inventario se devolverán a sus
+          productos.</template
+        >
+        <template v-else-if="status === 'Cancelado'">
+          Como el pedido ya fue enviado, el inventario no se repone; si los
+          productos regresan, registralos con una actualización de
+          stock.</template
+        >
       </AdminNotice>
     </template>
     <template v-if="canEditItems" #items>

@@ -46,3 +46,13 @@ export class InvalidOrderUpdateError extends AppError {
     super(code, `Invalid order update: ${why}`, 400);
   }
 }
+
+export class OrderNotCancellableError extends AppError {
+  constructor(trackingNumber: string, status: string) {
+    super(
+      "ORDER_NOT_CANCELLABLE",
+      `Order ${trackingNumber} is ${status} and can no longer be cancelled`,
+      409,
+    );
+  }
+}

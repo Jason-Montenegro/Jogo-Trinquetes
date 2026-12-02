@@ -18,6 +18,12 @@ export class InvalidReportGroupByError extends AppError {
   }
 }
 
+export class InvalidReportDaysError extends AppError {
+  constructor(why: string) {
+    super("INVALID_REPORT_DAYS", `Invalid number of days: ${why}`, 400);
+  }
+}
+
 export class InvalidReportFilterError extends AppError {
   constructor(why: string) {
     super("INVALID_REPORT_FILTER", `Invalid report filter: ${why}`, 400);

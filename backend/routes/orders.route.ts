@@ -38,6 +38,8 @@ OrderRouter.get("/view", getAdminOrders);
 OrderRouter.get("/view/:trackingNumber", getAdminOrder);
 
 // PATCH body: { status, deliveryDate } (deliveryDate "YYYY-MM-DD" or null)
+// Cancelling a "Pendiente" or "En proceso" order returns the units it took from
+// stock to their products; a shipped order keeps its stock.
 OrderRouter.patch("/view/:trackingNumber", updateAdminOrder);
 
 OrderRouter.get("/:trackingNumber", getOrderByTrackingNumber);

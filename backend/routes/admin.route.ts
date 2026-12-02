@@ -1,6 +1,8 @@
 import {
   getClientFamilyMatrix,
   getInventoryValue,
+  getMarginByFamily,
+  getTopProducts,
 } from "../controllers/AdditionalReportsController.ts";
 import {
   getClientCredit,
@@ -92,6 +94,10 @@ AdminRouter.get("/reports/sales-by-client", getSalesByClient);
 
 AdminRouter.get("/reports/client-family", getClientFamilyMatrix);
 AdminRouter.get("/reports/inventory-value", getInventoryValue);
+AdminRouter.get("/reports/margin", getMarginByFamily);
+// top 10 by units and amount between from and to, and active products without
+// sales in the last `days` days (default 30, 1 to 3650)
+AdminRouter.get("/reports/top-products", getTopProducts);
 // the order log: every save of an order by an administrator, newest first
 // GET /reports/order-log?from&to&trackingNumber&admin&page&pageSize (all optional)
 // Returns 200: { items: [{ modificationId, date, trackingNumber, admin: { username, email },

@@ -71,6 +71,8 @@ export const adminReports = [
   { to: "/admin/reports/sales-by-client", label: "Por cliente" },
   { to: "/admin/reports/sales-by-period", label: "Por período" },
   { to: "/admin/reports/client-family", label: "Cliente por familia" },
+  { to: "/admin/reports/margin", label: "Margen de ganancia" },
+  { to: "/admin/reports/top-products", label: "Más vendidos" },
   { to: "/admin/reports/inventory-value", label: "Inventario valorizado" },
 ];
 
@@ -182,6 +184,8 @@ export function reportErrorMessage(error: unknown): string {
   )?.data?.error?.errors;
   if (errors?.some((item) => item.code === "INVALID_REPORT_RANGE"))
     return "El rango es demasiado largo para agrupar así. Elige un rango más corto o agrupa por semana o mes.";
+  if (errors?.some((item) => item.code === "INVALID_REPORT_DAYS"))
+    return "Los días sin ventas deben ser un número entero entre 1 y 3650.";
   if (errors?.length) return "Revisa las fechas del reporte.";
   return "No pudimos generar el reporte. Intenta de nuevo más tarde.";
 }
