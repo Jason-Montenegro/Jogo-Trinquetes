@@ -2,6 +2,7 @@ import express from "express";
 import { Router } from "express";
 import requireClient from "../middlewares/requireClient.ts";
 import {
+  cancelOrder,
   getLocations,
   getOrder,
   listOrders,
@@ -28,6 +29,15 @@ Returns 200: the client's orders, newest first: [{ trackingNumber, status, order
 GET /api/v1/checkout/orders/:trackingNumber
 Returns 200: the order (status, delivery, items with backorder flag, total, taxIncluded).
 Errors: 404 UNKNOWN_ORDER when the order does not exist or belongs to another client.
+
+POST /api/v1/checkout/orders/:trackingNumber/cancel
+Cancels the client's own order while it is "Pendiente" or "En proceso". No body.
+Returns 200: the cancelled order, same shape as GET /orders/:trackingNumber.
+Errors: 404 UNKNOWN_ORDER when the order does not exist or belongs to another client.
+        409 ORDER_NOT_CANCELLABLE when it is already "Enviado", "Entregado" or "Cancelado".
+Side effects: the units taken from stock go back to their products (units on backorder
+              and lines of deleted products return nothing), and "order.updated" is
+              recorded in the audit log with the client as actor.
 */
 const CheckoutRouter: Router = Router();
 
@@ -38,5 +48,6 @@ CheckoutRouter.get("/locations", getLocations);
 CheckoutRouter.post("/orders", placeOrder);
 CheckoutRouter.get("/orders", listOrders);
 CheckoutRouter.get("/orders/:trackingNumber", getOrder);
+CheckoutRouter.post("/orders/:trackingNumber/cancel", cancelOrder);
 
 export default CheckoutRouter;

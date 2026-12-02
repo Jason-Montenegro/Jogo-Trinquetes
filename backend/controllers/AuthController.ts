@@ -9,6 +9,7 @@ import {
 } from "../models/SessionToken.ts";
 import { handleError } from "../errors/handleError.ts";
 import ClientData from "../dtos/ClientData.ts";
+import AccountUpdateData from "../dtos/AccountUpdateData.ts";
 
 const sessionCookieOptions: CookieOptions = {
   httpOnly: true,
@@ -56,6 +57,26 @@ const getAccount = async (req: Request, res: Response) => {
   }
 };
 
+const updateAccount = async (req: Request, res: Response) => {
+  try {
+    const { account, changed } = await AuthService.updateAccount(
+      req.cookies?.[SESSION_COOKIE],
+      new AccountUpdateData(req.body ?? {}),
+    );
+    // only which fields changed, the values are personal data
+    if (changed.length)
+      await recordAuditSafely(
+        account.username,
+        "account.updated",
+        account.username,
+        { changed },
+      );
+    res.status(200).json({ account });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
 const logout = (req: Request, res: Response) => {
   AuthService.logout(req.cookies?.[SESSION_COOKIE]);
   res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
@@ -77,4 +98,4 @@ const signup = async (req: Request, res: Response) => {
   }
 };
 
-export { getAccount, getSession, login, logout, signup };
+export { getAccount, getSession, login, logout, signup, updateAccount };

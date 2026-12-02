@@ -41,6 +41,78 @@ const phoneNumber = computed(() => {
   return phone.length === 8 ? `${phone.slice(0, 4)}-${phone.slice(4)}` : phone;
 });
 
+// editing the email and phone; the rest of the data cannot be changed here
+const { currentUser, setCurrentUser } = useCurrentUser();
+const editing = ref(false);
+const saving = ref(false);
+const saved = ref(false);
+const form = reactive<AccountForm>({
+  email: "",
+  phoneNumber: "",
+  currentPassword: "",
+});
+const fieldErrors = ref<FieldErrors<AccountForm>>({});
+const formError = ref<string | null>(null);
+const emailInput = ref<HTMLInputElement | null>(null);
+
+const emailChanged = computed(
+  () =>
+    !!account.value &&
+    form.email.trim().toLowerCase() !== account.value.email.toLowerCase(),
+);
+
+async function startEditing() {
+  if (!account.value) return;
+  Object.assign(form, {
+    email: account.value.email,
+    phoneNumber: account.value.phoneNumber,
+    currentPassword: "",
+  });
+  fieldErrors.value = {};
+  formError.value = null;
+  saved.value = false;
+  editing.value = true;
+  await nextTick();
+  emailInput.value?.focus();
+}
+
+function cancelEditing() {
+  editing.value = false;
+}
+
+function clearFieldError(name: keyof AccountForm) {
+  fieldErrors.value[name] = undefined;
+}
+
+async function saveContact() {
+  formError.value = null;
+  fieldErrors.value = validateAccountForm(form, emailChanged.value);
+  if (Object.keys(fieldErrors.value).length > 0) {
+    formError.value = "Revisa los campos marcados.";
+    return;
+  }
+  saving.value = true;
+  try {
+    const { account: updated } = await auth.updateAccount({
+      email: form.email.trim(),
+      phoneNumber: normalizePhoneNumber(form.phoneNumber),
+      ...(emailChanged.value ? { currentPassword: form.currentPassword } : {}),
+    });
+    data.value = { account: updated };
+    // the header and the session keep the email too
+    if (currentUser.value)
+      setCurrentUser({ ...currentUser.value, email: updated.email });
+    editing.value = false;
+    saved.value = true;
+  } catch (error) {
+    const { message, fields } = accountErrorFrom(error);
+    formError.value = message;
+    fieldErrors.value = fields;
+  } finally {
+    saving.value = false;
+  }
+}
+
 // cédula as 1-2345-6789, DIMEX and passport as stored
 const legalId = computed(() => {
   const id = account.value?.legalId ?? "";
@@ -53,7 +125,9 @@ const legalId = computed(() => {
 <template>
   <div class="account">
     <h1 class="account__title">Mi cuenta</h1>
-    <p class="account__description">Consulta los datos de tu cuenta.</p>
+    <p class="account__description">
+      Consulta los datos de tu cuenta y actualiza tu teléfono y correo.
+    </p>
 
     <p v-if="error || !account" class="account__error" role="alert">
       No pudimos cargar los datos de tu cuenta. Intenta de nuevo más tarde.
@@ -65,28 +139,143 @@ const legalId = computed(() => {
         <span class="account__category">{{ categoryLabel }}</span>
       </div>
 
+      <p v-if="saved" class="account__success" role="status">
+        Tus datos de contacto se actualizaron.
+      </p>
+
       <div class="account__panels">
         <section
           class="panel panel--personal"
           aria-labelledby="account-personal-title"
         >
-          <h2 id="account-personal-title" class="panel__title">
-            Datos personales
-          </h2>
+          <div class="panel__header">
+            <h2 id="account-personal-title" class="panel__title">
+              Datos personales
+            </h2>
+            <button
+              v-if="!editing"
+              type="button"
+              class="panel__edit"
+              @click="startEditing"
+            >
+              Editar teléfono y correo
+            </button>
+          </div>
           <div class="field field--name">
             <p class="field__label">Nombre completo</p>
             <p class="field__name">{{ account.fullName }}</p>
-            <p class="field__email">{{ account.email }}</p>
+            <p v-if="!editing" class="field__email">{{ account.email }}</p>
           </div>
           <hr class="panel__separator" />
           <div class="field">
             <p class="field__label">Identificación</p>
             <p class="field__value">{{ legalId }}</p>
           </div>
-          <div class="field">
+          <div v-if="!editing" class="field">
             <p class="field__label">Teléfono</p>
             <p class="field__value">{{ phoneNumber }}</p>
           </div>
+
+          <form
+            v-else
+            class="contact-form"
+            novalidate
+            aria-label="Editar teléfono y correo"
+            @submit.prevent="saveContact"
+          >
+            <div class="contact-form__field">
+              <label for="account-email" class="field__label"
+                >Correo electrónico</label
+              >
+              <input
+                id="account-email"
+                ref="emailInput"
+                v-model="form.email"
+                class="contact-form__input"
+                type="email"
+                autocomplete="email"
+                :aria-invalid="Boolean(fieldErrors.email)"
+                :aria-describedby="
+                  fieldErrors.email ? 'account-email-error' : undefined
+                "
+                @input="clearFieldError('email')"
+              />
+              <p
+                v-if="fieldErrors.email"
+                id="account-email-error"
+                class="contact-form__field-error"
+              >
+                {{ fieldErrors.email }}
+              </p>
+            </div>
+            <div class="contact-form__field">
+              <label for="account-phone" class="field__label">Teléfono</label>
+              <input
+                id="account-phone"
+                v-model="form.phoneNumber"
+                class="contact-form__input"
+                type="tel"
+                inputmode="numeric"
+                autocomplete="tel"
+                placeholder="8888-8888"
+                :aria-invalid="Boolean(fieldErrors.phoneNumber)"
+                :aria-describedby="
+                  fieldErrors.phoneNumber ? 'account-phone-error' : undefined
+                "
+                @input="clearFieldError('phoneNumber')"
+              />
+              <p
+                v-if="fieldErrors.phoneNumber"
+                id="account-phone-error"
+                class="contact-form__field-error"
+              >
+                {{ fieldErrors.phoneNumber }}
+              </p>
+            </div>
+            <div v-if="emailChanged" class="contact-form__field">
+              <label for="account-password" class="field__label"
+                >Contraseña actual</label
+              >
+              <input
+                id="account-password"
+                v-model="form.currentPassword"
+                class="contact-form__input"
+                type="password"
+                autocomplete="current-password"
+                :aria-invalid="Boolean(fieldErrors.currentPassword)"
+                aria-describedby="account-password-hint"
+                @input="clearFieldError('currentPassword')"
+              />
+              <p
+                v-if="fieldErrors.currentPassword"
+                class="contact-form__field-error"
+              >
+                {{ fieldErrors.currentPassword }}
+              </p>
+              <p id="account-password-hint" class="contact-form__hint">
+                Por seguridad, cambiar el correo requiere tu contraseña. También
+                lo usarás para iniciar sesión.
+              </p>
+            </div>
+
+            <p v-if="formError" class="account__error" role="alert">
+              {{ formError }}
+            </p>
+
+            <div class="contact-form__actions">
+              <button type="submit" class="actions__primary" :disabled="saving">
+                {{ saving ? "Guardando…" : "Guardar cambios" }}
+              </button>
+              <button
+                type="button"
+                class="actions__secondary"
+                :disabled="saving"
+                @click="cancelEditing"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
         </section>
 
         <section
@@ -209,6 +398,100 @@ const legalId = computed(() => {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   color: var(--jogo-purple);
+}
+
+.account__success {
+  padding: var(--space-3);
+  background-color: var(--color-success-subtle);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  color: var(--color-success);
+}
+
+.panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.panel__edit {
+  padding: 8px 14px;
+  background-color: var(--jogo-white);
+  border: 1px solid var(--jogo-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--jogo-purple);
+  cursor: pointer;
+}
+
+.panel__edit:hover {
+  background-color: var(--jogo-surface);
+}
+
+.contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.contact-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.contact-form__input {
+  width: 100%;
+  height: 48px;
+  padding: 0 var(--space-4);
+  background-color: var(--jogo-white);
+  border: 1px solid var(--jogo-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-size-md);
+  color: var(--jogo-text);
+}
+
+.contact-form__input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.contact-form__field-error {
+  font-size: var(--font-size-sm);
+  color: var(--color-danger);
+}
+
+.contact-form__hint {
+  font-size: var(--font-size-xs);
+  color: var(--jogo-muted);
+}
+
+.contact-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.contact-form__actions button {
+  font: inherit;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.contact-form__actions button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.panel__edit:focus-visible,
+.contact-form__input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .orders__empty {
@@ -410,12 +693,14 @@ const legalId = computed(() => {
     padding: 20px;
   }
 
-  .actions {
+  .actions,
+  .contact-form__actions {
     flex-direction: column;
   }
 
   .actions__primary,
-  .actions__secondary {
+  .actions__secondary,
+  .contact-form__actions button {
     width: 100%;
   }
 }

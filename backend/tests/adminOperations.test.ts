@@ -67,6 +67,7 @@ before(async () => {
   const { default: OrdersRouter } = await import("../routes/orders.route.ts");
   const { default: ProductsRouter } =
     await import("../routes/products.route.ts");
+  const { default: AuthRouter } = await import("../routes/auth.route.ts");
   const { errorHandler, notFoundHandler } =
     await import("../errors/handleError.ts");
   const { default: SessionToken } = await import("../models/SessionToken.ts");
@@ -78,6 +79,7 @@ before(async () => {
   app.use("/api/v1/checkout", CheckoutRouter);
   app.use("/api/v1/orders", OrdersRouter);
   app.use("/api/v1/products", ProductsRouter);
+  app.use("/api/v1/auth", AuthRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
   listener = await new Promise<Server>((resolve) => {
@@ -103,7 +105,7 @@ after(async () => {
 
 beforeEach(async () => {
   await sql.unsafe(
-    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, promocion, producto_eliminado, actualizacion_stock RESTART IDENTITY CASCADE`,
+    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, promocion, producto_eliminado, actualizacion_stock, auditoria RESTART IDENTITY CASCADE`,
   );
   await sql`INSERT INTO usuario VALUES ('testadmin', 'admin@example.invalid', 'unused'), ('testclient', 'client@example.invalid', 'unused')`;
   await sql`INSERT INTO administrador VALUES ('testadmin')`;
@@ -1218,4 +1220,253 @@ test("margin report compares sales without IVA against the family margin", async
     (await request("/admin/reports/margin", "GET", clientCookie)).status,
     403,
   );
+});
+
+test("a client changes its phone, and its email only with the current password", async () => {
+  const { default: Password } = await import("../models/Password.ts");
+  await sql`UPDATE usuario SET contrasena = ${await Password.hash("Jogo-Trinquetes-26")} WHERE nombre_usuario = 'testclient'`;
+  await sql`UPDATE cliente SET telefono = '88887777' WHERE nombre_usuario = 'testclient'`;
+  type Account = { account: { email: string; phoneNumber: string } };
+  const update = (body: unknown, cookie = clientCookie) =>
+    request<Account & { error: { code: string; errors?: { code: string }[] } }>(
+      "/auth/account",
+      "PATCH",
+      cookie,
+      body,
+    );
+
+  // the phone alone needs no password, and is normalized like on signup
+  const phone = await update({
+    email: "client@example.invalid",
+    phoneNumber: "6012-3456",
+  });
+  assert.equal(phone.status, 200);
+  assert.equal(phone.body.account.phoneNumber, "60123456");
+
+  const invalid = await update({ email: "no-at-sign", phoneNumber: "1234" });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(invalid.body.error.errors?.map((e) => e.code).sort(), [
+    "INVALID_EMAIL",
+    "INVALID_PHONE_NUMBER",
+  ]);
+
+  const noPassword = await update({
+    email: "new@example.invalid",
+    phoneNumber: "60123456",
+  });
+  assert.equal(noPassword.status, 400);
+  assert.deepEqual(
+    noPassword.body.error.errors?.map((e) => e.code),
+    ["INVALID_CURRENT_PASSWORD"],
+  );
+
+  const wrong = await update({
+    email: "new@example.invalid",
+    phoneNumber: "60123456",
+    currentPassword: "wrong-password",
+  });
+  assert.equal(wrong.status, 403);
+  assert.equal(wrong.body.error.code, "WRONG_CURRENT_PASSWORD");
+
+  const taken = await update({
+    email: "ADMIN@example.invalid",
+    phoneNumber: "60123456",
+    currentPassword: "Jogo-Trinquetes-26",
+  });
+  assert.equal(taken.status, 409);
+  assert.equal(taken.body.error.code, "EMAIL_ALREADY_IN_USE");
+
+  const email = await update({
+    email: " New@Example.invalid ",
+    phoneNumber: "60123456",
+    currentPassword: "Jogo-Trinquetes-26",
+  });
+  assert.equal(email.status, 200);
+  assert.equal(email.body.account.email, "new@example.invalid");
+  const [row] =
+    await sql`SELECT u.correo, c.telefono FROM usuario u JOIN cliente c USING (nombre_usuario) WHERE nombre_usuario = 'testclient'`;
+  assert.deepEqual(
+    { ...row },
+    { correo: "new@example.invalid", telefono: "60123456" },
+  );
+  // the session survives the change and the audit keeps only the field names
+  assert.equal(
+    (await request<Account>("/auth/account", "GET", clientCookie)).body.account
+      .email,
+    "new@example.invalid",
+  );
+  const audit =
+    await sql`SELECT datos FROM auditoria WHERE accion = 'account.updated' ORDER BY id`;
+  assert.deepEqual(
+    audit.map((entry) => entry.datos),
+    [{ changed: ["phoneNumber"] }, { changed: ["email"] }],
+  );
+
+  assert.equal((await update({}, "")).status, 401);
+  assert.equal((await update({}, adminCookie)).body.error.code, "NOT_CLIENT");
+});
+
+test("a client cancels its pending or in-process order and the reserved units return to stock", async () => {
+  // one unit came from stock and one is on backorder
+  await sql`UPDATE pedido SET estado = 'En proceso' WHERE numero_guia = 'ORDER-A'`;
+  await sql`UPDATE detalle_pedido SET unidades_reservadas = 1, contra_pedido = true WHERE numero_guia = 'ORDER-A'`;
+  const stock = async () =>
+    (
+      await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = 'ORDERED-001'`
+    )[0]!.cantidad_disponible;
+  const cancel = (number: string, cookie = clientCookie) =>
+    request<{ status: string; error: { code: string } }>(
+      `/checkout/orders/${number}/cancel`,
+      "POST",
+      cookie,
+    );
+
+  const cancelled = await cancel("ORDER-A");
+  assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.body.status, "Cancelado");
+  assert.equal(await stock(), 5);
+  const [line] =
+    await sql`SELECT unidades_reservadas FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  assert.equal(line!.unidades_reservadas, 0);
+  const [audit] =
+    await sql`SELECT actor, accion, datos FROM auditoria WHERE referencia = 'ORDER-A'`;
+  assert.deepEqual(
+    { ...audit },
+    {
+      actor: "testclient",
+      accion: "order.updated",
+      datos: {
+        status: { before: "En proceso", after: "Cancelado" },
+        cancelledByClient: true,
+        restocked: [{ code: "ORDERED-001", units: 1 }],
+      },
+    },
+  );
+
+  // cancelling twice, or a delivered order, changes nothing
+  for (const number of ["ORDER-A", "ORDER-B", "ORDER-C"]) {
+    const refused = await cancel(number);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error.code, "ORDER_NOT_CANCELLABLE");
+  }
+  assert.equal(await stock(), 5);
+
+  assert.equal(
+    (await cancel("ORDER-UNKNOWN")).body.error.code,
+    "UNKNOWN_ORDER",
+  );
+  assert.equal((await cancel("ORDER-A", "")).status, 401);
+  assert.equal((await cancel("ORDER-A", adminCookie)).status, 403);
+});
+
+test("an older pending line without a reserved count returns all its units", async () => {
+  const cancelled = await request<{ status: string }>(
+    "/checkout/orders/ORDER-A/cancel",
+    "POST",
+    clientCookie,
+  );
+  assert.equal(cancelled.status, 200);
+  const [product] =
+    await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = 'ORDERED-001'`;
+  assert.equal(product!.cantidad_disponible, 6);
+});
+
+test("an administrator cancelling a pending or in-process order restocks it, but not a shipped one", async () => {
+  await sql`UPDATE detalle_pedido SET unidades_reservadas = 2 WHERE numero_guia = 'ORDER-A'`;
+  const stock = async () =>
+    (
+      await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = 'ORDERED-001'`
+    )[0]!.cantidad_disponible;
+  const cancel = (number: string) =>
+    request(`/orders/view/${number}`, "PATCH", adminCookie, {
+      status: "Cancelado",
+      deliveryDate: null,
+    });
+
+  assert.equal((await cancel("ORDER-A")).status, 200);
+  assert.equal(await stock(), 6);
+  const [logged] = await sql`
+    SELECT m.registrado_por, c.estado_anterior, c.estado_nuevo
+    FROM modificacion_pedido m JOIN cambio_pedido c ON c.id_modificacion = m.id
+    WHERE m.numero_guia = 'ORDER-A' AND c.tipo = 'Estado'`;
+  assert.equal(logged!.registrado_por, "testadmin");
+  assert.equal(logged!.estado_anterior, "Pendiente");
+  assert.equal(logged!.estado_nuevo, "Cancelado");
+
+  // a shipped order keeps its stock: the units already left the warehouse
+  await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
+    VALUES ('ORDER-D', 'testclient', '2026-11-04', 'Enviado', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, unidades_reservadas)
+    VALUES ('ORDER-D', 'ORDERED-001', 3, 31.25, false, 3)`;
+  assert.equal((await cancel("ORDER-D")).status, 200);
+  assert.equal(await stock(), 6);
+});
+
+test("top products rank by units and by amount, and list active products without recent sales", async () => {
+  await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
+    VALUES ('ORDER-E', 'testclient', '2026-11-05', 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
+    VALUES ('ORDER-E', 'GAM-001', 5, 10.00, false)`;
+  // a product of an inactive family is not for sale, so it is not listed
+  await sql`UPDATE categoria SET activo = false WHERE nombre_categoria = 'Other'`;
+  type Report = {
+    totalUnits: number;
+    totalAmount: number;
+    byUnits: { code: string; units: number }[];
+    byAmount: { code: string; amount: number }[];
+    idle: { code: string; lastSale: string | null }[];
+    error: { errors?: { code: string }[] };
+  };
+  const report = (days: string) =>
+    request<Report>(
+      `/admin/reports/top-products?from=2026-11-01&to=2026-11-30&days=${days}`,
+    );
+
+  const wide = await report("3650");
+  assert.equal(wide.status, 200);
+  // the cancelled order is not a sale
+  assert.equal(wide.body.totalUnits, 9);
+  assert.equal(wide.body.totalAmount, 175);
+  assert.deepEqual(
+    wide.body.byUnits.map((row) => [row.code, row.units]),
+    [
+      ["GAM-001", 5],
+      ["ORDERED-001", 4],
+    ],
+  );
+  assert.deepEqual(
+    wide.body.byAmount.map((row) => [row.code, row.amount]),
+    [
+      ["ORDERED-001", 125],
+      ["GAM-001", 50],
+    ],
+  );
+  // GAM-002 is inactive and OTH-001 belongs to an inactive family
+  assert.deepEqual(
+    wide.body.idle.map((row) => [row.code, row.lastSale]),
+    [
+      ["DELETE-001", null],
+      ["ROLL-001", null],
+    ],
+  );
+
+  const narrow = await report("1");
+  assert.deepEqual(
+    narrow.body.idle.map((row) => [row.code, row.lastSale]),
+    [
+      ["DELETE-001", null],
+      ["ROLL-001", null],
+      ["ORDERED-001", "2026-11-03"],
+      ["GAM-001", "2026-11-05"],
+    ],
+  );
+
+  for (const days of ["0", "3651", "2.5", "abc"]) {
+    const invalid = await report(days);
+    assert.equal(invalid.status, 400);
+    assert.deepEqual(
+      invalid.body.error.errors?.map((e) => e.code),
+      ["INVALID_REPORT_DAYS"],
+    );
+  }
 });
