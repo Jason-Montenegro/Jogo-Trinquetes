@@ -1,5 +1,11 @@
 import AppError from "../errors/AppError.ts";
 
+export class OrderItemsError extends AppError {
+  constructor(message: string) {
+    super("INVALID_ORDER_ITEMS", message, 400);
+  }
+}
+
 export class InvalidOrderTrackingNumberError extends AppError {
   constructor(why: string) {
     super(
@@ -26,7 +32,7 @@ export class OrderLockedError extends AppError {
   constructor(trackingNumber: string) {
     super(
       "ORDER_LOCKED",
-      `Order ${trackingNumber} is delivered or cancelled and can no longer change`,
+      `Order ${trackingNumber} cannot be modified in its current state`,
       409,
     );
   }

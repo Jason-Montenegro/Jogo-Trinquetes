@@ -1,4 +1,5 @@
 import express, { type Express } from "express";
+import { auditAdminChanges } from "./middlewares/auditAdminChanges.ts";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import {
@@ -39,6 +40,7 @@ const corsOptions = {
 app.use(logRequestsMiddleware);
 app.use(cors(corsOptions));
 app.use(cookieParser());
+app.use(auditAdminChanges);
 app.use("/uploads", express.static(UPLOADS_ROOT));
 
 // wiring routes
