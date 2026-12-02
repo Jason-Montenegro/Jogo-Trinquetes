@@ -92,6 +92,7 @@ type ReportErrorCode =
   | "INVALID_REPORT_FROM"
   | "INVALID_REPORT_TO"
   | "INVALID_REPORT_RANGE"
+  | "INVALID_REPORT_DAYS"
   | "INVALID_REPORT_GROUP_BY";
 
 type GeneralErrorCode =

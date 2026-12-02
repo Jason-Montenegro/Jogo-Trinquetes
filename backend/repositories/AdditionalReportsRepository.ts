@@ -214,6 +214,135 @@ export async function marginByFamily(from: string, to: string) {
   );
 }
 
+const TOP_SIZE = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+
+// Best sellers by units and by amount (IVA included, like the other sales
+// reports) between from and to, and the products for sale in the store
+// without sales in the last `days` days, today included. Cancelled orders
+// are not sales.
+export async function topProducts(
+  from: string,
+  to: string,
+  days: number,
+  today: string,
+) {
+  const since = new Date(Date.parse(today) - (days - 1) * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+  return db.transaction(
+    async (tx) => {
+      const sales = await tx.execute<{
+        code: string;
+        name: string;
+        family: string;
+        deleted: boolean;
+        units: string;
+        cents: string;
+      }>(sql`
+      SELECT coalesce(pr.codigo_interno, pe.codigo_interno) AS code,
+             coalesce(pr.nombre, pe.nombre) AS name,
+             coalesce(c.nombre_categoria, pe.categorias ->> 0, 'Sin familia') AS family,
+             pe.id IS NOT NULL AS deleted,
+             sum(d.cantidad)::text AS units,
+             sum(d.cantidad * d.precio_unitario * 100)::text AS cents
+      FROM pedido p
+      JOIN detalle_pedido d USING (numero_guia)
+      LEFT JOIN producto pr ON pr.codigo_interno = d.codigo_interno
+      LEFT JOIN producto_eliminado pe ON pe.id = d.id_producto_eliminado
+      LEFT JOIN LATERAL (
+        SELECT min(nombre_categoria) AS nombre_categoria
+        FROM clasifica WHERE codigo_interno = d.codigo_interno
+      ) c ON true
+      WHERE p.estado <> 'Cancelado' AND p.fecha_solicitud BETWEEN ${from}::date AND ${to}::date
+      GROUP BY 1, 2, 3, 4
+    `);
+      const idle = await tx.execute<{
+        code: string;
+        name: string;
+        family: string;
+        stock: number;
+        last_sale: string | null;
+      }>(sql`
+      SELECT pr.codigo_interno AS code,
+             pr.nombre AS name,
+             coalesce(c.nombre_categoria, 'Sin familia') AS family,
+             pr.cantidad_disponible AS stock,
+             to_char(max(p.fecha_solicitud), 'YYYY-MM-DD') AS last_sale
+      FROM producto pr
+      LEFT JOIN LATERAL (
+        SELECT min(nombre_categoria) AS nombre_categoria
+        FROM clasifica WHERE codigo_interno = pr.codigo_interno
+      ) c ON true
+      LEFT JOIN detalle_pedido d ON d.codigo_interno = pr.codigo_interno
+      LEFT JOIN pedido p ON p.numero_guia = d.numero_guia AND p.estado <> 'Cancelado'
+      WHERE pr.activo
+        -- only products shown in the store: those with an active family
+        AND EXISTS (
+          SELECT 1 FROM clasifica cl
+          JOIN categoria ca USING (nombre_categoria)
+          WHERE cl.codigo_interno = pr.codigo_interno AND ca.activo
+        )
+      GROUP BY pr.codigo_interno, pr.nombre, c.nombre_categoria, pr.cantidad_disponible
+      HAVING max(p.fecha_solicitud) IS NULL OR max(p.fecha_solicitud) < ${since}::date
+    `);
+
+      const rows = sales.map((row) => ({
+        code: row.code,
+        name: row.name,
+        family: row.family,
+        deleted: row.deleted,
+        units: Number(row.units),
+        cents: Math.round(Number(row.cents)),
+      }));
+      // ties go to the other measure, then to the name
+      const top = (key: "units" | "cents") => {
+        const other = key === "units" ? "cents" : "units";
+        return [...rows]
+          .sort(
+            (left, right) =>
+              right[key] - left[key] ||
+              right[other] - left[other] ||
+              left.name.localeCompare(right.name),
+          )
+          .slice(0, TOP_SIZE)
+          .map(({ cents, ...row }) => ({ ...row, amount: cents / 100 }));
+      };
+      return {
+        from,
+        to,
+        days,
+        since,
+        totalUnits: rows.reduce((sum, row) => sum + row.units, 0),
+        totalAmount: rows.reduce((sum, row) => sum + row.cents, 0) / 100,
+        productsWithSales: rows.length,
+        byUnits: top("units"),
+        byAmount: top("cents"),
+        // never sold first, then the longest without sales
+        idle: idle
+          .map((row) => ({
+            code: row.code,
+            name: row.name,
+            family: row.family,
+            stock: Number(row.stock),
+            lastSale: row.last_sale,
+            daysWithoutSales: row.last_sale
+              ? daysBetween(row.last_sale, today)
+              : null,
+          }))
+          .sort(
+            (left, right) =>
+              (left.lastSale ?? "").localeCompare(right.lastSale ?? "") ||
+              left.name.localeCompare(right.name),
+          ),
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+}
+
 export function orderHistory(number: string) {
   return db
     .select({

@@ -17,3 +17,9 @@ export class InvalidReportGroupByError extends AppError {
     super("INVALID_REPORT_GROUP_BY", `Invalid report grouping: ${why}`, 400);
   }
 }
+
+export class InvalidReportDaysError extends AppError {
+  constructor(why: string) {
+    super("INVALID_REPORT_DAYS", `Invalid number of days: ${why}`, 400);
+  }
+}
