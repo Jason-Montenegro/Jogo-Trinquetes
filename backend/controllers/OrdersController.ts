@@ -39,7 +39,13 @@ const updateAdminOrder = async (req: Request, res: Response) => {
     const trackingNumber = String(req.params.trackingNumber);
     res
       .status(200)
-      .json(await OrdersService.updateAdminOrder(trackingNumber, data));
+      .json(
+        await OrdersService.updateAdminOrder(
+          trackingNumber,
+          data,
+          res.locals.user.username,
+        ),
+      );
   } catch (error) {
     handleError(error, res);
   }

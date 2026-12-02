@@ -61,15 +61,22 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1795190292417,
-      "tag": "0009_detalle_pedido_venta",
-      "breakpoints": true
+      "when": 1796058143932,
+      "tag": "0009_auditoria_pedidos",
+      "breakpoints": false
     },
     {
       "idx": 10,
       "version": "7",
-      "when": 1795212764093,
-      "tag": "0010_detalle_pedido_bloqueo",
+      "when": 1796238914036,
+      "tag": "0010_detalle_pedido_venta",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796238915585,
+      "tag": "0011_detalle_pedido_bloqueo",
       "breakpoints": true
     }
   ]

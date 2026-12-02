@@ -1,4 +1,4 @@
-import { count, desc, eq, inArray } from "drizzle-orm";
+import { count, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   OrderLockedError,
   InvalidOrderUpdateError,
@@ -6,6 +6,8 @@ import {
 import { UnknownOrderError } from "../errors/OrderErrors.ts";
 import { type OrderStatusName } from "../dtos/AdminOrderUpdateData.ts";
 
+import { changeOrderItems, type ItemChange } from "./AdminOrderItems.ts";
+import { recordAudit } from "./AuditRepository.ts";
 import { db } from "../db/index.ts";
 import { findOrderLines } from "./OrderLines.ts";
 import { cliente, imagenProducto, pedido, usuario } from "../db/schema.ts";
@@ -21,7 +23,9 @@ export type AdminOrderView = {
   customerEmail: string;
   paymentMethod: string;
   delivery: { canton: string; district: string; details: string };
+  balanceAdjustment: number;
   items: {
+    id: number;
     internalCode: string;
     name: string;
     image: string | null;
@@ -85,6 +89,7 @@ const buildViews = async (
           )?.url ?? null);
       const unitPrice = Number(line.precioUnitario);
       return {
+        id: line.id,
         internalCode: line.codigoInterno,
         name: line.nombreProducto,
         image,
@@ -104,6 +109,7 @@ const buildViews = async (
       customerName: client?.nombreCompleto ?? order.nombreUsuario,
       customerEmail: user?.correo ?? "",
       paymentMethod: order.metodoPago,
+      balanceAdjustment: Number(order.saldoAjuste),
       delivery: {
         canton: order.nombreCanton,
         district: order.nombreDistrito,
@@ -134,7 +140,12 @@ const AdminOrderViewRepository = {
   // delivered and cancelled orders are locked; the lock is checked under a row lock
   update: async (
     trackingNumber: string,
-    changes: { status: OrderStatusName; deliveryDate: string | null },
+    changes: {
+      status: OrderStatusName;
+      deliveryDate: string | null;
+      items: ItemChange[];
+    },
+    actor: string,
   ): Promise<void> => {
     await db.transaction(async (tx) => {
       const [order] = await tx
@@ -151,10 +162,39 @@ const AdminOrderViewRepository = {
           "Delivery date cannot be before the order date",
         );
 
+      if (
+        order.estado === "Enviado" &&
+        (changes.items.length ||
+          changes.status === "Pendiente" ||
+          changes.status === "En proceso")
+      )
+        throw new OrderLockedError(trackingNumber);
+
+      const adjustment = changes.items.length
+        ? await changeOrderItems(tx, trackingNumber, changes.items)
+        : { delta: 0, details: [] };
+      const data: Record<string, unknown> = {};
+      if (order.estado !== changes.status)
+        data.status = { before: order.estado, after: changes.status };
+      if (order.fechaEntrega !== changes.deliveryDate)
+        data.deliveryDate = {
+          before: order.fechaEntrega,
+          after: changes.deliveryDate,
+        };
+      if (adjustment.details.length) {
+        data.items = adjustment.details;
+        data.adjustment = adjustment.delta;
+      }
+      if (!Object.keys(data).length) return;
       await tx
         .update(pedido)
-        .set({ estado: changes.status, fechaEntrega: changes.deliveryDate })
+        .set({
+          estado: changes.status,
+          fechaEntrega: changes.deliveryDate,
+          saldoAjuste: sql`${pedido.saldoAjuste} + ${adjustment.delta.toFixed(2)}::numeric`,
+        })
         .where(eq(pedido.numeroGuia, trackingNumber));
+      await recordAudit(actor, "order.updated", trackingNumber, data, tx);
     });
   },
 

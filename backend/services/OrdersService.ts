@@ -40,12 +40,18 @@ const OrdersService = {
   updateAdminOrder: async (
     trackingNumber: string,
     data: AdminOrderUpdateData,
+    actor: string,
   ) => {
     data.assertValid();
-    await AdminOrderViewRepository.update(trackingNumber, {
-      status: data.status as OrderStatusName,
-      deliveryDate: data.deliveryDate ?? null,
-    });
+    await AdminOrderViewRepository.update(
+      trackingNumber,
+      {
+        status: data.status as OrderStatusName,
+        deliveryDate: data.deliveryDate ?? null,
+        items: data.items,
+      },
+      actor,
+    );
     return OrdersService.getAdminView(trackingNumber);
   },
 

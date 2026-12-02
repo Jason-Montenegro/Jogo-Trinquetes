@@ -1,5 +1,5 @@
 {
-  "id": "1c8f08be-74cd-411d-97b5-5741e030730a",
+  "id": "a63ba155-8468-43c4-847e-33f082224557",
   "prevId": "1c428925-54c8-4b42-a54f-a66bddc2d4e1",
   "version": "7",
   "dialect": "postgresql",
@@ -255,6 +255,89 @@
           ]
         }
       },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.auditoria": {
+      "name": "auditoria",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "auditoria_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "accion": {
+          "name": "accion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "referencia": {
+          "name": "referencia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "datos": {
+          "name": "datos",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "auditoria_referencia_idx": {
+          "name": "auditoria_referencia_idx",
+          "columns": [
+            {
+              "expression": "referencia",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -734,6 +817,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "unidades_reservadas": {
+          "name": "unidades_reservadas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "contra_pedido": {
           "name": "contra_pedido",
           "type": "boolean",
@@ -761,24 +850,6 @@
         "id_producto_eliminado": {
           "name": "id_producto_eliminado",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "costo_unitario": {
-          "name": "costo_unitario",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nombre_producto": {
-          "name": "nombre_producto",
-          "type": "varchar(150)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nombre_categoria": {
-          "name": "nombre_categoria",
-          "type": "varchar(50)",
           "primaryKey": false,
           "notNull": false
         }
@@ -884,14 +955,6 @@
         "rvw_precio_unitario": {
           "name": "rvw_precio_unitario",
           "value": "\"detalle_pedido\".\"precio_unitario\" >= 0"
-        },
-        "rvw_costo_unitario": {
-          "name": "rvw_costo_unitario",
-          "value": "\"detalle_pedido\".\"costo_unitario\" >= 0"
-        },
-        "rvw_detalle_pedido_nombre_producto": {
-          "name": "rvw_detalle_pedido_nombre_producto",
-          "value": "\"detalle_pedido\".\"nombre_producto\" <> ''"
         },
         "rvw_detalle_pedido_producto": {
           "name": "rvw_detalle_pedido_producto",
@@ -1047,6 +1110,13 @@
           "type": "varchar(50)",
           "primaryKey": true,
           "notNull": true
+        },
+        "saldo_ajuste": {
+          "name": "saldo_ajuste",
+          "type": "numeric(18, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
         },
         "nombre_usuario": {
           "name": "nombre_usuario",

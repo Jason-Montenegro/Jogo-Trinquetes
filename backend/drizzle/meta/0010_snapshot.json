@@ -1,6 +1,6 @@
 {
-  "id": "cdd37c01-67ee-4bf5-b546-0c19e539b8f7",
-  "prevId": "1c8f08be-74cd-411d-97b5-5741e030730a",
+  "id": "6442f00e-ea68-43b6-a0fb-3bacd9c27503",
+  "prevId": "a63ba155-8468-43c4-847e-33f082224557",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14,15 +14,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
+            "type": "always",
             "name": "actualizacion_stock_id_seq",
+            "schema": "public",
             "increment": "1",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
-            "startWith": "1",
             "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
+            "cycle": false
           }
         },
         "codigo_interno": {
@@ -87,9 +87,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "actualizacion_stock_producto_eliminado_idx": {
           "name": "actualizacion_stock_producto_eliminado_idx",
@@ -102,50 +102,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fk_actualizacion_stock_producto": {
           "name": "fk_actualizacion_stock_producto",
           "tableFrom": "actualizacion_stock",
+          "tableTo": "producto",
           "columnsFrom": [
             "codigo_interno"
           ],
-          "tableTo": "producto",
           "columnsTo": [
             "codigo_interno"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "cascade"
         },
         "fk_actualizacion_stock_producto_eliminado": {
           "name": "fk_actualizacion_stock_producto_eliminado",
           "tableFrom": "actualizacion_stock",
+          "tableTo": "producto_eliminado",
           "columnsFrom": [
             "id_producto_eliminado"
           ],
-          "tableTo": "producto_eliminado",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "restrict",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
         },
         "fk_actualizacion_stock_administrador": {
           "name": "fk_actualizacion_stock_administrador",
           "tableFrom": "actualizacion_stock",
+          "tableTo": "administrador",
           "columnsFrom": [
             "registrado_por"
           ],
-          "tableTo": "administrador",
           "columnsTo": [
             "nombre_usuario"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -183,15 +183,15 @@
         "fk_administrador_usuario": {
           "name": "fk_administrador_usuario",
           "tableFrom": "administrador",
+          "tableTo": "usuario",
           "columnsFrom": [
             "nombre_usuario"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "nombre_usuario"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -222,28 +222,28 @@
         "fk_aplica_a_promocion": {
           "name": "fk_aplica_a_promocion",
           "tableFrom": "aplica_a",
+          "tableTo": "promocion",
           "columnsFrom": [
             "id_promocion"
           ],
-          "tableTo": "promocion",
           "columnsTo": [
             "id_promocion"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         },
         "fk_aplica_a_producto": {
           "name": "fk_aplica_a_producto",
           "tableFrom": "aplica_a",
+          "tableTo": "producto",
           "columnsFrom": [
             "codigo_interno"
           ],
-          "tableTo": "producto",
           "columnsTo": [
             "codigo_interno"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -255,6 +255,89 @@
           ]
         }
       },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.auditoria": {
+      "name": "auditoria",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "auditoria_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "accion": {
+          "name": "accion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "referencia": {
+          "name": "referencia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "datos": {
+          "name": "datos",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "auditoria_referencia_idx": {
+          "name": "auditoria_referencia_idx",
+          "columns": [
+            {
+              "expression": "referencia",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -282,15 +365,15 @@
         "fk_canton_provincia": {
           "name": "fk_canton_provincia",
           "tableFrom": "canton",
+          "tableTo": "provincia",
           "columnsFrom": [
             "nombre_provincia"
           ],
-          "tableTo": "provincia",
           "columnsTo": [
             "nombre_provincia"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -320,15 +403,15 @@
         "fk_carrito_cliente": {
           "name": "fk_carrito_cliente",
           "tableFrom": "carrito",
+          "tableTo": "cliente",
           "columnsFrom": [
             "nombre_usuario"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "nombre_usuario"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -381,10 +464,10 @@
       "uniqueConstraints": {
         "categoria_abreviatura_key": {
           "name": "categoria_abreviatura_key",
+          "nullsNotDistinct": false,
           "columns": [
             "abreviatura"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -454,28 +537,28 @@
         "fk_clasifica_producto": {
           "name": "fk_clasifica_producto",
           "tableFrom": "clasifica",
+          "tableTo": "producto",
           "columnsFrom": [
             "codigo_interno"
           ],
-          "tableTo": "producto",
           "columnsTo": [
             "codigo_interno"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         },
         "fk_clasifica_categoria": {
           "name": "fk_clasifica_categoria",
           "tableFrom": "clasifica",
+          "tableTo": "categoria",
           "columnsFrom": [
             "nombre_categoria"
           ],
-          "tableTo": "categoria",
           "columnsTo": [
             "nombre_categoria"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -532,38 +615,38 @@
         "fk_cliente_usuario": {
           "name": "fk_cliente_usuario",
           "tableFrom": "cliente",
+          "tableTo": "usuario",
           "columnsFrom": [
             "nombre_usuario"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "nombre_usuario"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         },
         "fk_cliente_categoria": {
           "name": "fk_cliente_categoria",
           "tableFrom": "cliente",
+          "tableTo": "categoria_cliente",
           "columnsFrom": [
             "nombre_categoria_cliente"
           ],
-          "tableTo": "categoria_cliente",
           "columnsTo": [
             "nombre_categoria_cliente"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "cliente_identificacion_key": {
           "name": "cliente_identificacion_key",
+          "nullsNotDistinct": false,
           "columns": [
             "identificacion"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -605,15 +688,15 @@
         "fk_condicion_promocion": {
           "name": "fk_condicion_promocion",
           "tableFrom": "condicion_promocion",
+          "tableTo": "promocion",
           "columnsFrom": [
             "id_promocion"
           ],
-          "tableTo": "promocion",
           "columnsTo": [
             "id_promocion"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -663,28 +746,28 @@
         "fk_detalle_carrito_carrito": {
           "name": "fk_detalle_carrito_carrito",
           "tableFrom": "detalle_carrito",
+          "tableTo": "carrito",
           "columnsFrom": [
             "nombre_usuario"
           ],
-          "tableTo": "carrito",
           "columnsTo": [
             "nombre_usuario"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         },
         "fk_detalle_carrito_producto": {
           "name": "fk_detalle_carrito_producto",
           "tableFrom": "detalle_carrito",
+          "tableTo": "producto",
           "columnsFrom": [
             "codigo_interno"
           ],
-          "tableTo": "producto",
           "columnsTo": [
             "codigo_interno"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -734,6 +817,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "unidades_reservadas": {
+          "name": "unidades_reservadas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "contra_pedido": {
           "name": "contra_pedido",
           "type": "boolean",
@@ -747,15 +836,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
+            "type": "always",
             "name": "detalle_pedido_id_seq",
+            "schema": "public",
             "increment": "1",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
-            "startWith": "1",
             "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
+            "cycle": false
           }
         },
         "id_producto_eliminado": {
@@ -795,9 +884,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "detalle_pedido_producto_eliminado_idx": {
           "name": "detalle_pedido_producto_eliminado_idx",
@@ -810,69 +899,69 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fk_detalle_pedido_pedido": {
           "name": "fk_detalle_pedido_pedido",
           "tableFrom": "detalle_pedido",
+          "tableTo": "pedido",
           "columnsFrom": [
             "numero_guia"
           ],
-          "tableTo": "pedido",
           "columnsTo": [
             "numero_guia"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         },
         "fk_detalle_pedido_producto": {
           "name": "fk_detalle_pedido_producto",
           "tableFrom": "detalle_pedido",
+          "tableTo": "producto",
           "columnsFrom": [
             "codigo_interno"
           ],
-          "tableTo": "producto",
           "columnsTo": [
             "codigo_interno"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "cascade"
         },
         "fk_detalle_pedido_producto_eliminado": {
           "name": "fk_detalle_pedido_producto_eliminado",
           "tableFrom": "detalle_pedido",
+          "tableTo": "producto_eliminado",
           "columnsFrom": [
             "id_producto_eliminado"
           ],
-          "tableTo": "producto_eliminado",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "restrict",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "detalle_pedido_producto_unq": {
           "name": "detalle_pedido_producto_unq",
+          "nullsNotDistinct": false,
           "columns": [
             "numero_guia",
             "codigo_interno"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "detalle_pedido_producto_eliminado_unq": {
           "name": "detalle_pedido_producto_eliminado_unq",
+          "nullsNotDistinct": false,
           "columns": [
             "numero_guia",
             "id_producto_eliminado"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -922,15 +1011,15 @@
         "fk_distrito_canton": {
           "name": "fk_distrito_canton",
           "tableFrom": "distrito",
+          "tableTo": "canton",
           "columnsFrom": [
             "nombre_canton"
           ],
-          "tableTo": "canton",
           "columnsTo": [
             "nombre_canton"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -994,25 +1083,25 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"imagen_producto\".\"es_principal\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "fk_imagen_producto": {
           "name": "fk_imagen_producto",
           "tableFrom": "imagen_producto",
+          "tableTo": "producto",
           "columnsFrom": [
             "codigo_interno"
           ],
-          "tableTo": "producto",
           "columnsTo": [
             "codigo_interno"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1047,6 +1136,13 @@
           "type": "varchar(50)",
           "primaryKey": true,
           "notNull": true
+        },
+        "saldo_ajuste": {
+          "name": "saldo_ajuste",
+          "type": "numeric(18, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
         },
         "nombre_usuario": {
           "name": "nombre_usuario",
@@ -1104,30 +1200,30 @@
         "fk_pedido_cliente": {
           "name": "fk_pedido_cliente",
           "tableFrom": "pedido",
+          "tableTo": "cliente",
           "columnsFrom": [
             "nombre_usuario"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "nombre_usuario"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         },
         "fk_pedido_distrito": {
           "name": "fk_pedido_distrito",
           "tableFrom": "pedido",
+          "tableTo": "distrito",
           "columnsFrom": [
             "nombre_canton",
             "nombre_distrito"
           ],
-          "tableTo": "distrito",
           "columnsTo": [
             "nombre_canton",
             "nombre_distrito"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1294,15 +1390,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
+            "type": "always",
             "name": "producto_eliminado_id_seq",
+            "schema": "public",
             "increment": "1",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
-            "startWith": "1",
             "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
+            "cycle": false
           }
         },
         "codigo_interno": {
@@ -1421,15 +1517,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
+            "type": "always",
             "name": "promocion_id_promocion_seq",
+            "schema": "public",
             "increment": "1",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
-            "startWith": "1",
             "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
+            "cycle": false
           }
         },
         "codigo_promocional": {
@@ -1474,25 +1570,25 @@
         "fk_promocion_categoria_cliente": {
           "name": "fk_promocion_categoria_cliente",
           "tableFrom": "promocion",
+          "tableTo": "categoria_cliente",
           "columnsFrom": [
             "nombre_categoria_cliente_elegible"
           ],
-          "tableTo": "categoria_cliente",
           "columnsTo": [
             "nombre_categoria_cliente"
           ],
-          "onUpdate": "cascade",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "promocion_codigo_promocional_key": {
           "name": "promocion_codigo_promocional_key",
+          "nullsNotDistinct": false,
           "columns": [
             "codigo_promocional"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1569,10 +1665,10 @@
       "uniqueConstraints": {
         "usuario_correo_key": {
           "name": "usuario_correo_key",
+          "nullsNotDistinct": false,
           "columns": [
             "correo"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1595,10 +1691,10 @@
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

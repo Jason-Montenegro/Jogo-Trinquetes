@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import AdminOrderHistory from "~/components/admin/orders/AdminOrderHistory.vue";
 import { isOrderLocked } from "~/data/adminOrders";
 import { fromApiAdminOrder, type ApiAdminOrder } from "~/utils/apiAdminOrders";
 
@@ -21,6 +22,11 @@ const { data: apiOrder } = await useAsyncData(
 const order = computed(() =>
   apiOrder.value ? fromApiAdminOrder(apiOrder.value) : undefined,
 );
+const productNames = computed(() =>
+  Object.fromEntries(
+    (apiOrder.value?.items ?? []).map((item) => [item.internalCode, item.name]),
+  ),
+);
 </script>
 
 <template>
@@ -37,19 +43,19 @@ const order = computed(() =>
         Volver a pedidos
       </NuxtLink>
     </template>
+    <template #history>
+      <AdminOrderHistory
+        :tracking-number="number"
+        :product-names="productNames"
+      />
+    </template>
   </AdminOrdersDetail>
   <p v-else class="order-not-found">No encontramos este pedido.</p>
 </template>
 
 <style scoped>
 .order-not-found {
-  padding: 36px 40px;
+  padding: clamp(18px, 3vw, 40px);
   color: var(--jogo-muted);
-}
-
-@media (max-width: 768px) {
-  .order-not-found {
-    padding: 28px 18px;
-  }
 }
 </style>

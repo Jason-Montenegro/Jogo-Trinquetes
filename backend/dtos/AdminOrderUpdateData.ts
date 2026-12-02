@@ -1,5 +1,9 @@
 import Dto from "./Dto.ts";
-import { InvalidOrderUpdateError } from "../errors/OrderErrors.ts";
+import type { ItemChange } from "../repositories/AdminOrderItems.ts";
+import {
+  OrderItemsError,
+  InvalidOrderUpdateError,
+} from "../errors/OrderErrors.ts";
 
 export const ORDER_STATUSES = [
   "Pendiente",
@@ -15,10 +19,38 @@ export default class AdminOrderUpdateData extends Dto {
   public readonly status: OrderStatusName | undefined;
   public readonly deliveryDate: string | null | undefined;
 
-  constructor(body: { status?: unknown; deliveryDate?: unknown }) {
+  public readonly items: ItemChange[];
+
+  constructor(body: {
+    status?: unknown;
+    deliveryDate?: unknown;
+    items?: unknown;
+  }) {
     super();
     this.status = this.validateStatus(body.status);
     this.deliveryDate = this.validateDeliveryDate(body.deliveryDate);
+    this.items = this.validateItems(body.items);
+  }
+
+  private validateItems(items: unknown): ItemChange[] {
+    if (items === undefined) return [];
+    if (!Array.isArray(items) || items.length > 500)
+      throw new OrderItemsError("Invalid list of order items");
+    return items.map((item): ItemChange => {
+      const quantity = item?.quantity;
+      if (!Number.isInteger(quantity) || quantity < 0 || quantity > 2147483647)
+        throw new OrderItemsError("Invalid quantity");
+      if (Number.isInteger(item?.id) && item.id > 0)
+        return { id: item.id, quantity };
+      if (
+        typeof item?.internalCode === "string" &&
+        item.internalCode.trim() &&
+        item.internalCode.length <= 50 &&
+        quantity > 0
+      )
+        return { internalCode: item.internalCode.trim(), quantity };
+      throw new OrderItemsError("Invalid product or order line");
+    });
   }
 
   private validateStatus(status: unknown): OrderStatusName | undefined {
