@@ -1167,3 +1167,55 @@ test("codes of deleted products are never generated again", async () => {
   assert.equal(created.status, 201);
   assert.equal(created.body.internalCode, "GAM-003");
 });
+
+test("margin report compares sales without IVA against the family margin", async () => {
+  await sql`UPDATE categoria SET margen_ganancia = 30.75 WHERE nombre_categoria = 'Games'`;
+  const report = await request<{
+    families: {
+      family: string;
+      sale: number;
+      cost: number;
+      profit: number;
+      margin: number;
+      configured: number;
+    }[];
+    products: {
+      code: string;
+      family: string;
+      sale: number;
+      margin: number;
+      configured: number;
+    }[];
+    total: { sale: number; cost: number; profit: number; margin: number };
+  }>("/admin/reports/margin?from=2026-11-01&to=2026-11-30");
+  assert.equal(report.status, 200);
+  // two non-cancelled lines of 2 units: 31.25 with IVA is 27.65, cost 20.50 + 10.25 % is 22.60
+  assert.deepEqual(report.body.families, [
+    {
+      family: "Games",
+      sale: 110.6,
+      cost: 90.4,
+      profit: 20.2,
+      margin: (20.2 / 90.4) * 100,
+      configured: 30.75,
+    },
+  ]);
+  assert.equal(report.body.products.length, 1);
+  assert.equal(report.body.products[0]!.code, "ORDERED-001");
+  assert.equal(report.body.products[0]!.configured, 30.75);
+  assert.equal(report.body.total.sale, 110.6);
+
+  const empty = await request<{ families: unknown[]; total: { margin: null } }>(
+    "/admin/reports/margin?from=2025-01-01&to=2025-01-31",
+  );
+  assert.deepEqual(empty.body.families, []);
+  assert.equal(empty.body.total.margin, null);
+  assert.equal(
+    (await request("/admin/reports/margin?from=bad&to=2026-11-30")).status,
+    400,
+  );
+  assert.equal(
+    (await request("/admin/reports/margin", "GET", clientCookie)).status,
+    403,
+  );
+});

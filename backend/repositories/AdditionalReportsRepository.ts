@@ -1,6 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { categoria, clasifica, cliente, producto } from "../db/schema.ts";
+import { TAX_RATE } from "../models/Product.ts";
 
 export async function clientFamilyMatrix(from: string, to: string) {
   return db.transaction(
@@ -118,4 +119,91 @@ export async function inventoryValue() {
     })),
     total: totalCents / 100,
   };
+}
+
+type MarginTotals = { sale: number; cost: number };
+
+// Profit margin over cost, the same base as the percentage configured in a family.
+function withMargin<T extends MarginTotals>(row: T, configured: number | null) {
+  const profit = row.sale - row.cost;
+  return {
+    ...row,
+    sale: row.sale / 100,
+    cost: row.cost / 100,
+    profit: profit / 100,
+    margin: row.cost > 0 ? (profit / row.cost) * 100 : null,
+    configured,
+  };
+}
+
+// Sale is the price stored in each order line without IVA. Cost is the current
+// product cost with import, or the archived one for deleted products.
+export async function marginByFamily(from: string, to: string) {
+  return db.transaction(
+    async (tx) => {
+      const categories = await tx
+        .select({
+          name: categoria.nombreCategoria,
+          margin: categoria.margenGanancia,
+        })
+        .from(categoria);
+      const lines = await tx.execute<{
+        code: string;
+        name: string;
+        family: string;
+        sale: string;
+        cost: string;
+      }>(sql`
+      SELECT coalesce(pr.codigo_interno, pe.codigo_interno) AS code,
+             coalesce(pr.nombre, pe.nombre) AS name,
+             coalesce(c.nombre_categoria, pe.categorias ->> 0, 'Sin familia') AS family,
+             sum(d.cantidad * round(d.precio_unitario / (1 + ${TAX_RATE}::numeric / 100), 2) * 100)::text AS sale,
+             sum(d.cantidad * round(
+               coalesce(pr.costo_item, pe.costo_item)
+               * (1 + coalesce(pr.costo_importacion, pe.costo_importacion, 0) / 100), 2) * 100)::text AS cost
+      FROM pedido p
+      JOIN detalle_pedido d USING (numero_guia)
+      LEFT JOIN producto pr ON pr.codigo_interno = d.codigo_interno
+      LEFT JOIN producto_eliminado pe ON pe.id = d.id_producto_eliminado
+      LEFT JOIN LATERAL (
+        SELECT min(nombre_categoria) AS nombre_categoria
+        FROM clasifica WHERE codigo_interno = d.codigo_interno
+      ) c ON true
+      WHERE p.estado <> 'Cancelado' AND p.fecha_solicitud BETWEEN ${from}::date AND ${to}::date
+      GROUP BY 1, 2, 3
+    `);
+      const configured = new Map(
+        categories.map((row) => [row.name, Number(row.margin)]),
+      );
+      const families = new Map<string, MarginTotals>();
+      const total: MarginTotals = { sale: 0, cost: 0 };
+      const products = lines.map((line) => {
+        const sale = Math.round(Number(line.sale));
+        const cost = Math.round(Number(line.cost));
+        const family = families.get(line.family) ?? { sale: 0, cost: 0 };
+        family.sale += sale;
+        family.cost += cost;
+        families.set(line.family, family);
+        total.sale += sale;
+        total.cost += cost;
+        return withMargin(
+          { code: line.code, name: line.name, family: line.family, sale, cost },
+          configured.get(line.family) ?? null,
+        );
+      });
+      return {
+        families: Array.from(families, ([family, totals]) =>
+          withMargin({ family, ...totals }, configured.get(family) ?? null),
+        ).sort((left, right) => right.sale - left.sale),
+        products: products.sort(
+          (left, right) =>
+            left.family.localeCompare(right.family) ||
+            right.sale - left.sale ||
+            left.name.localeCompare(right.name),
+        ),
+        total: withMargin(total, null),
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 }

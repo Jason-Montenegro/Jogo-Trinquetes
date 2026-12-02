@@ -1,6 +1,7 @@
 import {
   getClientFamilyMatrix,
   getInventoryValue,
+  getMarginByFamily,
 } from "../controllers/AdditionalReportsController.ts";
 import {
   getClientCredit,
@@ -79,6 +80,7 @@ AdminRouter.get("/reports/sales-by-period", getSalesByPeriod);
 
 AdminRouter.get("/reports/client-family", getClientFamilyMatrix);
 AdminRouter.get("/reports/inventory-value", getInventoryValue);
+AdminRouter.get("/reports/margin", getMarginByFamily);
 // the order log: every save of an order by an administrator, newest first
 // GET /reports/order-log?from&to&trackingNumber&admin&page&pageSize (all optional)
 // Returns 200: { items: [{ modificationId, date, trackingNumber, admin: { username, email },
