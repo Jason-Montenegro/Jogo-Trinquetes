@@ -13,6 +13,13 @@ export function useAuthActions() {
 
   const getAccount = () => api<ApiAccountResponse>("/auth/account");
 
+  // currentPassword is only needed when the email changes
+  const updateAccount = async (body: {
+    email: string;
+    phoneNumber: string;
+    currentPassword?: string;
+  }) => api<ApiAccountResponse>("/auth/account", { method: "PATCH", body });
+
   const signup = async (
     username: string,
     password: string,
@@ -38,6 +45,7 @@ export function useAuthActions() {
     logout,
     getSession,
     getAccount,
+    updateAccount,
     signup,
   };
 }

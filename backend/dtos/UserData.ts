@@ -1,4 +1,5 @@
 import Dto from "./Dto.ts";
+import type AppError from "../errors/AppError.ts";
 import { isCommonPassword } from "./commonPasswords.ts";
 
 import {
@@ -57,23 +58,8 @@ export default class UserData extends Dto {
     return true;
   }
 
-  static #MAX_EMAIL_LENGTH = 254;
-  static #EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   private validateEmail(email: unknown): boolean {
-    const fail = (message: string) => {
-      this.validationErrors.push(new InvalidEmailError(message));
-      return false;
-    };
-    if (typeof email !== "string") return fail("Email must be a string");
-    const normalized = email.normalize("NFKC").trim().toLowerCase();
-    if (normalized === "") return fail("Email is required");
-    if (normalized.length > UserData.#MAX_EMAIL_LENGTH)
-      return fail(
-        `Email must not exceed ${UserData.#MAX_EMAIL_LENGTH} characters`,
-      );
-    if (!UserData.#EMAIL_PATTERN.test(normalized))
-      return fail("Email must be a valid email address");
-    return true;
+    return parseEmail(email, this.validationErrors) !== null;
   }
 
   static #MIN_PASSWORD_LENGTH = 8;
@@ -100,4 +86,23 @@ export default class UserData extends Dto {
 
     return true;
   }
+}
+
+const MAX_EMAIL_LENGTH = 254;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// the normalized email, or null after pushing the error, shared with AccountUpdateData
+export function parseEmail(email: unknown, errors: AppError[]): string | null {
+  const fail = (message: string) => {
+    errors.push(new InvalidEmailError(message));
+    return null;
+  };
+  if (typeof email !== "string") return fail("Email must be a string");
+  const normalized = email.normalize("NFKC").trim().toLowerCase();
+  if (normalized === "") return fail("Email is required");
+  if (normalized.length > MAX_EMAIL_LENGTH)
+    return fail(`Email must not exceed ${MAX_EMAIL_LENGTH} characters`);
+  if (!EMAIL_PATTERN.test(normalized))
+    return fail("Email must be a valid email address");
+  return normalized;
 }

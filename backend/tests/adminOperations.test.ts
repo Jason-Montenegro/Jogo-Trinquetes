@@ -65,6 +65,7 @@ before(async () => {
   const { default: OrdersRouter } = await import("../routes/orders.route.ts");
   const { default: ProductsRouter } =
     await import("../routes/products.route.ts");
+  const { default: AuthRouter } = await import("../routes/auth.route.ts");
   const { errorHandler, notFoundHandler } =
     await import("../errors/handleError.ts");
   const { default: SessionToken } = await import("../models/SessionToken.ts");
@@ -75,6 +76,7 @@ before(async () => {
   app.use("/api/v1/admin", AdminRouter);
   app.use("/api/v1/orders", OrdersRouter);
   app.use("/api/v1/products", ProductsRouter);
+  app.use("/api/v1/auth", AuthRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
   listener = await new Promise<Server>((resolve) => {
@@ -791,4 +793,88 @@ test("margin report compares sales without IVA against the family margin", async
     (await request("/admin/reports/margin", "GET", clientCookie)).status,
     403,
   );
+});
+
+test("a client changes its phone, and its email only with the current password", async () => {
+  const { default: Password } = await import("../models/Password.ts");
+  await sql`UPDATE usuario SET contrasena = ${await Password.hash("Jogo-Trinquetes-26")} WHERE nombre_usuario = 'testclient'`;
+  await sql`UPDATE cliente SET telefono = '88887777' WHERE nombre_usuario = 'testclient'`;
+  type Account = { account: { email: string; phoneNumber: string } };
+  const update = (body: unknown, cookie = clientCookie) =>
+    request<Account & { error: { code: string; errors?: { code: string }[] } }>(
+      "/auth/account",
+      "PATCH",
+      cookie,
+      body,
+    );
+
+  // the phone alone needs no password, and is normalized like on signup
+  const phone = await update({
+    email: "client@example.invalid",
+    phoneNumber: "6012-3456",
+  });
+  assert.equal(phone.status, 200);
+  assert.equal(phone.body.account.phoneNumber, "60123456");
+
+  const invalid = await update({ email: "no-at-sign", phoneNumber: "1234" });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(invalid.body.error.errors?.map((e) => e.code).sort(), [
+    "INVALID_EMAIL",
+    "INVALID_PHONE_NUMBER",
+  ]);
+
+  const noPassword = await update({
+    email: "new@example.invalid",
+    phoneNumber: "60123456",
+  });
+  assert.equal(noPassword.status, 400);
+  assert.deepEqual(
+    noPassword.body.error.errors?.map((e) => e.code),
+    ["INVALID_CURRENT_PASSWORD"],
+  );
+
+  const wrong = await update({
+    email: "new@example.invalid",
+    phoneNumber: "60123456",
+    currentPassword: "wrong-password",
+  });
+  assert.equal(wrong.status, 403);
+  assert.equal(wrong.body.error.code, "WRONG_CURRENT_PASSWORD");
+
+  const taken = await update({
+    email: "ADMIN@example.invalid",
+    phoneNumber: "60123456",
+    currentPassword: "Jogo-Trinquetes-26",
+  });
+  assert.equal(taken.status, 409);
+  assert.equal(taken.body.error.code, "EMAIL_ALREADY_IN_USE");
+
+  const email = await update({
+    email: " New@Example.invalid ",
+    phoneNumber: "60123456",
+    currentPassword: "Jogo-Trinquetes-26",
+  });
+  assert.equal(email.status, 200);
+  assert.equal(email.body.account.email, "new@example.invalid");
+  const [row] =
+    await sql`SELECT u.correo, c.telefono FROM usuario u JOIN cliente c USING (nombre_usuario) WHERE nombre_usuario = 'testclient'`;
+  assert.deepEqual(
+    { ...row },
+    { correo: "new@example.invalid", telefono: "60123456" },
+  );
+  // the session survives the change and the audit keeps only the field names
+  assert.equal(
+    (await request<Account>("/auth/account", "GET", clientCookie)).body.account
+      .email,
+    "new@example.invalid",
+  );
+  const audit =
+    await sql`SELECT datos FROM auditoria WHERE accion = 'account.updated' ORDER BY id`;
+  assert.deepEqual(
+    audit.map((entry) => entry.datos),
+    [{ changed: ["phoneNumber"] }, { changed: ["email"] }],
+  );
+
+  assert.equal((await update({}, "")).status, 401);
+  assert.equal((await update({}, adminCookie)).body.error.code, "NOT_CLIENT");
 });

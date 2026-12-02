@@ -91,6 +91,8 @@ const CODE_MESSAGES: Record<string, string> = {
     "Ya existe una cuenta con ese usuario, correo o identificación.",
   DUPLICATE_RECORD:
     "Ya existe una cuenta con ese usuario, correo o identificación.",
+  EMAIL_ALREADY_IN_USE: "Ya existe otra cuenta con ese correo electrónico.",
+  WRONG_CURRENT_PASSWORD: "La contraseña actual es incorrecta.",
 };
 const FALLBACK_MESSAGE = "No se pudo completar la solicitud. Intenta de nuevo.";
 
@@ -107,5 +109,74 @@ export function authErrorFrom(error: unknown): {
   return {
     message: (code && CODE_MESSAGES[code]) || FALLBACK_MESSAGE,
     fields,
+  };
+}
+
+// "Mi cuenta": the client changes its email and phone; a new email needs the current password
+export type AccountForm = {
+  email: string;
+  phoneNumber: string;
+  currentPassword: string;
+};
+
+const ACCOUNT_MESSAGES: Record<keyof AccountForm, string> = {
+  email: FIELD_MESSAGES.email,
+  phoneNumber: FIELD_MESSAGES.phoneNumber,
+  currentPassword: "Ingresa tu contraseña actual para cambiar el correo.",
+};
+
+const ACCOUNT_FIELD_BY_CODE: Record<string, keyof AccountForm> = {
+  INVALID_EMAIL: "email",
+  INVALID_PHONE_NUMBER: "phoneNumber",
+  INVALID_CURRENT_PASSWORD: "currentPassword",
+  WRONG_CURRENT_PASSWORD: "currentPassword",
+  EMAIL_ALREADY_IN_USE: "email",
+};
+
+const accountFieldErrors = (fields: (keyof AccountForm)[]) =>
+  Object.fromEntries(
+    fields.map((field) => [field, ACCOUNT_MESSAGES[field]]),
+  ) as FieldErrors<AccountForm>;
+
+// spaces and dashes are allowed in the phone, like on the backend
+export const normalizePhoneNumber = (phone: string) =>
+  phone.trim().replace(/[\s-]/g, "");
+
+export function validateAccountForm(
+  form: AccountForm,
+  emailChanged: boolean,
+): FieldErrors<AccountForm> {
+  const email = form.email.trim();
+  const invalid: Record<keyof AccountForm, boolean> = {
+    email: email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email),
+    phoneNumber: !PHONE_NUMBER_PATTERN.test(
+      normalizePhoneNumber(form.phoneNumber),
+    ),
+    currentPassword: emailChanged && form.currentPassword === "",
+  };
+  return accountFieldErrors(
+    (Object.keys(invalid) as (keyof AccountForm)[]).filter((f) => invalid[f]),
+  );
+}
+
+export function accountErrorFrom(error: unknown): {
+  message: string;
+  fields: FieldErrors<AccountForm>;
+} {
+  const data = (error as { data?: ApiAuthError } | undefined)?.data;
+  const code = data?.error?.code;
+  const codes = [code, ...(data?.error?.errors ?? []).map((e) => e.code)];
+  const fields = codes
+    .map((c) => (c ? ACCOUNT_FIELD_BY_CODE[c] : undefined))
+    .filter((field) => field !== undefined);
+  const fieldErrors = accountFieldErrors(fields);
+  // these two have a more precise message than the generic one of the field
+  if (code === "WRONG_CURRENT_PASSWORD")
+    fieldErrors.currentPassword = CODE_MESSAGES.WRONG_CURRENT_PASSWORD;
+  if (code === "EMAIL_ALREADY_IN_USE")
+    fieldErrors.email = CODE_MESSAGES.EMAIL_ALREADY_IN_USE;
+  return {
+    message: (code && CODE_MESSAGES[code]) || FALLBACK_MESSAGE,
+    fields: fieldErrors,
   };
 }

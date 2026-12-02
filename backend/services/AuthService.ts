@@ -6,7 +6,11 @@ import { type User } from "../models/User.ts";
 import UserData from "../dtos/UserData.ts";
 import LoginData from "../dtos/LoginData.ts";
 import ClientData from "../dtos/ClientData.ts";
+import AccountUpdateData from "../dtos/AccountUpdateData.ts";
 import {
+  EmailAlreadyInUseError,
+  InvalidCurrentPasswordError,
+  WrongCurrentPasswordError,
   InvalidCredentialsError,
   NotAuthenticatedError,
   NotClientError,
@@ -55,6 +59,46 @@ const AuthService = {
     if (!client) throw new NotClientError();
 
     return client;
+  },
+
+  // the client changes its own email and phone; a new email needs the current
+  // password because it is also a login. Returns the changed fields.
+  updateAccount: async (
+    token: string | undefined,
+    data: AccountUpdateData,
+  ): Promise<{ account: Client; changed: string[] }> => {
+    const account = await AuthService.getAccount(token);
+    // an invalid email is empty here and already reported, so it asks for no password
+    const emailChanged =
+      data.email !== "" && data.email !== account.email.toLowerCase();
+    if (emailChanged && data.currentPassword === "")
+      data.validationErrors.push(
+        new InvalidCurrentPasswordError("Required to change the email"),
+      );
+    data.assertValid();
+
+    if (emailChanged) {
+      const user = await UserRepository.findByUsername(account.username);
+      if (!user) throw new NotAuthenticatedError();
+      if (!(await Password.verify(data.currentPassword, user.password)))
+        throw new WrongCurrentPasswordError();
+      if (await UserRepository.emailTakenByOther(data.email, account.username))
+        throw new EmailAlreadyInUseError();
+    }
+
+    const changed = [
+      ...(emailChanged ? ["email"] : []),
+      ...(data.phoneNumber !== account.phoneNumber ? ["phoneNumber"] : []),
+    ];
+    if (changed.length)
+      await UserRepository.updateContact(account.username, {
+        email: data.email,
+        phoneNumber: data.phoneNumber,
+      });
+    return {
+      account: { ...account, email: data.email, phoneNumber: data.phoneNumber },
+      changed,
+    };
   },
 
   logout: (token: string | undefined): void => {
