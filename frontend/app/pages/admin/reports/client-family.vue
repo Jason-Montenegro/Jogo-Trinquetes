@@ -119,12 +119,7 @@ async function applyDates() {
     <template v-else-if="data">
       <AdminReportsExport
         filename="ventas-cliente-familia.csv"
-        :headers="[
-          'Usuario',
-          'Cliente',
-          ...data.families,
-          'Total (CRC)',
-        ]"
+        :headers="['Usuario', 'Cliente', ...data.families, 'Total (CRC)']"
         :rows="exportRows"
       />
       <div class="report-view__metrics">
