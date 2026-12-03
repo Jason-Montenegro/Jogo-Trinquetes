@@ -9,12 +9,29 @@ import { toPublicProductView } from "../models/Product.ts";
 import { EmptyCartError } from "../errors/CheckoutErrors.ts";
 import { ProductUnavailableError } from "../errors/CartErrors.ts";
 import { UnknownOrderError } from "../errors/OrderErrors.ts";
+import UserRepository from "../repositories/UserRepository.ts";
+import {
+  FREQUENT_CLIENT_ORDERS,
+  discountPercentageFor,
+} from "../models/ClientDiscount.ts";
 
 const roundCents = (value: number) =>
   Math.round((value + Number.EPSILON) * 100) / 100;
 
 const CheckoutService = {
   getLocations: async () => LocationRepository.findAll(),
+
+  // the discount the next order gets, shown before the client pays; the order
+  // itself reads the category again when it is placed
+  getDiscount: async (username: string) => {
+    const client = await UserRepository.findClientByUsername(username);
+    const categoryName = client?.categoryName ?? "regular";
+    return {
+      categoryName,
+      discountPercentage: discountPercentageFor(categoryName),
+      frequentClientOrders: FREQUENT_CLIENT_ORDERS,
+    };
+  },
 
   // the order uses the items the cart shows; prices, costs and stock are read
   // again under lock when the order is written
@@ -75,8 +92,10 @@ const CheckoutService = {
           image: line.archived?.image ?? view?.primaryImage?.url ?? null,
           productDeleted: line.archived !== null,
           quantity: line.quantity,
-          unitPrice: line.unitPrice,
+          unitPrice: line.unitPrice, // after the discount
+          listUnitPrice: roundCents(line.unitPrice + line.unitDiscount),
           subtotal: roundCents(line.unitPrice * line.quantity),
+          discount: roundCents(line.unitDiscount * line.quantity),
           backorder: line.backorder,
         };
       }),
@@ -85,6 +104,9 @@ const CheckoutService = {
     const total = roundCents(
       items.reduce((sum, item) => sum + item.subtotal, 0),
     );
+    const discount = roundCents(
+      items.reduce((sum, item) => sum + item.discount, 0),
+    );
     return {
       trackingNumber: stored.trackingNumber,
       status: stored.status,
@@ -92,6 +114,9 @@ const CheckoutService = {
       paymentMethod: stored.paymentMethod,
       delivery: stored.delivery,
       items,
+      subtotal: roundCents(total + discount), // before the discount
+      discountPercentage: stored.discountPercentage,
+      discount,
       total,
       taxIncluded: roundCents((total * 13) / 113), // IVA 13 % is included in the price
     };

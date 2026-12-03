@@ -9,6 +9,7 @@ import {
   getOrderHistory,
   getOrderLog,
 } from "../controllers/OrderLogController.ts";
+import { getClient, getClients } from "../controllers/ClientsController.ts";
 import express from "express";
 import { Router } from "express";
 
@@ -122,5 +123,14 @@ AdminRouter.get("/orders/:trackingNumber/history", getOrderHistory);
 //   reason, amount, balance, registeredBy }] }; credit and amounts are USD, positive in
 //   the client's favour. Errors: 404 UNKNOWN_CLIENT
 AdminRouter.get("/clients/:username/credit", getClientCredit);
+// every client, by name
+// Returns 200: [{ username, name, email, phoneNumber, category, orders }]
+//   category "regular" | "frecuente"; orders counts every order, cancelled ones included
+AdminRouter.get("/clients", getClients);
+// one client and their orders, newest first
+// Returns 200: { client: { username, name, email, phoneNumber, category, orders },
+//   orders: AdminOrderView[] } (the same orders GET /orders/view returns)
+// Errors: 404 UNKNOWN_CLIENT
+AdminRouter.get("/clients/:username", getClient);
 
 export default AdminRouter;

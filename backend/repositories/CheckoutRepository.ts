@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, like } from "drizzle-orm";
+import { and, count, desc, eq, inArray, like, ne } from "drizzle-orm";
 
 import { recordAudit } from "./AuditRepository.ts";
 import { db } from "../db/index.ts";
@@ -6,6 +6,7 @@ import { findOrderLines, type ArchivedLineProduct } from "./OrderLines.ts";
 import {
   categoria,
   clasifica,
+  cliente,
   detallePedido,
   detalleCarrito,
   distrito,
@@ -13,6 +14,13 @@ import {
   producto,
 } from "../db/schema.ts";
 import { calculateProductPrice } from "../models/Product.ts";
+import {
+  FREQUENT_CLIENT,
+  FREQUENT_CLIENT_ORDERS,
+  REGULAR_CLIENT,
+  applyDiscount,
+  discountPercentageFor,
+} from "../models/ClientDiscount.ts";
 import {
   InsufficientStockError,
   ProductUnavailableError,
@@ -57,12 +65,14 @@ export type StoredOrder = {
   orderDate: string;
   paymentMethod: string;
   delivery: DeliveryAddress;
+  discountPercentage: number; // 0 when the client had no discount
   lines: {
     internalCode: string;
     name: string; // the product name when it was sold
     archived: ArchivedLineProduct | null; // the product was deleted after the order
     quantity: number;
-    unitPrice: number;
+    unitPrice: number; // what the client paid, after the discount
+    unitDiscount: number; // the list price was unitPrice + unitDiscount
     backorder: boolean;
   }[];
 };
@@ -79,13 +89,23 @@ const nextTrackingNumber = (existing: string[], year: number): string => {
 
 const CheckoutRepository = {
   // Runs in one transaction: stock is locked and re-checked, the order and its lines are
-  // written, and the bought products leave the cart. Returns the tracking number.
+  // written, and the bought products leave the cart. A frequent client gets its
+  // discount on every line, and a regular client becomes frequent with this order
+  // when it reaches FREQUENT_CLIENT_ORDERS purchases. Returns the tracking number.
   createOrder: async (
     username: string,
     address: DeliveryAddress,
     lines: OrderLine[],
   ): Promise<string> => {
     return db.transaction(async (tx) => {
+      // the client row is locked so two checkouts at once count each other's order
+      const [client] = await tx
+        .select({ category: cliente.nombreCategoriaCliente })
+        .from(cliente)
+        .where(eq(cliente.nombreUsuario, username))
+        .for("update");
+      const discountPercentage = discountPercentageFor(client?.category ?? "");
+
       const sorted = [...lines].sort((a, b) =>
         a.internalCode.localeCompare(b.internalCode),
       );
@@ -135,11 +155,13 @@ const CheckoutRepository = {
           Number(product.costoImportacion ?? 0),
           Number(product.margenGanancia),
         );
+        const sale = applyDiscount(pricing.price, discountPercentage);
         detailRows.push({
           numeroGuia: "",
           codigoInterno: line.internalCode,
           cantidad: line.quantity,
-          precioUnitario: pricing.price.toFixed(2),
+          precioUnitario: sale.price.toFixed(2),
+          descuentoUnitario: sale.discount.toFixed(2),
           contraPedido: line.quantity > fromStock,
           unidadesReservadas: fromStock,
           costoUnitario: pricing.totalCost.toFixed(2),
@@ -181,6 +203,7 @@ const CheckoutRepository = {
         nombreCanton: address.canton,
         nombreDistrito: address.district,
         senias: address.details,
+        porcentajeDescuento: discountPercentage.toFixed(2),
       });
       await tx
         .insert(detallePedido)
@@ -198,12 +221,43 @@ const CheckoutRepository = {
         ),
       );
 
+      if (client?.category === REGULAR_CLIENT) {
+        const [purchases] = await tx
+          .select({ total: count() })
+          .from(pedido)
+          .where(
+            and(
+              eq(pedido.nombreUsuario, username),
+              ne(pedido.estado, "Cancelado"),
+            ),
+          );
+        if ((purchases?.total ?? 0) >= FREQUENT_CLIENT_ORDERS) {
+          await tx
+            .update(cliente)
+            .set({ nombreCategoriaCliente: FREQUENT_CLIENT })
+            .where(eq(cliente.nombreUsuario, username));
+          await recordAudit(
+            username,
+            "client.category_changed",
+            username,
+            {
+              before: REGULAR_CLIENT,
+              after: FREQUENT_CLIENT,
+              purchases: purchases?.total,
+              trackingNumber,
+            },
+            tx,
+          );
+        }
+      }
+
       await recordAudit(
         username,
         "checkout.payment_simulated",
         trackingNumber,
         {
           method: "Tarjeta",
+          discountPercentage,
           total: Number(
             detailRows
               .reduce(
@@ -329,12 +383,14 @@ const CheckoutRepository = {
         district: order.nombreDistrito,
         details: order.senias,
       },
+      discountPercentage: Number(order.porcentajeDescuento),
       lines: rows.map((row) => ({
         internalCode: row.codigoInterno,
         name: row.nombreProducto,
         archived: row.archived,
         quantity: row.cantidad,
         unitPrice: Number(row.precioUnitario),
+        unitDiscount: Number(row.descuentoUnitario),
         backorder: row.contraPedido,
       })),
     };

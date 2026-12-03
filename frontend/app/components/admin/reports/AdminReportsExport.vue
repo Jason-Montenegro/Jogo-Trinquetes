@@ -13,7 +13,5 @@ function download() {
 </script>
 
 <template>
-  <AdminButton variant="light" @click="download">
-    Descargar CSV
-  </AdminButton>
+  <AdminButton variant="light" @click="download"> Descargar CSV </AdminButton>
 </template>

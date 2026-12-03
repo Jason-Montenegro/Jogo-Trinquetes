@@ -3,9 +3,7 @@ export type CsvValue = string | number | null;
 function csvCell(value: CsvValue) {
   const text = value === null ? "" : String(value);
   const safe =
-    typeof value === "string" && /^\s*[=+\-@]/.test(text)
-      ? `'${text}`
-      : text;
+    typeof value === "string" && /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 

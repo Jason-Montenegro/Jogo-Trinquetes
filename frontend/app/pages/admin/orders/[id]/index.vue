@@ -12,6 +12,10 @@ definePageMeta({
 const route = useRoute();
 const api = useApi();
 const number = computed(() => String(route.params.id));
+// ?cliente= comes from "Ver pedido" on a client's page
+const fromClient = computed(() =>
+  typeof route.query.cliente === "string" ? route.query.cliente : null,
+);
 const { data: apiOrder } = await useAsyncData(
   () => `admin-order-${number.value}`,
   () =>
@@ -39,7 +43,14 @@ const productNames = computed(() =>
       >
         Modificar pedido
       </NuxtLink>
-      <NuxtLink :to="{ name: 'AdminOrders' }" class="actions__secondary">
+      <NuxtLink
+        v-if="fromClient"
+        :to="adminClientPath(fromClient)"
+        class="actions__secondary"
+      >
+        Volver al cliente
+      </NuxtLink>
+      <NuxtLink v-else :to="{ name: 'AdminOrders' }" class="actions__secondary">
         Volver a pedidos
       </NuxtLink>
     </template>

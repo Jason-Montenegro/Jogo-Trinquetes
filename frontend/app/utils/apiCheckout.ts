@@ -1,9 +1,17 @@
 // Checkout: what the backend sends and how errors are shown.
-import { cartErrorMessage } from "~/utils/apiCart";
+import { cartErrorMessage, toColones } from "~/utils/apiCart";
+import type { ApiCartItem } from "~/utils/apiCart";
 
 export interface ApiLocation {
   name: string;
   cantons: { name: string; districts: string[] }[];
+}
+
+// GET /checkout/discount: what the next order gets off
+export interface ApiDiscount {
+  categoryName: string; // "regular" | "frecuente"
+  discountPercentage: number; // 5 for frequent clients, 0 otherwise
+  frequentClientOrders: number; // purchases needed to become frequent
 }
 
 export interface ApiOrderItem {
@@ -11,8 +19,10 @@ export interface ApiOrderItem {
   name: string;
   image: string | null;
   quantity: number;
-  unitPrice: number; // USD, IVA included
+  unitPrice: number; // USD, IVA included, after the discount
+  listUnitPrice: number; // USD, before the discount
   subtotal: number; // USD
+  discount: number; // USD
   backorder: boolean;
 }
 
@@ -23,8 +33,40 @@ export interface ApiOrder {
   paymentMethod: string;
   delivery: { canton: string; district: string; details: string };
   items: ApiOrderItem[];
+  subtotal: number; // USD, before the discount
+  discountPercentage: number; // 0 when the client had none
+  discount: number; // USD
   total: number; // USD
   taxIncluded: number; // USD
+}
+
+// the backend takes the discount off each unit in USD and rounds it to cents
+// (models/ClientDiscount.ts); the same is done here so the page shows what is charged
+export function discountedUnitPrice(unitPrice: number, percentage: number) {
+  const cents = Math.round(unitPrice * 100);
+  return (cents - Math.round((cents * percentage) / 100)) / 100;
+}
+
+// colones before and after the discount for the purchasable cart items
+export function cartTotalsWithDiscount(
+  items: ApiCartItem[],
+  percentage: number,
+) {
+  let subtotal = 0;
+  let total = 0;
+  for (const item of items.filter((line) => line.available)) {
+    subtotal += toColones(item.unitPrice) * item.quantity;
+    total +=
+      toColones(discountedUnitPrice(item.unitPrice, percentage)) *
+      item.quantity;
+  }
+  subtotal = Math.round(subtotal * 100) / 100;
+  total = Math.round(total * 100) / 100;
+  return {
+    subtotal,
+    discount: Math.round((subtotal - total) * 100) / 100,
+    total,
+  };
 }
 
 export function checkoutErrorMessage(error: unknown): string {

@@ -4,10 +4,12 @@ import {
   categoria,
   clasifica,
   detallePedido,
+  pedido,
   producto,
   productoEliminado,
 } from "../db/schema.ts";
 import { calculateProductPrice } from "../models/Product.ts";
+import { applyDiscount } from "../models/ClientDiscount.ts";
 import { OrderItemsError } from "../errors/OrderErrors.ts";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -148,6 +150,13 @@ export async function changeOrderItems(
     });
   }
 
+  // added products get the discount the client had when the order was placed
+  const [order] = await tx
+    .select({ discountPercentage: pedido.porcentajeDescuento })
+    .from(pedido)
+    .where(eq(pedido.numeroGuia, number));
+  const discountPercentage = Number(order?.discountPercentage ?? 0);
+
   for (const [code, quantity] of requested) {
     const product = productByCode.get(code);
     const [activeCategory] = await tx
@@ -170,7 +179,8 @@ export async function changeOrderItems(
       Number(product.costoImportacion ?? 0),
       Number(product.margenGanancia),
     );
-    const price = pricing.price;
+    const sale = applyDiscount(pricing.price, discountPercentage);
+    const price = sale.price;
     await tx
       .update(producto)
       .set({ cantidadDisponible: product.cantidadDisponible - reserved })
@@ -180,6 +190,7 @@ export async function changeOrderItems(
       codigoInterno: code,
       cantidad: quantity,
       precioUnitario: price.toFixed(2),
+      descuentoUnitario: sale.discount.toFixed(2),
       unidadesReservadas: reserved,
       contraPedido: reserved < quantity,
       costoUnitario: pricing.totalCost.toFixed(2),
