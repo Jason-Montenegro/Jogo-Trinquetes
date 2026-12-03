@@ -195,7 +195,9 @@ export async function marginByFamily(from: string, to: string) {
       const family = sql<string>`coalesce(${detallePedido.nombreCategoria}, ${productoEliminado.categorias} ->> 0, 'Sin familia')`;
       const saleCents = sql<string>`sum(${detallePedido.cantidad} * round(${detallePedido.precioUnitario} / (1 + ${TAX_RATE}::numeric / 100), 2) * 100)::text`;
       const costCents = sql<string>`sum(${detallePedido.cantidad} * ${detallePedido.costoUnitario} * 100)::text`;
-      const configuredMargin = sql<string | null>`(sum(${detallePedido.cantidad} * ${detallePedido.costoUnitario} * ${detallePedido.margenGananciaVenta}) / nullif(sum(${detallePedido.cantidad} * ${detallePedido.costoUnitario}), 0))::text`;
+      const configuredMargin = sql<
+        string | null
+      >`(sum(${detallePedido.cantidad} * ${detallePedido.costoUnitario} * ${detallePedido.margenGananciaVenta}) / nullif(sum(${detallePedido.cantidad} * ${detallePedido.costoUnitario}), 0))::text`;
       const filters = and(
         ne(pedido.estado, "Cancelado"),
         between(pedido.fechaSolicitud, from, to),
@@ -265,7 +267,7 @@ export async function marginByFamily(from: string, to: string) {
           .sort(
             (left, right) =>
               right.sale - left.sale || left.family.localeCompare(right.family),
-        ),
+          ),
         products: products.sort(
           (left, right) =>
             left.family.localeCompare(right.family) ||
@@ -341,10 +343,7 @@ export async function topProducts(
           lastSaleTimestamp: max(pedido.fechaSolicitud),
         })
         .from(detallePedido)
-        .innerJoin(
-          pedido,
-          eq(pedido.numeroGuia, detallePedido.numeroGuia),
-        )
+        .innerJoin(pedido, eq(pedido.numeroGuia, detallePedido.numeroGuia))
         .where(ne(pedido.estado, "Cancelado"))
         .groupBy(detallePedido.codigoInterno)
         .as("last_sales");
@@ -367,13 +366,12 @@ export async function topProducts(
           name: producto.nombre,
           family: sql<string>`coalesce(${familyLookup.family}, 'Sin familia')`,
           stock: producto.cantidadDisponible,
-          lastSale: sql<string | null>`to_char(${lastSales.lastSaleTimestamp}, 'YYYY-MM-DD')`,
+          lastSale: sql<
+            string | null
+          >`to_char(${lastSales.lastSaleTimestamp}, 'YYYY-MM-DD')`,
         })
         .from(producto)
-        .leftJoin(
-          familyLookup,
-          eq(familyLookup.code, producto.codigoInterno),
-        )
+        .leftJoin(familyLookup, eq(familyLookup.code, producto.codigoInterno))
         .leftJoin(lastSales, eq(lastSales.code, producto.codigoInterno))
         .where(
           and(

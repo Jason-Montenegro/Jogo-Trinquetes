@@ -227,7 +227,9 @@ async function exportAll() {
       </p>
     </form>
 
-    <AdminNotice v-if="status === 'pending'">Consultando la bitácora…</AdminNotice>
+    <AdminNotice v-if="status === 'pending'"
+      >Consultando la bitácora…</AdminNotice
+    >
     <p v-else-if="error" class="report-view__error" role="alert">
       {{ reportErrorMessage(error) }}
     </p>
