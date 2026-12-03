@@ -51,3 +51,35 @@ SET umbral_stock = 5,
     cantidad_disponible = CASE WHEN codigo_interno IN (
       SELECT min(codigo_interno) FROM clasifica GROUP BY nombre_categoria
     ) THEN 3 ELSE 20 END;
+
+WITH producto_vendido AS (
+  SELECT d.codigo_interno
+  FROM detalle_pedido d
+  WHERE d.codigo_interno IS NOT NULL
+  GROUP BY d.codigo_interno
+  ORDER BY count(*) DESC, d.codigo_interno
+  LIMIT 1
+)
+UPDATE categoria c
+SET margen_ganancia = c.margen_ganancia + 5
+WHERE c.nombre_categoria = (
+  SELECT cl.nombre_categoria
+  FROM clasifica cl
+  JOIN producto_vendido pv USING (codigo_interno)
+  ORDER BY cl.nombre_categoria
+  LIMIT 1
+);
+
+WITH producto_vendido AS (
+  SELECT d.codigo_interno
+  FROM detalle_pedido d
+  WHERE d.codigo_interno IS NOT NULL
+  GROUP BY d.codigo_interno
+  ORDER BY count(*) DESC, d.codigo_interno
+  LIMIT 1
+)
+UPDATE producto p
+SET costo_item = p.costo_item + 1,
+    margen_ganancia = p.margen_ganancia + 5
+FROM producto_vendido pv
+WHERE p.codigo_interno = pv.codigo_interno;

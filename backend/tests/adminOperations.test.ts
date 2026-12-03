@@ -105,7 +105,7 @@ after(async () => {
 
 beforeEach(async () => {
   await sql.unsafe(
-    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, promocion, producto_eliminado, actualizacion_stock, auditoria RESTART IDENTITY CASCADE`,
+    `TRUNCATE usuario, categoria_cliente, categoria, provincia, producto, producto_estado_inventario, promocion, producto_eliminado, actualizacion_stock, auditoria RESTART IDENTITY CASCADE`,
   );
   await sql`INSERT INTO usuario VALUES ('testadmin', 'admin@example.invalid', 'unused'), ('testclient', 'client@example.invalid', 'unused')`;
   await sql`INSERT INTO administrador VALUES ('testadmin')`;
@@ -1415,7 +1415,8 @@ test("sales by family sum each family's lines with their share of the period", a
 });
 
 test("margin report compares sales without IVA against the family margin", async () => {
-  await sql`UPDATE categoria SET margen_ganancia = 30.75 WHERE nombre_categoria = 'Games'`;
+  await sql`UPDATE categoria SET margen_ganancia = 45.00 WHERE nombre_categoria = 'Games'`;
+  await sql`UPDATE producto SET margen_ganancia = 45.00 WHERE codigo_interno = 'ORDERED-001'`;
   const report = await request<{
     families: {
       family: string;
@@ -1463,6 +1464,80 @@ test("margin report compares sales without IVA against the family margin", async
   assert.equal(
     (await request("/admin/reports/margin", "GET", clientCookie)).status,
     403,
+  );
+});
+
+test("client-family matrix uses the family snapshot from each order line", async () => {
+  await sql`UPDATE clasifica SET nombre_categoria = 'Other' WHERE codigo_interno = 'ORDERED-001'`;
+  const report = await request<{
+    families: string[];
+    rows: { username: string; amounts: number[]; total: number }[];
+  }>("/admin/reports/client-family?from=2026-11-01&to=2026-11-30");
+  assert.equal(report.status, 200);
+  const games = report.body.families.indexOf("Games");
+  const other = report.body.families.indexOf("Other");
+  assert.notEqual(games, -1);
+  assert.notEqual(other, -1);
+  const row = report.body.rows[0]!;
+  assert.equal(row.amounts[games], 125);
+  assert.equal(row.amounts[other], 0);
+  assert.equal(row.total, 125);
+});
+
+test("inventory value shows the latest recorded state on or before its cutoff", async () => {
+  await sql`UPDATE producto SET cantidad_disponible = 7 WHERE codigo_interno = 'GAM-001'`;
+  const report = await request<{
+    to: string;
+    historyAvailable: boolean;
+    rows: {
+      code: string;
+      name: string;
+      family: string;
+      quantity: number;
+      minimum: number;
+      unitCost: number;
+      value: number;
+      lowStock: boolean;
+    }[];
+    families: { family: string; value: number }[];
+    total: number;
+  }>(`/admin/reports/inventory-value?to=${todayInCostaRica()}`);
+  assert.equal(report.status, 200);
+  assert.equal(report.body.historyAvailable, true);
+  const product = report.body.rows.find((row) => row.code === "GAM-001");
+  assert.deepEqual(product, {
+    code: "GAM-001",
+    name: "GAM-001",
+    family: "Games",
+    quantity: 7,
+    minimum: 1,
+    unitCost: 22.6,
+    value: 158.2,
+    lowStock: false,
+  });
+  const rowsCents = report.body.rows.reduce(
+    (sum, row) => sum + Math.round(row.value * 100),
+    0,
+  );
+  const familyCents = report.body.families.reduce(
+    (sum, family) => sum + Math.round(family.value * 100),
+    0,
+  );
+  assert.equal(Math.round(report.body.total * 100), rowsCents);
+  assert.equal(familyCents, rowsCents);
+
+  const beforeHistory = await request<{
+    historyAvailable: boolean;
+    rows: unknown[];
+    total: number;
+  }>("/admin/reports/inventory-value?to=2000-01-01");
+  assert.equal(beforeHistory.status, 200);
+  assert.equal(beforeHistory.body.historyAvailable, false);
+  assert.deepEqual(beforeHistory.body.rows, []);
+  assert.equal(beforeHistory.body.total, 0);
+  assert.equal(
+    (await request("/admin/reports/inventory-value?to=bad")).status,
+    400,
   );
 });
 
@@ -1653,12 +1728,13 @@ test("top products rank by units and by amount, and list active products without
     VALUES ('ORDER-E', 'testclient', '2026-11-05', 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
   await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, costo_unitario, nombre_producto, nombre_categoria)
     VALUES ('ORDER-E', 'GAM-001', 5, 10.00, false, 22.60, 'GAM-001', 'Games')`;
+  await sql`UPDATE producto SET nombre = 'Renamed GAM-001' WHERE codigo_interno = 'GAM-001'`;
   // a product of an inactive family is not for sale, so it is not listed
   await sql`UPDATE categoria SET activo = false WHERE nombre_categoria = 'Other'`;
   type Report = {
     totalUnits: number;
     totalAmount: number;
-    byUnits: { code: string; units: number }[];
+    byUnits: { code: string; name: string; units: number }[];
     byAmount: { code: string; amount: number }[];
     idle: { code: string; lastSale: string | null }[];
     error: { errors?: { code: string }[] };
@@ -1674,10 +1750,10 @@ test("top products rank by units and by amount, and list active products without
   assert.equal(wide.body.totalUnits, 9);
   assert.equal(wide.body.totalAmount, 175);
   assert.deepEqual(
-    wide.body.byUnits.map((row) => [row.code, row.units]),
+    wide.body.byUnits.map((row) => [row.code, row.name, row.units]),
     [
-      ["GAM-001", 5],
-      ["ORDERED-001", 4],
+      ["GAM-001", "GAM-001", 5],
+      ["ORDERED-001", "ORDERED-001", 4],
     ],
   );
   assert.deepEqual(

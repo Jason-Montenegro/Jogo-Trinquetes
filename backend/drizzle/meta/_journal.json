@@ -85,6 +85,13 @@
       "when": 1796239240578,
       "tag": "0012_credito_bitacora_pedido",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796266439389,
+      "tag": "0013_historical_inventory_reports",
+      "breakpoints": true
     }
   ]
 }
