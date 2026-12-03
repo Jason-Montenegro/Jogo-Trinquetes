@@ -109,7 +109,7 @@ beforeEach(async () => {
   );
   await sql`INSERT INTO usuario VALUES ('testadmin', 'admin@example.invalid', 'unused'), ('testclient', 'client@example.invalid', 'unused')`;
   await sql`INSERT INTO administrador VALUES ('testadmin')`;
-  await sql`INSERT INTO categoria_cliente VALUES ('regular')`;
+  await sql`INSERT INTO categoria_cliente VALUES ('regular'), ('frecuente')`;
   await sql`INSERT INTO cliente VALUES ('testclient', 'TEST-ID', 'Test Client', NULL, 'regular')`;
   await sql`INSERT INTO provincia VALUES ('San José')`;
   await sql`INSERT INTO canton VALUES ('Central', 'San José')`;
@@ -541,6 +541,103 @@ type AdminOrderView = {
   customerCredit: number;
   items: { id: number; internalCode: string; quantity: number }[];
 };
+
+test("a client becomes frequent with its fourth purchase and gets 5 % off from then on", async () => {
+  const discount = async () =>
+    (
+      await request<{ categoryName: string; discountPercentage: number }>(
+        "/checkout/discount",
+        "GET",
+        clientCookie,
+      )
+    ).body;
+  const buy = async () => {
+    await sql`INSERT INTO detalle_carrito VALUES ('testclient', 'DELETE-001', 1) ON CONFLICT DO NOTHING`;
+    const placed = await request<{ trackingNumber: string }>(
+      "/checkout/orders",
+      "POST",
+      clientCookie,
+      { canton: "Central", district: "Carmen", details: "Test address" },
+    );
+    assert.equal(placed.status, 201);
+    return placed.body.trackingNumber;
+  };
+  const category = async () =>
+    (
+      await sql`SELECT nombre_categoria_cliente FROM cliente WHERE nombre_usuario = 'testclient'`
+    )[0]!.nombre_categoria_cliente;
+
+  // ORDER-A and ORDER-B count, the cancelled ORDER-C does not
+  assert.deepEqual(await discount(), {
+    categoryName: "regular",
+    discountPercentage: 0,
+    frequentClientOrders: 4,
+  });
+  await buy();
+  assert.equal(await category(), "regular");
+
+  // the fourth purchase is still at full price, and makes the client frequent
+  const fourth = await buy();
+  assert.equal(await category(), "frecuente");
+  const [fourthLine] =
+    await sql`SELECT precio_unitario, descuento_unitario FROM detalle_pedido WHERE numero_guia = ${fourth}`;
+  assert.deepEqual(
+    [
+      Number(fourthLine!.precio_unitario),
+      Number(fourthLine!.descuento_unitario),
+    ],
+    [33.39, 0],
+  );
+  assert.equal((await discount()).discountPercentage, 5);
+
+  // 5 % of 33.39 = 1.67 off each unit
+  const fifth = await buy();
+  const order = await request<{
+    subtotal: number;
+    discountPercentage: number;
+    discount: number;
+    total: number;
+    items: { unitPrice: number; listUnitPrice: number; discount: number }[];
+  }>(`/checkout/orders/${fifth}`, "GET", clientCookie);
+  assert.equal(order.status, 200);
+  assert.deepEqual(
+    [
+      order.body.subtotal,
+      order.body.discountPercentage,
+      order.body.discount,
+      order.body.total,
+    ],
+    [33.39, 5, 1.67, 31.72],
+  );
+  assert.deepEqual(order.body.items, [
+    {
+      ...order.body.items[0]!,
+      unitPrice: 31.72,
+      listUnitPrice: 33.39,
+      discount: 1.67,
+    },
+  ]);
+
+  // products an administrator adds to that order get the same discount
+  const added = await request("/orders/view/" + fifth, "PATCH", adminCookie, {
+    status: "Pendiente",
+    deliveryDate: null,
+    items: [{ internalCode: "GAM-001", quantity: 1 }],
+  });
+  assert.equal(added.status, 200);
+  const [addedLine] =
+    await sql`SELECT precio_unitario, descuento_unitario FROM detalle_pedido WHERE numero_guia = ${fifth} AND codigo_interno = 'GAM-001'`;
+  assert.deepEqual(
+    [Number(addedLine!.precio_unitario), Number(addedLine!.descuento_unitario)],
+    [31.72, 1.67],
+  );
+
+  // reaching frequent is recorded once
+  const changes =
+    await sql`SELECT referencia, datos FROM auditoria WHERE accion = 'client.category_changed'`;
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0]!.datos.trackingNumber, fourth);
+});
 
 test("admin changes to an order are logged and move the client's credit", async () => {
   const [line] =
@@ -1790,5 +1887,64 @@ test("top products rank by units and by amount, and list active products without
       invalid.body.error.errors?.map((e) => e.code),
       ["INVALID_REPORT_DAYS"],
     );
+  }
+});
+
+test("the clients list shows each client with its category and order count", async () => {
+  await sql`INSERT INTO usuario VALUES ('another', 'another@example.invalid', 'unused')`;
+  await sql`INSERT INTO cliente VALUES ('another', 'OTHER-ID', 'Ana Client', '8888-8888', 'frecuente')`;
+
+  const list = await request<
+    {
+      username: string;
+      name: string;
+      email: string;
+      phoneNumber: string;
+      category: string;
+      orders: number;
+    }[]
+  >("/admin/clients");
+  assert.equal(list.status, 200);
+  // by name, administrators left out, cancelled orders counted
+  assert.deepEqual(list.body, [
+    {
+      username: "another",
+      name: "Ana Client",
+      email: "another@example.invalid",
+      phoneNumber: "8888-8888",
+      category: "frecuente",
+      orders: 0,
+    },
+    {
+      username: "testclient",
+      name: "Test Client",
+      email: "client@example.invalid",
+      phoneNumber: "",
+      category: "regular",
+      orders: 3,
+    },
+  ]);
+
+  const detail = await request<{
+    client: { username: string; orders: number };
+    orders: { trackingNumber: string; customerUsername: string }[];
+  }>("/admin/clients/testclient");
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.client.orders, 3);
+  assert.deepEqual(
+    detail.body.orders.map((order) => order.trackingNumber),
+    ["ORDER-B", "ORDER-A", "ORDER-C"],
+  );
+  const empty = await request<{ orders: unknown[] }>("/admin/clients/another");
+  assert.deepEqual(empty.body.orders, []);
+
+  for (const path of ["/admin/clients/nobody", "/admin/clients/testadmin"]) {
+    const missing = await request(path);
+    assert.equal(missing.status, 404, path);
+    assert.equal(missing.body.error.code, "UNKNOWN_CLIENT");
+  }
+  for (const path of ["/admin/clients", "/admin/clients/testclient"]) {
+    assert.equal((await request(path, "GET", clientCookie)).status, 403);
+    assert.equal((await request(path, "GET", "")).status, 401);
   }
 });

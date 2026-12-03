@@ -14,12 +14,16 @@ CREATE TABLE "producto_estado_inventario" (
 );
 --> statement-breakpoint
 ALTER TABLE "detalle_pedido" ADD COLUMN "margen_ganancia_venta" numeric(5, 2);--> statement-breakpoint
+-- the backfill also touches lines of closed orders, which rvw_detalle_pedido_bloqueo
+-- (migration 0011) rejects, so the trigger is off only while the new column is filled
+ALTER TABLE "detalle_pedido" DISABLE TRIGGER "rvw_detalle_pedido_bloqueo";--> statement-breakpoint
 UPDATE "detalle_pedido" AS d
 SET "margen_ganancia_venta" = COALESCE(
   (SELECT p."margen_ganancia" FROM "producto" AS p WHERE p."codigo_interno" = d."codigo_interno"),
   (SELECT pe."margen_ganancia" FROM "producto_eliminado" AS pe WHERE pe."id" = d."id_producto_eliminado"),
   0
 );--> statement-breakpoint
+ALTER TABLE "detalle_pedido" ENABLE TRIGGER "rvw_detalle_pedido_bloqueo";--> statement-breakpoint
 ALTER TABLE "detalle_pedido" ALTER COLUMN "margen_ganancia_venta" SET NOT NULL;--> statement-breakpoint
 CREATE INDEX "producto_estado_inventario_codigo_fecha_idx" ON "producto_estado_inventario" USING btree ("codigo_interno","fecha","id");--> statement-breakpoint
 ALTER TABLE "detalle_pedido" ADD CONSTRAINT "rvw_margen_ganancia_venta" CHECK ("detalle_pedido"."margen_ganancia_venta" >= 0);--> statement-breakpoint

@@ -227,6 +227,16 @@ const AdminOrderViewRepository = {
     const [view] = await buildViews([order]);
     return view ?? null;
   },
+
+  // every order of one client, newest first
+  findByClient: async (username: string): Promise<AdminOrderView[]> => {
+    const orders = await db
+      .select()
+      .from(pedido)
+      .where(eq(pedido.nombreUsuario, username))
+      .orderBy(desc(pedido.fechaSolicitud), desc(pedido.numeroGuia));
+    return buildViews(orders);
+  },
 };
 
 export default AdminOrderViewRepository;

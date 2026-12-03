@@ -438,6 +438,14 @@ export const pedido = pgTable(
     nombreCanton: varchar("nombre_canton", { length: 30 }).notNull(),
     nombreDistrito: varchar("nombre_distrito", { length: 40 }).notNull(),
     senias: varchar("senias", { length: 255 }).notNull(),
+    // the client's discount when the order was placed (frequent clients get one);
+    // the line prices already have it applied
+    porcentajeDescuento: numeric("porcentaje_descuento", {
+      precision: 5,
+      scale: 2,
+    })
+      .notNull()
+      .default("0"),
   },
   (table) => [
     foreignKey({
@@ -467,6 +475,10 @@ export const pedido = pgTable(
     check(
       "rvw_fecha_entrega",
       sql`${table.fechaEntrega} >= ${table.fechaSolicitud}`,
+    ),
+    check(
+      "rvw_pedido_porcentaje_descuento",
+      sql`${table.porcentajeDescuento} BETWEEN 0 AND 100`,
     ),
     // newest-first order lists (read backwards) and date ranges in the reports
     index("pedido_fecha_idx").on(table.fechaSolicitud, table.numeroGuia),
@@ -534,10 +546,19 @@ export const detallePedido = pgTable(
     // null once the product is permanently deleted
     codigoInterno: varchar("codigo_interno", { length: 50 }),
     cantidad: integer("cantidad").notNull(),
+    // what the client paid per unit, after the order's discount
     precioUnitario: numeric("precio_unitario", {
       precision: 12,
       scale: 2,
     }).notNull(),
+    // taken off each unit by the order's discount: the list price was
+    // precio_unitario + descuento_unitario
+    descuentoUnitario: numeric("descuento_unitario", {
+      precision: 12,
+      scale: 2,
+    })
+      .notNull()
+      .default("0"),
     unidadesReservadas: integer("unidades_reservadas"),
     contraPedido: boolean("contra_pedido").notNull().default(false),
     // codigo_interno can be null, so it cannot be part of the primary key
@@ -591,6 +612,7 @@ export const detallePedido = pgTable(
       .onUpdate("restrict")
       .onDelete("restrict"),
     check("rvw_precio_unitario", sql`${table.precioUnitario} >= 0`),
+    check("rvw_descuento_unitario", sql`${table.descuentoUnitario} >= 0`),
     check("rvw_costo_unitario", sql`${table.costoUnitario} >= 0`),
     check("rvw_margen_ganancia_venta", sql`${table.margenGananciaVenta} >= 0`),
     check(

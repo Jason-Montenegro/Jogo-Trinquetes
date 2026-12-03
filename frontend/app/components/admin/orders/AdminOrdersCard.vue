@@ -1,9 +1,16 @@
 <script lang="ts" setup>
 import { ADMIN_ORDER_STATUS_LABELS, type AdminOrder } from "~/data/adminOrders";
 
-defineProps<{
+const props = defineProps<{
   order: AdminOrder;
+  // set on a client's page, so the order detail links back to it
+  client?: string;
 }>();
+
+const orderLink = computed(() => ({
+  path: `/admin/orders/${props.order.trackingNumber}`,
+  query: props.client ? { cliente: props.client } : undefined,
+}));
 </script>
 
 <template>
@@ -18,7 +25,7 @@ defineProps<{
       <p class="order-card__total">{{ formatPrice(order.total) }}</p>
     </div>
     <NuxtLink
-      :to="`/admin/orders/${order.trackingNumber}`"
+      :to="orderLink"
       class="order-card__action"
       :aria-label="`Ver pedido ${order.trackingNumber}`"
     >

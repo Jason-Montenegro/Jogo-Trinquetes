@@ -13,6 +13,14 @@ const getLocations = async (req: Request, res: Response) => {
   }
 };
 
+const getDiscount = async (req: Request, res: Response) => {
+  try {
+    res.status(200).json(await CheckoutService.getDiscount(usernameOf(res)));
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
 const placeOrder = async (req: Request, res: Response) => {
   try {
     const data = new CheckoutData(req.body ?? {});
@@ -62,4 +70,11 @@ const listOrders = async (req: Request, res: Response) => {
   }
 };
 
-export { cancelOrder, getLocations, placeOrder, listOrders, getOrder };
+export {
+  cancelOrder,
+  getDiscount,
+  getLocations,
+  placeOrder,
+  listOrders,
+  getOrder,
+};

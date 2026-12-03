@@ -1,5 +1,5 @@
 {
-  "id": "3749e025-d562-4bc9-ac60-0832290c648b",
+  "id": "399801e1-49ce-4ece-919a-bad6efa1b17b",
   "prevId": "53896203-2565-40ce-b54a-d94272d73647",
   "version": "7",
   "dialect": "postgresql",
@@ -963,6 +963,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "descuento_unitario": {
+          "name": "descuento_unitario",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
         "unidades_reservadas": {
           "name": "unidades_reservadas",
           "type": "integer",
@@ -1125,6 +1132,10 @@
         "rvw_precio_unitario": {
           "name": "rvw_precio_unitario",
           "value": "\"detalle_pedido\".\"precio_unitario\" >= 0"
+        },
+        "rvw_descuento_unitario": {
+          "name": "rvw_descuento_unitario",
+          "value": "\"detalle_pedido\".\"descuento_unitario\" >= 0"
         },
         "rvw_costo_unitario": {
           "name": "rvw_costo_unitario",
@@ -1645,58 +1656,16 @@
           "type": "varchar(255)",
           "primaryKey": false,
           "notNull": true
-        }
-      },
-      "indexes": {
-        "pedido_fecha_idx": {
-          "name": "pedido_fecha_idx",
-          "columns": [
-            {
-              "expression": "fecha_solicitud",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "numero_guia",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         },
-        "pedido_cliente_idx": {
-          "name": "pedido_cliente_idx",
-          "columns": [
-            {
-              "expression": "nombre_usuario",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "fecha_solicitud",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "numero_guia",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
+        "porcentaje_descuento": {
+          "name": "porcentaje_descuento",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
         }
       },
+      "indexes": {},
       "foreignKeys": {
         "fk_pedido_cliente": {
           "name": "fk_pedido_cliente",
@@ -1750,6 +1719,10 @@
         "rvw_fecha_entrega": {
           "name": "rvw_fecha_entrega",
           "value": "\"pedido\".\"fecha_entrega\" >= \"pedido\".\"fecha_solicitud\""
+        },
+        "rvw_pedido_porcentaje_descuento": {
+          "name": "rvw_pedido_porcentaje_descuento",
+          "value": "\"pedido\".\"porcentaje_descuento\" BETWEEN 0 AND 100"
         }
       },
       "isRLSEnabled": false

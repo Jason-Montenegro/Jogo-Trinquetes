@@ -42,6 +42,21 @@ const totalColones = computed(
       items.value.reduce((sum, item) => sum + item.subtotalColones, 0) * 100,
     ) / 100,
 );
+// the item prices are after the discount; the list prices give what it saved
+const subtotalColones = computed(
+  () =>
+    Math.round(
+      items.value.reduce(
+        (sum, item) =>
+          sum + toColones(item.listUnitPrice ?? item.unitPrice) * item.quantity,
+        0,
+      ) * 100,
+    ) / 100,
+);
+const discountColones = computed(
+  () => Math.round((subtotalColones.value - totalColones.value) * 100) / 100,
+);
+const discountPercentage = computed(() => order.value?.discountPercentage ?? 0);
 const hasBackorder = computed(() => items.value.some((item) => item.backorder));
 const itemCount = computed(() =>
   items.value.reduce((sum, item) => sum + item.quantity, 0),
@@ -164,7 +179,13 @@ const STATUS_LABELS: Record<string, string> = {
             <h2 class="card__heading">Resumen del pedido</h2>
             <div class="row">
               <span class="muted">Productos</span>
-              <span>{{ formatCartPrice(totalColones) }}</span>
+              <span>{{ formatCartPrice(subtotalColones) }}</span>
+            </div>
+            <div v-if="discountPercentage > 0" class="row row--discount">
+              <span
+                >Descuento cliente frecuente ({{ discountPercentage }} %)</span
+              >
+              <span>−{{ formatCartPrice(discountColones) }}</span>
             </div>
             <div class="row">
               <span class="muted">IVA del 13 %</span>
@@ -413,6 +434,11 @@ const STATUS_LABELS: Record<string, string> = {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
+}
+
+.row--discount {
+  color: var(--color-success);
+  font-weight: var(--font-weight-semibold);
 }
 
 .row--total {

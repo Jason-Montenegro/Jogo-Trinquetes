@@ -96,8 +96,15 @@
     {
       "idx": 14,
       "version": "7",
-      "when": 1796306441647,
-      "tag": "0014_pedido_indices",
+      "when": 1796277103836,
+      "tag": "0014_cliente_frecuente",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796309851108,
+      "tag": "0015_pedido_indices",
       "breakpoints": true
     }
   ]
