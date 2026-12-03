@@ -1309,6 +1309,111 @@ test("sales by client validate the query", async () => {
   assert.equal(client.status, 403);
 });
 
+type SalesByFamily = {
+  totalAmount: number;
+  totalUnits: number;
+  familiesWithSales: number;
+  activeFamilies: number;
+  families: {
+    name: string | null;
+    amount: number;
+    units: number;
+    share: number;
+  }[];
+};
+
+test("sales by family sum each family's lines with their share of the period", async () => {
+  // ORDER-A and ORDER-B already sold 2 units of 31.25 each as Games; ORDER-C is cancelled
+  for (const [guide, date, lines] of [
+    [
+      "ORDER-H",
+      "2026-11-05",
+      [
+        ["OTH-001", 3, 33.39, "Other"],
+        ["GAM-001", 1, 50, "Games"],
+      ],
+    ],
+    // sold before families were recorded, and under a family that no longer exists
+    ["ORDER-I", "2026-11-06", [["ROLL-001", 2, 10, null]]],
+    ["ORDER-J", "2026-11-07", [["GAM-002", 1, 5, "Retro"]]],
+    ["ORDER-K", "2026-10-01", [["OTH-001", 1, 500, "Other"]]], // before the range
+  ] as const) {
+    await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
+      VALUES (${guide}, 'testclient', ${date}, 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+    for (const [code, quantity, price, family] of lines)
+      await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, costo_unitario, nombre_producto, nombre_categoria)
+        VALUES (${guide}, ${code}, ${quantity}, ${price}, 1, ${code}, ${family})`;
+  }
+
+  const report = await request<SalesByFamily>(
+    "/admin/reports/sales-by-family?from=2026-11-01&to=2026-11-30",
+  );
+  assert.equal(report.status, 200);
+  assert.deepEqual(
+    [
+      report.body.totalAmount,
+      report.body.totalUnits,
+      report.body.familiesWithSales,
+      report.body.activeFamilies,
+    ],
+    [300.17, 11, 3, 4],
+  );
+  // biggest first, active families without sales at 0, lines without a family last
+  assert.deepEqual(
+    report.body.families.map((family) => [
+      family.name,
+      family.amount,
+      family.units,
+      family.share,
+    ]),
+    [
+      ["Games", 175, 5, 58.3],
+      ["Other", 100.17, 3, 33.4],
+      ["Retro", 5, 1, 1.7],
+      ["Empty", 0, 0, 0],
+      ["Rollback", 0, 0, 0],
+      [null, 20, 2, 6.7],
+    ],
+  );
+
+  const empty = await request<SalesByFamily>(
+    "/admin/reports/sales-by-family?from=2030-01-01&to=2030-01-31",
+  );
+  assert.deepEqual(
+    [
+      empty.body.totalAmount,
+      empty.body.totalUnits,
+      empty.body.familiesWithSales,
+      empty.body.families.map((family) => [family.name, family.share]),
+    ],
+    [
+      0,
+      0,
+      0,
+      [
+        ["Empty", 0],
+        ["Games", 0],
+        ["Other", 0],
+        ["Rollback", 0],
+      ],
+    ],
+  );
+
+  for (const [query, code] of [
+    ["to=2026-11-30", "INVALID_REPORT_FROM"],
+    ["from=2026-11-30&to=2026-11-01", "INVALID_REPORT_RANGE"],
+  ] as const) {
+    const invalid = await request<{
+      error: { code: string; errors?: { code: string }[] };
+    }>("/admin/reports/sales-by-family?" + query);
+    assert.equal(invalid.status, 400, query);
+    assert.ok(
+      invalid.body.error.errors?.some((error) => error.code === code),
+      query,
+    );
+  }
+});
+
 test("margin report compares sales without IVA against the family margin", async () => {
   await sql`UPDATE categoria SET margen_ganancia = 30.75 WHERE nombre_categoria = 'Games'`;
   const report = await request<{
@@ -1533,10 +1638,12 @@ test("an administrator cancelling a pending or in-process order restocks it, but
   assert.equal(logged!.estado_nuevo, "Cancelado");
 
   // a shipped order keeps its stock: the units already left the warehouse
+  // lines are only added while the order is open, so it is shipped afterwards
   await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
-    VALUES ('ORDER-D', 'testclient', '2026-11-04', 'Enviado', 'SINPE', 'Central', 'Carmen', 'Test address')`;
-  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, unidades_reservadas)
-    VALUES ('ORDER-D', 'ORDERED-001', 3, 31.25, false, 3)`;
+    VALUES ('ORDER-D', 'testclient', '2026-11-04', 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, unidades_reservadas, costo_unitario, nombre_producto, nombre_categoria)
+    VALUES ('ORDER-D', 'ORDERED-001', 3, 31.25, false, 3, 22.60, 'ORDERED-001', 'Games')`;
+  await sql`UPDATE pedido SET estado = 'Enviado' WHERE numero_guia = 'ORDER-D'`;
   assert.equal((await cancel("ORDER-D")).status, 200);
   assert.equal(await stock(), 6);
 });
@@ -1544,8 +1651,8 @@ test("an administrator cancelling a pending or in-process order restocks it, but
 test("top products rank by units and by amount, and list active products without recent sales", async () => {
   await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
     VALUES ('ORDER-E', 'testclient', '2026-11-05', 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
-  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
-    VALUES ('ORDER-E', 'GAM-001', 5, 10.00, false)`;
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, costo_unitario, nombre_producto, nombre_categoria)
+    VALUES ('ORDER-E', 'GAM-001', 5, 10.00, false, 22.60, 'GAM-001', 'Games')`;
   // a product of an inactive family is not for sale, so it is not listed
   await sql`UPDATE categoria SET activo = false WHERE nombre_categoria = 'Other'`;
   type Report = {

@@ -56,6 +56,28 @@ export type SalesByClientReport = {
   clients: ClientSales[];
 };
 
+// Sales by family: what each family sold in a date range, cancelled orders left out.
+// A sale belongs to the family its product had when it was sold (detalle_pedido).
+
+export type FamilySales = {
+  name: string | null; // null: lines sold before families were recorded ("Sin categoría")
+  amount: number; // USD, sum of quantity × unit price
+  units: number;
+  share: number; // % of the period's amount, 1 decimal
+};
+
+export type SalesByFamilyReport = {
+  from: string;
+  to: string;
+  totalAmount: number; // USD
+  totalUnits: number;
+  familiesWithSales: number; // named families that sold something
+  activeFamilies: number; // families active today
+  // by amount, biggest first; active families without sales close the list with 0,
+  // and the lines without a family go last
+  families: FamilySales[];
+};
+
 const toDate = (value: string) => new Date(`${value}T00:00:00Z`);
 const toText = (date: Date) => date.toISOString().slice(0, 10);
 

@@ -12,7 +12,13 @@ import {
   sum,
 } from "drizzle-orm";
 import { db } from "../db/index.ts";
-import { cliente, detallePedido, pedido, usuario } from "../db/schema.ts";
+import {
+  categoria,
+  cliente,
+  detallePedido,
+  pedido,
+  usuario,
+} from "../db/schema.ts";
 import { type GroupBy, type SortOrder } from "../models/SalesReport.ts";
 
 export type ClientSalesRow = {
@@ -30,6 +36,12 @@ export type ClientSalesPage = {
   totalClients: number;
   totalOrders: number;
   totalAmount: number; // USD
+};
+
+export type FamilySalesRow = {
+  name: string | null; // null: lines without a recorded family
+  amount: number; // USD
+  units: number;
 };
 
 export type PeriodSales = {
@@ -160,6 +172,49 @@ const ReportsRepository = {
       totalAmount: Number(first?.totalAmount ?? 0),
     };
   },
+
+  // amount and units per family in the range, cancelled orders left out, and the
+  // families active today, read together so both describe the same moment. The
+  // family is the one stored in each line when it was sold.
+  salesByFamily: async (
+    from: string,
+    to: string,
+  ): Promise<{ families: FamilySalesRow[]; activeFamilies: string[] }> =>
+    db.transaction(
+      async (tx) => {
+        const rows = await tx
+          .select({
+            name: detallePedido.nombreCategoria,
+            amount: sql<string>`sum(${detallePedido.cantidad} * ${detallePedido.precioUnitario})`,
+            units: sql<number>`sum(${detallePedido.cantidad})`.mapWith(Number),
+          })
+          .from(pedido)
+          .innerJoin(
+            detallePedido,
+            eq(detallePedido.numeroGuia, pedido.numeroGuia),
+          )
+          .where(
+            and(
+              ne(pedido.estado, "Cancelado"),
+              between(pedido.fechaSolicitud, from, to),
+            ),
+          )
+          .groupBy(detallePedido.nombreCategoria);
+        const active = await tx
+          .select({ name: categoria.nombreCategoria })
+          .from(categoria)
+          .where(eq(categoria.activo, true));
+        return {
+          families: rows.map((row) => ({
+            name: row.name,
+            amount: Number(row.amount),
+            units: row.units,
+          })),
+          activeFamilies: active.map((row) => row.name),
+        };
+      },
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    ),
 };
 
 export default ReportsRepository;
