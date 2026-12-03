@@ -583,10 +583,7 @@ export const detallePedido = pgTable(
       .onDelete("restrict"),
     check("rvw_precio_unitario", sql`${table.precioUnitario} >= 0`),
     check("rvw_costo_unitario", sql`${table.costoUnitario} >= 0`),
-    check(
-      "rvw_margen_ganancia_venta",
-      sql`${table.margenGananciaVenta} >= 0`,
-    ),
+    check("rvw_margen_ganancia_venta", sql`${table.margenGananciaVenta} >= 0`),
     check(
       "rvw_detalle_pedido_nombre_producto",
       sql`${table.nombreProducto} <> ''`,

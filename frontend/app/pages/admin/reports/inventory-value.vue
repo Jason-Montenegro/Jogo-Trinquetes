@@ -215,10 +215,7 @@ watch([search, family, onlyLow], () => {
               v-model="family"
               label="Familia"
               placeholder="Elegí una familia"
-              :options="[
-                allFamilies,
-                ...families.map((entry) => entry.family),
-              ]"
+              :options="[allFamilies, ...families.map((entry) => entry.family)]"
             />
           </div>
           <p v-if="!visible.length" class="report-view__empty">
