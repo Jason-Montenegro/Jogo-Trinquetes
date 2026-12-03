@@ -57,6 +57,26 @@ export const TOP_OPTIONS = [
 ] as const;
 export type ReportTop = (typeof TOP_OPTIONS)[number]["value"];
 
+// one family of GET /admin/reports/sales-by-family; amounts in USD
+export interface ApiFamilySales {
+  name: string | null; // null: lines without a recorded family
+  amount: number;
+  units: number;
+  share: number; // % of the period's amount
+}
+
+export interface ApiSalesByFamilyReport {
+  from: string;
+  to: string;
+  totalAmount: number;
+  totalUnits: number;
+  familiesWithSales: number;
+  activeFamilies: number;
+  families: ApiFamilySales[]; // biggest first, lines without a family last
+}
+
+export const familyLabel = (name: string | null) => name ?? "Sin categoría";
+
 export interface SalesPeriodRow {
   label: string;
   shortLabel: string;
@@ -69,6 +89,7 @@ export interface SalesPeriodRow {
 
 export const adminReports = [
   { to: "/admin/reports/sales-by-client", label: "Por cliente" },
+  { to: "/admin/reports/sales-by-family", label: "Por familia" },
   { to: "/admin/reports/sales-by-period", label: "Por período" },
   { to: "/admin/reports/client-family", label: "Cliente por familia" },
   { to: "/admin/reports/inventory-value", label: "Inventario valorizado" },
@@ -157,10 +178,15 @@ export function toSalesPeriodRows(
   });
 }
 
+// 54,9 % style, 1 decimal
+export function formatPercent(value: number): string {
+  return `${Math.abs(value).toFixed(1).replace(".", ",")} %`;
+}
+
 export function formatChange(change: number, signed = false): string {
-  const text = Math.abs(change).toFixed(1).replace(".", ",");
-  if (!signed || change === 0) return `${text} %`;
-  return `${change > 0 ? "+" : "−"}${text} %`;
+  const text = formatPercent(change);
+  if (!signed || change === 0) return text;
+  return `${change > 0 ? "+" : "−"}${text}`;
 }
 
 export function formatColonesShort(amount: number): string {
