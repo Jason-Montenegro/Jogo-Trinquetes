@@ -480,6 +480,15 @@ export const pedido = pgTable(
       "rvw_pedido_porcentaje_descuento",
       sql`${table.porcentajeDescuento} BETWEEN 0 AND 100`,
     ),
+    // newest-first order lists (read backwards) and date ranges in the reports
+    index("pedido_fecha_idx").on(table.fechaSolicitud, table.numeroGuia),
+    // a client's orders already in date order; also backs fk_pedido_cliente, so
+    // renaming or deleting a client finds its orders without reading every order
+    index("pedido_cliente_idx").on(
+      table.nombreUsuario,
+      table.fechaSolicitud,
+      table.numeroGuia,
+    ),
   ],
 );
 
