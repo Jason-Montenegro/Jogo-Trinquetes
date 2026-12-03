@@ -1306,3 +1306,108 @@ test("sales by client validate the query", async () => {
   );
   assert.equal(client.status, 403);
 });
+
+type SalesByFamily = {
+  totalAmount: number;
+  totalUnits: number;
+  familiesWithSales: number;
+  activeFamilies: number;
+  families: {
+    name: string | null;
+    amount: number;
+    units: number;
+    share: number;
+  }[];
+};
+
+test("sales by family sum each family's lines with their share of the period", async () => {
+  // ORDER-A and ORDER-B already sold 2 units of 31.25 each as Games; ORDER-C is cancelled
+  for (const [guide, date, lines] of [
+    [
+      "ORDER-H",
+      "2026-11-05",
+      [
+        ["OTH-001", 3, 33.39, "Other"],
+        ["GAM-001", 1, 50, "Games"],
+      ],
+    ],
+    // sold before families were recorded, and under a family that no longer exists
+    ["ORDER-I", "2026-11-06", [["ROLL-001", 2, 10, null]]],
+    ["ORDER-J", "2026-11-07", [["GAM-002", 1, 5, "Retro"]]],
+    ["ORDER-K", "2026-10-01", [["OTH-001", 1, 500, "Other"]]], // before the range
+  ] as const) {
+    await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
+      VALUES (${guide}, 'testclient', ${date}, 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+    for (const [code, quantity, price, family] of lines)
+      await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, costo_unitario, nombre_producto, nombre_categoria)
+        VALUES (${guide}, ${code}, ${quantity}, ${price}, 1, ${code}, ${family})`;
+  }
+
+  const report = await request<SalesByFamily>(
+    "/admin/reports/sales-by-family?from=2026-11-01&to=2026-11-30",
+  );
+  assert.equal(report.status, 200);
+  assert.deepEqual(
+    [
+      report.body.totalAmount,
+      report.body.totalUnits,
+      report.body.familiesWithSales,
+      report.body.activeFamilies,
+    ],
+    [300.17, 11, 3, 4],
+  );
+  // biggest first, active families without sales at 0, lines without a family last
+  assert.deepEqual(
+    report.body.families.map((family) => [
+      family.name,
+      family.amount,
+      family.units,
+      family.share,
+    ]),
+    [
+      ["Games", 175, 5, 58.3],
+      ["Other", 100.17, 3, 33.4],
+      ["Retro", 5, 1, 1.7],
+      ["Empty", 0, 0, 0],
+      ["Rollback", 0, 0, 0],
+      [null, 20, 2, 6.7],
+    ],
+  );
+
+  const empty = await request<SalesByFamily>(
+    "/admin/reports/sales-by-family?from=2030-01-01&to=2030-01-31",
+  );
+  assert.deepEqual(
+    [
+      empty.body.totalAmount,
+      empty.body.totalUnits,
+      empty.body.familiesWithSales,
+      empty.body.families.map((family) => [family.name, family.share]),
+    ],
+    [
+      0,
+      0,
+      0,
+      [
+        ["Empty", 0],
+        ["Games", 0],
+        ["Other", 0],
+        ["Rollback", 0],
+      ],
+    ],
+  );
+
+  for (const [query, code] of [
+    ["to=2026-11-30", "INVALID_REPORT_FROM"],
+    ["from=2026-11-30&to=2026-11-01", "INVALID_REPORT_RANGE"],
+  ] as const) {
+    const invalid = await request<{
+      error: { code: string; errors?: { code: string }[] };
+    }>("/admin/reports/sales-by-family?" + query);
+    assert.equal(invalid.status, 400, query);
+    assert.ok(
+      invalid.body.error.errors?.some((error) => error.code === code),
+      query,
+    );
+  }
+});

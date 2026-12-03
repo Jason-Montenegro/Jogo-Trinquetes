@@ -36,6 +36,7 @@ import {
 } from "../controllers/CategoriesController.ts";
 import {
   getSalesByClient,
+  getSalesByFamily,
   getSalesByPeriod,
 } from "../controllers/ReportsController.ts";
 
@@ -89,6 +90,16 @@ AdminRouter.get("/reports/sales-by-period", getSalesByPeriod);
 //   amounts in USD; the totals cover every client with purchases, not only the top
 // Errors: 400 VALIDATION_FAILED with INVALID_REPORT_FROM / _TO / _RANGE / _TOP / _ORDER
 AdminRouter.get("/reports/sales-by-client", getSalesByClient);
+
+// what each family sold between two dates, cancelled orders left out; a sale counts
+// for the family its product had when it was sold
+// GET /reports/sales-by-family?from=YYYY-MM-DD&to=YYYY-MM-DD
+// Returns 200: { from, to, totalAmount, totalUnits, familiesWithSales, activeFamilies,
+//   families: [{ name, amount, units, share }] }; amounts in USD, share in % of the total.
+//   Biggest first; active families without sales come with 0, and name null (lines
+//   without a recorded family, "Sin categoría") goes last
+// Errors: 400 VALIDATION_FAILED with INVALID_REPORT_FROM / _TO / _RANGE
+AdminRouter.get("/reports/sales-by-family", getSalesByFamily);
 
 AdminRouter.get("/reports/client-family", getClientFamilyMatrix);
 AdminRouter.get("/reports/inventory-value", getInventoryValue);
