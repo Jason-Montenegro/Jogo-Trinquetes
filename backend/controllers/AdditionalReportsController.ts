@@ -42,9 +42,15 @@ export async function getTopProducts(req: Request, res: Response) {
   }
 }
 
-export async function getInventoryValue(_req: Request, res: Response) {
+export async function getInventoryValue(req: Request, res: Response) {
   try {
-    res.json(await inventoryValue());
+    const query = new SalesByPeriodQuery({
+      from: req.query.to,
+      to: req.query.to,
+      groupBy: "month",
+    });
+    query.assertValid();
+    res.json(await inventoryValue(query.to));
   } catch (error) {
     handleError(error, res);
   }
