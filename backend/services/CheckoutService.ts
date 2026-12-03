@@ -49,6 +49,11 @@ const CheckoutService = {
   listOrders: async (username: string) =>
     CheckoutRepository.findClientOrders(username),
 
+  cancelOrder: async (username: string, trackingNumber: string) => {
+    await CheckoutRepository.cancelClientOrder(username, trackingNumber);
+    return CheckoutService.getOrder(username, trackingNumber);
+  },
+
   getOrder: async (username: string, trackingNumber: string) => {
     const stored = await CheckoutRepository.findClientOrder(
       username,

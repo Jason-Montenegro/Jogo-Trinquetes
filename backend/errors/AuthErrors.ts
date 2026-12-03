@@ -33,3 +33,21 @@ export class UserAlreadyExistsError extends AppError {
     );
   }
 }
+
+export class InvalidCurrentPasswordError extends AppError {
+  constructor(why: string) {
+    super("INVALID_CURRENT_PASSWORD", `Invalid current password: ${why}`, 400);
+  }
+}
+
+export class WrongCurrentPasswordError extends AppError {
+  constructor() {
+    super("WRONG_CURRENT_PASSWORD", "The current password is wrong", 403);
+  }
+}
+
+export class EmailAlreadyInUseError extends AppError {
+  constructor() {
+    super("EMAIL_ALREADY_IN_USE", "Another user already has that email", 409);
+  }
+}

@@ -18,6 +18,18 @@ import {
   ProductUnavailableError,
 } from "../errors/CartErrors.ts";
 import { UnknownDeliveryDistrictError } from "../errors/CheckoutErrors.ts";
+import {
+  OrderNotCancellableError,
+  UnknownOrderError,
+} from "../errors/OrderErrors.ts";
+
+import {
+  RESTOCK_ON_CANCEL_STATUSES,
+  releaseReservedStock,
+} from "./OrderStock.ts";
+
+// the client can cancel until the order is shipped
+export const CANCELLABLE_STATUSES = RESTOCK_ON_CANCEL_STATUSES;
 
 export type OrderLine = {
   internalCode: string;
@@ -241,6 +253,50 @@ const CheckoutRepository = {
           ) / 100,
         hasBackorder: mine.some((line) => line.contraPedido),
       };
+    });
+  },
+
+  // The client cancels its own order and the units taken from stock go back.
+  // The order row is locked so a concurrent change of status by an
+  // administrator is seen before cancelling.
+  cancelClientOrder: async (
+    username: string,
+    trackingNumber: string,
+  ): Promise<void> => {
+    await db.transaction(async (tx) => {
+      const [order] = await tx
+        .select()
+        .from(pedido)
+        .where(
+          and(
+            eq(pedido.numeroGuia, trackingNumber),
+            eq(pedido.nombreUsuario, username),
+          ),
+        )
+        .for("update");
+      if (!order) throw new UnknownOrderError(trackingNumber);
+      if (!CANCELLABLE_STATUSES.includes(order.estado))
+        throw new OrderNotCancellableError(trackingNumber, order.estado);
+
+      const restocked = await releaseReservedStock(tx, trackingNumber);
+
+      await tx
+        .update(pedido)
+        .set({ estado: "Cancelado" })
+        .where(eq(pedido.numeroGuia, trackingNumber));
+      // the order log (modificacion_pedido) only takes administrators' saves,
+      // so the client's cancellation goes to the general audit log
+      await recordAudit(
+        username,
+        "order.updated",
+        trackingNumber,
+        {
+          status: { before: order.estado, after: "Cancelado" },
+          cancelledByClient: true,
+          restocked,
+        },
+        tx,
+      );
     });
   },
 

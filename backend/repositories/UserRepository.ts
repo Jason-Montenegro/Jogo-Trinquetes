@@ -67,6 +67,31 @@ const UserRepository = {
     );
   },
 
+  // true when a user other than username already has the email
+  emailTakenByOther: async (
+    email: string,
+    username: string,
+  ): Promise<boolean> => {
+    const user = await findOneWhere(sameEmail(email));
+    return user !== null && user.name !== username;
+  },
+
+  updateContact: async (
+    username: string,
+    contact: { email: string; phoneNumber: string },
+  ): Promise<void> => {
+    await db.transaction(async (tx) => {
+      await tx
+        .update(usuario)
+        .set({ correo: contact.email })
+        .where(eq(usuario.nombreUsuario, username));
+      await tx
+        .update(cliente)
+        .set({ telefono: contact.phoneNumber })
+        .where(eq(cliente.nombreUsuario, username));
+    });
+  },
+
   createAdmin: async (user: {
     username: string;
     email: string;

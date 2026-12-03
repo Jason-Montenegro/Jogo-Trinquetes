@@ -1,5 +1,9 @@
 <script lang="ts" setup>
 import type { ApiOrder } from "~/utils/apiCheckout";
+import {
+  CANCELLABLE_ORDER_STATUSES,
+  cancelOrderErrorMessage,
+} from "~/utils/apiCheckout";
 import { formatCartPrice, toColones } from "~/utils/apiCart";
 
 definePageMeta({
@@ -11,7 +15,11 @@ const route = useRoute();
 const number = computed(() => String(route.params.numero));
 const api = useApi();
 
-const { data: order, error } = await useAsyncData(
+const {
+  data: order,
+  error,
+  refresh,
+} = await useAsyncData(
   () => `order-${number.value}`,
   () => api<ApiOrder>(`/checkout/orders/${encodeURIComponent(number.value)}`),
 );
@@ -38,6 +46,36 @@ const hasBackorder = computed(() => items.value.some((item) => item.backorder));
 const itemCount = computed(() =>
   items.value.reduce((sum, item) => sum + item.quantity, 0),
 );
+// cancelling: only while the order is pending or in process
+const confirmDialog = ref<{ ask: () => Promise<boolean> } | null>(null);
+const cancelling = ref(false);
+const cancelError = ref<string | null>(null);
+const cancelled = ref(false);
+const canCancel = computed(
+  () =>
+    !!order.value && CANCELLABLE_ORDER_STATUSES.includes(order.value.status),
+);
+const isCancelled = computed(() => order.value?.status === "Cancelado");
+
+async function cancelOrder() {
+  if (!(await confirmDialog.value?.ask())) return;
+  cancelError.value = null;
+  cancelling.value = true;
+  try {
+    order.value = await api<ApiOrder>(
+      `/checkout/orders/${encodeURIComponent(number.value)}/cancel`,
+      { method: "POST" },
+    );
+    cancelled.value = true;
+  } catch (failure) {
+    cancelError.value = cancelOrderErrorMessage(failure);
+    // the status may have changed meanwhile (for example, it was shipped)
+    await refresh();
+  } finally {
+    cancelling.value = false;
+  }
+}
+
 const STATUS_LABELS: Record<string, string> = {
   Pendiente: "Pendiente",
   "En proceso": "En proceso",
@@ -56,7 +94,20 @@ const STATUS_LABELS: Record<string, string> = {
     </div>
 
     <template v-else>
-      <div class="hero">
+      <div v-if="isCancelled" class="hero">
+        <span class="hero__check hero__check--cancelled" aria-hidden="true">
+          <i class="fa-solid fa-xmark" />
+        </span>
+        <h1 class="hero__title">Pedido cancelado</h1>
+        <p class="hero__text" :role="cancelled ? 'status' : undefined">
+          {{
+            cancelled
+              ? "Cancelaste este pedido. No se enviará."
+              : "Este pedido fue cancelado y no se enviará."
+          }}
+        </p>
+      </div>
+      <div v-else class="hero">
         <span class="hero__check" aria-hidden="true">
           <i class="fa-solid fa-check" />
         </span>
@@ -134,9 +185,43 @@ const STATUS_LABELS: Record<string, string> = {
             </p>
           </section>
 
+          <section v-if="canCancel" class="card">
+            <h2 class="card__label">¿Cambiaste de opinión?</h2>
+            <p class="muted small">
+              Puedes cancelar el pedido mientras esté pendiente o en proceso.
+              Una vez enviado ya no se puede cancelar.
+            </p>
+            <p v-if="cancelError" class="cancel-error" role="alert">
+              {{ cancelError }}
+            </p>
+            <button
+              type="button"
+              class="cancel-button"
+              :disabled="cancelling"
+              @click="cancelOrder"
+            >
+              {{ cancelling ? "Cancelando…" : "Cancelar pedido" }}
+            </button>
+          </section>
+          <p v-else-if="cancelError" class="cancel-error" role="alert">
+            {{ cancelError }}
+          </p>
+
           <NuxtLink to="/" class="home-button">Volver a la tienda</NuxtLink>
         </aside>
       </div>
+
+      <AdminConfirmDialog
+        ref="confirmDialog"
+        :title="`¿Cancelar el pedido ${order.trackingNumber}?`"
+        confirm-label="Sí, cancelar pedido"
+        cancel-label="No, mantener pedido"
+      >
+        <p>
+          El pedido no se enviará y no podrás deshacer la cancelación. Si
+          quieres los productos otra vez, tendrás que hacer una compra nueva.
+        </p>
+      </AdminConfirmDialog>
     </template>
   </div>
 </template>
@@ -223,6 +308,44 @@ const STATUS_LABELS: Record<string, string> = {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--jogo-muted);
+}
+
+.hero__check--cancelled {
+  background-color: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+.cancel-button {
+  padding: 12px;
+  border: 1px solid var(--color-danger);
+  border-radius: 8px;
+  background-color: var(--jogo-white);
+  color: var(--color-danger);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.cancel-button:hover {
+  background-color: var(--color-danger-subtle);
+}
+
+.cancel-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.cancel-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.cancel-error {
+  padding: 12px;
+  border-radius: 8px;
+  background-color: var(--color-danger-subtle);
+  color: var(--color-danger);
+  font-size: 14px;
 }
 
 .badge {
