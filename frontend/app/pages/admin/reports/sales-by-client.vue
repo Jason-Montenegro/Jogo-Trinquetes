@@ -65,6 +65,18 @@ const {
 );
 
 const colones = (usd: number) => formatPrice(toColones(usd));
+const exportRows = computed(() =>
+  (report.value?.clients ?? []).map((client) => [
+    client.rank,
+    client.username,
+    client.name,
+    client.email,
+    toColones(client.amount),
+    client.orders,
+    toColones(client.averageTicket),
+    client.lastPurchase,
+  ]),
+);
 const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
@@ -158,6 +170,20 @@ function toggleOrder() {
     </p>
 
     <template v-else-if="report">
+      <AdminReportsExport
+        filename="ventas-por-cliente.csv"
+        :headers="[
+          'Posición',
+          'Usuario',
+          'Cliente',
+          'Correo',
+          'Monto (CRC)',
+          'Pedidos',
+          'Ticket promedio (CRC)',
+          'Última compra',
+        ]"
+        :rows="exportRows"
+      />
       <div class="report-kpis" :aria-busy="status === 'pending'">
         <article class="report-kpi">
           <h3 class="report-kpi__label">Clientes con compras</h3>

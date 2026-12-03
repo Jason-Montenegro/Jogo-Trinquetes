@@ -45,6 +45,16 @@ const {
 const rows = computed(() =>
   report.value ? toSalesPeriodRows(report.value) : [],
 );
+const exportRows = computed(() =>
+  rows.value.map((row) => [
+    row.label,
+    row.range,
+    row.orders,
+    row.amount,
+    row.previousAmount,
+    row.change,
+  ]),
+);
 const noun = computed(() => GROUP_BY_NOUN[report.value?.groupBy ?? "week"]);
 const totalAmount = computed(
   () =>
@@ -182,6 +192,18 @@ function generate() {
       </div>
 
       <AdminReportsBarChart :title="chartTitle" :rows="rows" />
+      <AdminReportsExport
+        filename="ventas-por-periodo.csv"
+        :headers="[
+          'Período',
+          'Rango',
+          'Pedidos',
+          'Monto vendido (CRC)',
+          'Monto período anterior (CRC)',
+          'Variación (%)',
+        ]"
+        :rows="exportRows"
+      />
 
       <div class="report-table-wrapper">
         <table class="report-table">

@@ -38,6 +38,14 @@ const {
 
 const colones = (usd: number) => formatPrice(toColones(usd));
 const hasSales = computed(() => (report.value?.totalAmount ?? 0) > 0);
+const exportRows = computed(() =>
+  (report.value?.families ?? []).map((family) => [
+    familyLabel(family.name),
+    toColones(family.amount),
+    family.units,
+    family.share,
+  ]),
+);
 
 // the families that sold, each in a lighter purple than the one before;
 // the lines without a family take a neutral color
@@ -111,6 +119,16 @@ function generate() {
     </p>
 
     <template v-else-if="report">
+      <AdminReportsExport
+        filename="ventas-por-familia.csv"
+        :headers="[
+          'Familia',
+          'Monto vendido (CRC)',
+          'Unidades vendidas',
+          'Participación (%)',
+        ]"
+        :rows="exportRows"
+      />
       <div class="report-kpis" :aria-busy="status === 'pending'">
         <article class="report-kpi">
           <h3 class="report-kpi__label">Monto vendido</h3>

@@ -78,6 +78,30 @@ const totalPages = computed(() =>
 const visible = computed(() =>
   products.value.slice((page.value - 1) * pageSize, page.value * pageSize),
 );
+const exportRows = computed(() => [
+  ...families.value.map((row) => [
+    "Familia",
+    row.family,
+    null,
+    row.family,
+    toColones(row.sale),
+    toColones(row.cost),
+    toColones(row.profit),
+    row.margin,
+    row.configured,
+  ]),
+  ...products.value.map((row) => [
+    "Producto",
+    row.name,
+    row.code,
+    row.family,
+    toColones(row.sale),
+    toColones(row.cost),
+    toColones(row.profit),
+    row.margin,
+    row.configured,
+  ]),
+]);
 
 const format = (value: number) => formatPrice(toColones(value));
 const percent = (value: number | null) =>
@@ -172,6 +196,21 @@ async function applyFilters() {
       No hay ventas de {{ applied.family }} en este período.
     </p>
     <template v-else-if="data && summary">
+      <AdminReportsExport
+        filename="margen-de-ganancia.csv"
+        :headers="[
+          'Tipo',
+          'Nombre',
+          'Código',
+          'Familia',
+          'Venta (CRC)',
+          'Costo (CRC)',
+          'Utilidad (CRC)',
+          'Margen (%)',
+          'Configurado (%)',
+        ]"
+        :rows="exportRows"
+      />
       <div class="report-view__metrics">
         <article class="report-view__metric report-view__metric--primary">
           <h3>Venta</h3>
@@ -343,10 +382,9 @@ async function applyFilters() {
       <p class="margin-note">
         Margen (%) = utilidad ÷ costo × 100, la misma base que el porcentaje de
         ganancia configurado en la familia. La venta usa el precio guardado en
-        cada pedido sin IVA; el costo usa el costo actual del producto (con
-        importación), así que el margen puede diferir de lo configurado si el
-        costo o el precio cambiaron después de la venta. Los pedidos cancelados
-        no se incluyen.
+        cada pedido sin IVA; costo y porcentaje configurado se conservan como
+        estaban al vender, así que los cambios posteriores no reescriben este
+        reporte. Los pedidos cancelados no se incluyen.
       </p>
     </template>
   </section>
