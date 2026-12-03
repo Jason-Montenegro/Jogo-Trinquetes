@@ -1,6 +1,28 @@
-import { asc, eq, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  between,
+  desc,
+  eq,
+  exists,
+  isNull,
+  lt,
+  max,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { db } from "../db/index.ts";
-import { categoria, clasifica, cliente, producto } from "../db/schema.ts";
+import {
+  categoria,
+  cliente,
+  clasifica,
+  detallePedido,
+  pedido,
+  producto,
+  productoEliminado,
+  productoEstadoInventario,
+} from "../db/schema.ts";
 import { TAX_RATE } from "../models/Product.ts";
 
 export async function clientFamilyMatrix(from: string, to: string) {
@@ -17,24 +39,29 @@ export async function clientFamilyMatrix(from: string, to: string) {
         .select({ name: categoria.nombreCategoria })
         .from(categoria)
         .orderBy(asc(categoria.nombreCategoria));
-      const sales = await tx.execute<{
-        username: string;
-        family: string;
-        cents: string;
-      }>(sql`
-      SELECT p.nombre_usuario AS username,
-             coalesce(c.nombre_categoria, pe.categorias ->> 0, 'Sin familia') AS family,
-             sum(d.cantidad * d.precio_unitario * 100)::text AS cents
-      FROM pedido p
-      JOIN detalle_pedido d USING (numero_guia)
-      LEFT JOIN LATERAL (
-        SELECT min(nombre_categoria) AS nombre_categoria
-        FROM clasifica WHERE codigo_interno = d.codigo_interno
-      ) c ON true
-      LEFT JOIN producto_eliminado pe ON pe.id = d.id_producto_eliminado
-      WHERE p.estado <> 'Cancelado' AND p.fecha_solicitud BETWEEN ${from}::date AND ${to}::date
-      GROUP BY 1, 2
-    `);
+      const family = sql<string>`coalesce(${detallePedido.nombreCategoria}, ${productoEliminado.categorias} ->> 0, 'Sin familia')`;
+      const sales = await tx
+        .select({
+          username: pedido.nombreUsuario,
+          family,
+          cents: sql<string>`sum(${detallePedido.cantidad} * ${detallePedido.precioUnitario} * 100)::text`,
+        })
+        .from(pedido)
+        .innerJoin(
+          detallePedido,
+          eq(detallePedido.numeroGuia, pedido.numeroGuia),
+        )
+        .leftJoin(
+          productoEliminado,
+          eq(productoEliminado.id, detallePedido.idProductoEliminado),
+        )
+        .where(
+          and(
+            ne(pedido.estado, "Cancelado"),
+            between(pedido.fechaSolicitud, from, to),
+          ),
+        )
+        .groupBy(pedido.nombreUsuario, family);
       const families = [
         ...new Set([
           ...categories.map((row) => row.name),
@@ -72,51 +99,76 @@ export async function clientFamilyMatrix(from: string, to: string) {
   );
 }
 
-export async function inventoryValue() {
-  const productFamilies = db
-    .select({
-      code: clasifica.codigoInterno,
-      family: sql<string>`min(${clasifica.nombreCategoria})`.as("family"),
+export async function inventoryValue(to: string) {
+  const cutoff = sql`((${to}::date + INTERVAL '1 day') AT TIME ZONE 'America/Costa_Rica')`;
+  const history = await db
+    .select({ id: productoEstadoInventario.id })
+    .from(productoEstadoInventario)
+    .where(
+      and(
+        eq(productoEstadoInventario.eliminado, false),
+        lt(productoEstadoInventario.fecha, cutoff),
+      ),
+    )
+    .limit(1);
+  const latest = db
+    .selectDistinctOn([productoEstadoInventario.codigoInterno], {
+      code: productoEstadoInventario.codigoInterno,
+      name: productoEstadoInventario.nombreProducto,
+      family: sql<string>`coalesce(${productoEstadoInventario.nombreCategoria}, 'Sin familia')`,
+      quantity: productoEstadoInventario.cantidadDisponible,
+      minimum: productoEstadoInventario.umbralStock,
+      unitCost: productoEstadoInventario.costoUnitario,
+      deleted: productoEstadoInventario.eliminado,
     })
-    .from(clasifica)
-    .groupBy(clasifica.codigoInterno)
-    .as("families");
-  const products = await db
-    .select({
-      code: producto.codigoInterno,
-      name: producto.nombre,
-      family: sql<string>`coalesce(${productFamilies.family}, 'Sin familia')`,
-      quantity: producto.cantidadDisponible,
-      minimum: producto.umbralStock,
-      costCents: sql<string>`round(${producto.costoItem} * (1 + coalesce(${producto.costoImportacion}, 0) / 100), 2) * 100`,
-    })
-    .from(producto)
-    .leftJoin(productFamilies, eq(producto.codigoInterno, productFamilies.code))
+    .from(productoEstadoInventario)
+    .where(lt(productoEstadoInventario.fecha, cutoff))
     .orderBy(
-      asc(productFamilies.family),
-      asc(producto.nombre),
-      asc(producto.codigoInterno),
+      productoEstadoInventario.codigoInterno,
+      desc(productoEstadoInventario.fecha),
+      desc(productoEstadoInventario.id),
+    )
+    .as("latest_inventory_state");
+  const states = await db
+    .select({
+      code: latest.code,
+      name: latest.name,
+      family: latest.family,
+      quantity: latest.quantity,
+      minimum: latest.minimum,
+      unitCost: latest.unitCost,
+    })
+    .from(latest)
+    .where(eq(latest.deleted, false))
+    .orderBy(asc(latest.family), asc(latest.name), asc(latest.code));
+  const familyCents = new Map<string, number>();
+  const rows = states.map((row) => {
+    const cents = Math.round(Number(row.unitCost) * 100);
+    const valueCents = row.quantity * cents;
+    familyCents.set(
+      row.family,
+      (familyCents.get(row.family) ?? 0) + valueCents,
     );
-
-  const families = new Map<string, number>();
-  let totalCents = 0;
-  const rows = products.map(({ costCents, ...row }) => {
-    const cents = row.quantity * Number(costCents);
-    totalCents += cents;
-    families.set(row.family, (families.get(row.family) ?? 0) + cents);
     return {
       ...row,
-      unitCost: Number(costCents) / 100,
-      value: cents / 100,
+      unitCost: cents / 100,
+      value: valueCents / 100,
       lowStock: row.quantity < row.minimum,
     };
   });
+  const families = Array.from(familyCents, ([family, valueCents]) => ({
+    family,
+    value: valueCents / 100,
+  }));
+  const totalCents = [...familyCents.values()].reduce(
+    (sum, cents) => sum + cents,
+    0,
+  );
   return {
+    to,
+    historyAvailable: history.length > 0,
     rows,
-    families: Array.from(families, ([family, cents]) => ({
-      family,
-      value: cents / 100,
-    })),
+    families,
     total: totalCents / 100,
   };
 }
@@ -136,65 +188,84 @@ function withMargin<T extends MarginTotals>(row: T, configured: number | null) {
   };
 }
 
-// Sale is the price stored in each order line without IVA. Cost is the current
-// product cost with import, or the archived one for deleted products.
 export async function marginByFamily(from: string, to: string) {
   return db.transaction(
     async (tx) => {
-      const categories = await tx
-        .select({
-          name: categoria.nombreCategoria,
-          margin: categoria.margenGanancia,
-        })
-        .from(categoria);
-      const lines = await tx.execute<{
-        code: string;
-        name: string;
-        family: string;
-        sale: string;
-        cost: string;
-      }>(sql`
-      SELECT coalesce(pr.codigo_interno, pe.codigo_interno) AS code,
-             coalesce(pr.nombre, pe.nombre) AS name,
-             coalesce(c.nombre_categoria, pe.categorias ->> 0, 'Sin familia') AS family,
-             sum(d.cantidad * round(d.precio_unitario / (1 + ${TAX_RATE}::numeric / 100), 2) * 100)::text AS sale,
-             sum(d.cantidad * round(
-               coalesce(pr.costo_item, pe.costo_item)
-               * (1 + coalesce(pr.costo_importacion, pe.costo_importacion, 0) / 100), 2) * 100)::text AS cost
-      FROM pedido p
-      JOIN detalle_pedido d USING (numero_guia)
-      LEFT JOIN producto pr ON pr.codigo_interno = d.codigo_interno
-      LEFT JOIN producto_eliminado pe ON pe.id = d.id_producto_eliminado
-      LEFT JOIN LATERAL (
-        SELECT min(nombre_categoria) AS nombre_categoria
-        FROM clasifica WHERE codigo_interno = d.codigo_interno
-      ) c ON true
-      WHERE p.estado <> 'Cancelado' AND p.fecha_solicitud BETWEEN ${from}::date AND ${to}::date
-      GROUP BY 1, 2, 3
-    `);
-      const configured = new Map(
-        categories.map((row) => [row.name, Number(row.margin)]),
+      const code = sql<string>`coalesce(${detallePedido.codigoInterno}, ${productoEliminado.codigoInterno})`;
+      const family = sql<string>`coalesce(${detallePedido.nombreCategoria}, ${productoEliminado.categorias} ->> 0, 'Sin familia')`;
+      const saleCents = sql<string>`sum(${detallePedido.cantidad} * round(${detallePedido.precioUnitario} / (1 + ${TAX_RATE}::numeric / 100), 2) * 100)::text`;
+      const costCents = sql<string>`sum(${detallePedido.cantidad} * ${detallePedido.costoUnitario} * 100)::text`;
+      const configuredMargin = sql<string | null>`(sum(${detallePedido.cantidad} * ${detallePedido.costoUnitario} * ${detallePedido.margenGananciaVenta}) / nullif(sum(${detallePedido.cantidad} * ${detallePedido.costoUnitario}), 0))::text`;
+      const filters = and(
+        ne(pedido.estado, "Cancelado"),
+        between(pedido.fechaSolicitud, from, to),
       );
-      const families = new Map<string, MarginTotals>();
-      const total: MarginTotals = { sale: 0, cost: 0 };
+      const lines = await tx
+        .select({
+          code,
+          name: detallePedido.nombreProducto,
+          family,
+          sale: saleCents,
+          cost: costCents,
+          configured: configuredMargin,
+        })
+        .from(pedido)
+        .innerJoin(
+          detallePedido,
+          eq(detallePedido.numeroGuia, pedido.numeroGuia),
+        )
+        .leftJoin(
+          productoEliminado,
+          eq(productoEliminado.id, detallePedido.idProductoEliminado),
+        )
+        .where(filters)
+        .groupBy(code, detallePedido.nombreProducto, family);
+      const familyRows = await tx
+        .select({
+          family,
+          sale: saleCents,
+          cost: costCents,
+          configured: configuredMargin,
+        })
+        .from(pedido)
+        .innerJoin(
+          detallePedido,
+          eq(detallePedido.numeroGuia, pedido.numeroGuia),
+        )
+        .leftJoin(
+          productoEliminado,
+          eq(productoEliminado.id, detallePedido.idProductoEliminado),
+        )
+        .where(filters)
+        .groupBy(family);
       const products = lines.map((line) => {
         const sale = Math.round(Number(line.sale));
         const cost = Math.round(Number(line.cost));
-        const family = families.get(line.family) ?? { sale: 0, cost: 0 };
-        family.sale += sale;
-        family.cost += cost;
-        families.set(line.family, family);
-        total.sale += sale;
-        total.cost += cost;
         return withMargin(
           { code: line.code, name: line.name, family: line.family, sale, cost },
-          configured.get(line.family) ?? null,
+          line.configured === null ? null : Number(line.configured),
         );
       });
+      const familyCents = familyRows.map((row) => ({
+        family: row.family,
+        sale: Math.round(Number(row.sale)),
+        cost: Math.round(Number(row.cost)),
+        configured: row.configured === null ? null : Number(row.configured),
+      }));
+      const total = familyCents.reduce(
+        (sum, row) => ({
+          sale: sum.sale + row.sale,
+          cost: sum.cost + row.cost,
+        }),
+        { sale: 0, cost: 0 },
+      );
       return {
-        families: Array.from(families, ([family, totals]) =>
-          withMargin({ family, ...totals }, configured.get(family) ?? null),
-        ).sort((left, right) => right.sale - left.sale),
+        families: familyCents
+          .map(({ configured, ...row }) => withMargin(row, configured))
+          .sort(
+            (left, right) =>
+              right.sale - left.sale || left.family.localeCompare(right.family),
+        ),
         products: products.sort(
           (left, right) =>
             left.family.localeCompare(right.family) ||
@@ -228,60 +299,92 @@ export async function topProducts(
     .slice(0, 10);
   return db.transaction(
     async (tx) => {
-      const sales = await tx.execute<{
-        code: string;
-        name: string;
-        family: string;
-        deleted: boolean;
-        units: string;
-        cents: string;
-      }>(sql`
-      SELECT coalesce(pr.codigo_interno, pe.codigo_interno) AS code,
-             coalesce(pr.nombre, pe.nombre) AS name,
-             coalesce(c.nombre_categoria, pe.categorias ->> 0, 'Sin familia') AS family,
-             pe.id IS NOT NULL AS deleted,
-             sum(d.cantidad)::text AS units,
-             sum(d.cantidad * d.precio_unitario * 100)::text AS cents
-      FROM pedido p
-      JOIN detalle_pedido d USING (numero_guia)
-      LEFT JOIN producto pr ON pr.codigo_interno = d.codigo_interno
-      LEFT JOIN producto_eliminado pe ON pe.id = d.id_producto_eliminado
-      LEFT JOIN LATERAL (
-        SELECT min(nombre_categoria) AS nombre_categoria
-        FROM clasifica WHERE codigo_interno = d.codigo_interno
-      ) c ON true
-      WHERE p.estado <> 'Cancelado' AND p.fecha_solicitud BETWEEN ${from}::date AND ${to}::date
-      GROUP BY 1, 2, 3, 4
-    `);
-      const idle = await tx.execute<{
-        code: string;
-        name: string;
-        family: string;
-        stock: number;
-        last_sale: string | null;
-      }>(sql`
-      SELECT pr.codigo_interno AS code,
-             pr.nombre AS name,
-             coalesce(c.nombre_categoria, 'Sin familia') AS family,
-             pr.cantidad_disponible AS stock,
-             to_char(max(p.fecha_solicitud), 'YYYY-MM-DD') AS last_sale
-      FROM producto pr
-      LEFT JOIN LATERAL (
-        SELECT min(nombre_categoria) AS nombre_categoria
-        FROM clasifica WHERE codigo_interno = pr.codigo_interno
-      ) c ON true
-      LEFT JOIN detalle_pedido d ON d.codigo_interno = pr.codigo_interno
-      LEFT JOIN pedido p ON p.numero_guia = d.numero_guia AND p.estado <> 'Cancelado'
-      WHERE pr.activo
-        -- only products shown in the store: those with an active family
-        AND EXISTS (
-          SELECT 1 FROM clasifica cl
-          JOIN categoria ca USING (nombre_categoria)
-          WHERE cl.codigo_interno = pr.codigo_interno AND ca.activo
+      const code = sql<string>`coalesce(${detallePedido.codigoInterno}, ${productoEliminado.codigoInterno})`;
+      const family = sql<string>`coalesce(${detallePedido.nombreCategoria}, ${productoEliminado.categorias} ->> 0, 'Sin familia')`;
+      const deleted = sql<boolean>`${productoEliminado.id} IS NOT NULL`;
+      const sales = await tx
+        .select({
+          code,
+          name: detallePedido.nombreProducto,
+          family,
+          deleted,
+          units: sql<string>`sum(${detallePedido.cantidad})::text`,
+          cents: sql<string>`sum(${detallePedido.cantidad} * ${detallePedido.precioUnitario} * 100)::text`,
+        })
+        .from(pedido)
+        .innerJoin(
+          detallePedido,
+          eq(detallePedido.numeroGuia, pedido.numeroGuia),
         )
-      GROUP BY pr.codigo_interno, pr.nombre, c.nombre_categoria, pr.cantidad_disponible
-      HAVING max(p.fecha_solicitud) IS NULL OR max(p.fecha_solicitud) < ${since}::date
-    `);
+        .leftJoin(
+          productoEliminado,
+          eq(productoEliminado.id, detallePedido.idProductoEliminado),
+        )
+        .where(
+          and(
+            ne(pedido.estado, "Cancelado"),
+            between(pedido.fechaSolicitud, from, to),
+          ),
+        )
+        .groupBy(code, detallePedido.nombreProducto, family, deleted);
+      const familyLookup = tx
+        .select({
+          code: clasifica.codigoInterno,
+          family: sql<string | null>`min(${clasifica.nombreCategoria})`,
+        })
+        .from(clasifica)
+        .groupBy(clasifica.codigoInterno)
+        .as("product_families");
+      const lastSales = tx
+        .select({
+          code: detallePedido.codigoInterno,
+          lastSaleTimestamp: max(pedido.fechaSolicitud),
+        })
+        .from(detallePedido)
+        .innerJoin(
+          pedido,
+          eq(pedido.numeroGuia, detallePedido.numeroGuia),
+        )
+        .where(ne(pedido.estado, "Cancelado"))
+        .groupBy(detallePedido.codigoInterno)
+        .as("last_sales");
+      const activeProductFamily = tx
+        .select({ value: sql`1` })
+        .from(clasifica)
+        .innerJoin(
+          categoria,
+          eq(categoria.nombreCategoria, clasifica.nombreCategoria),
+        )
+        .where(
+          and(
+            eq(clasifica.codigoInterno, producto.codigoInterno),
+            eq(categoria.activo, true),
+          ),
+        );
+      const idleRows = await tx
+        .select({
+          code: producto.codigoInterno,
+          name: producto.nombre,
+          family: sql<string>`coalesce(${familyLookup.family}, 'Sin familia')`,
+          stock: producto.cantidadDisponible,
+          lastSale: sql<string | null>`to_char(${lastSales.lastSaleTimestamp}, 'YYYY-MM-DD')`,
+        })
+        .from(producto)
+        .leftJoin(
+          familyLookup,
+          eq(familyLookup.code, producto.codigoInterno),
+        )
+        .leftJoin(lastSales, eq(lastSales.code, producto.codigoInterno))
+        .where(
+          and(
+            eq(producto.activo, true),
+            exists(activeProductFamily),
+            or(
+              isNull(lastSales.lastSaleTimestamp),
+              lt(lastSales.lastSaleTimestamp, since),
+            ),
+          ),
+        );
 
       const rows = sales.map((row) => ({
         code: row.code,
@@ -315,15 +418,15 @@ export async function topProducts(
         byUnits: top("units"),
         byAmount: top("cents"),
         // never sold first, then the longest without sales
-        idle: idle
+        idle: idleRows
           .map((row) => ({
             code: row.code,
             name: row.name,
             family: row.family,
             stock: Number(row.stock),
-            lastSale: row.last_sale,
-            daysWithoutSales: row.last_sale
-              ? daysBetween(row.last_sale, today)
+            lastSale: row.lastSale,
+            daysWithoutSales: row.lastSale
+              ? daysBetween(row.lastSale, today)
               : null,
           }))
           .sort(
