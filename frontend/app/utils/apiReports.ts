@@ -75,6 +75,37 @@ export interface ApiSalesByFamilyReport {
   families: ApiFamilySales[]; // biggest first, lines without a family last
 }
 
+export type ApiOrderLogEntry = {
+  modificationId: number;
+  date: string;
+  trackingNumber: string;
+  admin: { username: string; email: string };
+} & (
+  | {
+      kind: "product";
+      change: "added" | "removed" | "quantity";
+      product: { code: string; name: string; unitPrice: number };
+      before: number;
+      after: number;
+    }
+  | {
+      kind: "credit";
+      change: "credit" | "debt";
+      before: number;
+      after: number;
+    }
+  | { kind: "status"; before: string; after: string }
+  | { kind: "deliveryDate"; before: string | null; after: string | null }
+);
+
+export interface ApiOrderLogReport {
+  items: ApiOrderLogEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export const familyLabel = (name: string | null) => name ?? "Sin categoría";
 
 export interface SalesPeriodRow {
@@ -95,6 +126,7 @@ export const adminReports = [
   { to: "/admin/reports/margin", label: "Margen de ganancia" },
   { to: "/admin/reports/top-products", label: "Más vendidos" },
   { to: "/admin/reports/inventory-value", label: "Inventario valorizado" },
+  { to: "/admin/reports/order-log", label: "Bitácora de pedidos" },
 ];
 
 export const GROUP_BY_OPTIONS: { value: ReportGroupBy; label: string }[] = [

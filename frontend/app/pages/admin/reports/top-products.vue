@@ -93,6 +93,42 @@ const tops = computed(() =>
       ]
     : [],
 );
+const topByAmount = computed(() => data.value?.byAmount ?? []);
+const maxTopAmount = computed(() =>
+  Math.max(...topByAmount.value.map((row) => row.amount), 0),
+);
+const exportRows = computed(() => [
+  ...(data.value?.byUnits ?? []).map((row, index) => [
+    "Top por unidades",
+    index + 1,
+    row.code,
+    row.name,
+    row.family,
+    row.units,
+    toColones(row.amount),
+    row.deleted ? "Eliminado" : "Activo",
+  ]),
+  ...(data.value?.byAmount ?? []).map((row, index) => [
+    "Top por monto",
+    index + 1,
+    row.code,
+    row.name,
+    row.family,
+    row.units,
+    toColones(row.amount),
+    row.deleted ? "Eliminado" : "Activo",
+  ]),
+  ...(data.value?.idle ?? []).map((row) => [
+    "Sin ventas recientes",
+    null,
+    row.code,
+    row.name,
+    row.family,
+    row.stock,
+    row.lastSale,
+    row.daysWithoutSales,
+  ]),
+]);
 
 const format = (value: number) => formatPrice(toColones(value));
 const plural = (count: number, one: string, many: string) =>
@@ -177,6 +213,49 @@ async function applyFilters() {
       {{ reportErrorMessage(error) }}
     </p>
     <template v-else-if="data">
+      <AdminReportsExport
+        filename="productos-mas-vendidos.csv"
+        :headers="[
+          'Lista',
+          'Posición',
+          'Código',
+          'Producto',
+          'Familia',
+          'Unidades/Existencias',
+          'Monto/Última venta (CRC/fecha)',
+          'Estado/Días sin ventas',
+        ]"
+        :rows="exportRows"
+      />
+      <section
+        v-if="topByAmount.length"
+        class="report-view__panel product-chart"
+        aria-labelledby="top-product-chart"
+      >
+        <div class="report-view__panel-header">
+          <h3 id="top-product-chart">Monto vendido por producto</h3>
+        </div>
+        <ol class="product-chart__list">
+          <li v-for="row in topByAmount" :key="row.code">
+            <div class="product-chart__label">
+              <span>{{ row.name }} · {{ row.code }}</span>
+              <strong>{{ format(row.amount) }}</strong>
+            </div>
+            <div
+              class="product-chart__track"
+              role="img"
+              :aria-label="`${row.name}: ${format(row.amount)}`"
+            >
+              <span
+                class="product-chart__bar"
+                :style="{
+                  width: `${(row.amount / (maxTopAmount || 1)) * 100}%`,
+                }"
+              />
+            </div>
+          </li>
+        </ol>
+      </section>
       <div class="report-view__metrics">
         <article class="report-view__metric report-view__metric--primary">
           <h3>Unidades vendidas</h3>
@@ -359,6 +438,40 @@ async function applyFilters() {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5);
   align-items: start;
+}
+.product-chart__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.product-chart__label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+  font-size: var(--font-size-sm);
+}
+.product-chart__label span {
+  overflow-wrap: anywhere;
+}
+.product-chart__label strong {
+  flex: none;
+  color: var(--jogo-purple);
+  font-variant-numeric: tabular-nums;
+}
+.product-chart__track {
+  height: 8px;
+  overflow: hidden;
+  background: var(--jogo-lavender);
+  border-radius: var(--radius-full);
+}
+.product-chart__bar {
+  display: block;
+  height: 100%;
+  background: var(--jogo-purple);
+  border-radius: inherit;
 }
 .report-view__table .top-rank {
   width: 1%;

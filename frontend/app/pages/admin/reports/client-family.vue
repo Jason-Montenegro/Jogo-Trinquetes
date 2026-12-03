@@ -37,6 +37,14 @@ const { data, status, error, refresh } = await useAsyncData(
 const customersWithSales = computed(
   () => data.value?.rows.filter((row) => row.total > 0).length ?? 0,
 );
+const exportRows = computed(() =>
+  (data.value?.rows ?? []).map((row) => [
+    row.username,
+    row.name,
+    ...row.amounts.map(toColones),
+    toColones(row.total),
+  ]),
+);
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase();
   return (
@@ -109,6 +117,16 @@ async function applyDates() {
       {{ reportErrorMessage(error) }}
     </p>
     <template v-else-if="data">
+      <AdminReportsExport
+        filename="ventas-cliente-familia.csv"
+        :headers="[
+          'Usuario',
+          'Cliente',
+          ...data.families,
+          'Total (CRC)',
+        ]"
+        :rows="exportRows"
+      />
       <div class="report-view__metrics">
         <article class="report-view__metric report-view__metric--primary">
           <h3>Monto vendido</h3>
