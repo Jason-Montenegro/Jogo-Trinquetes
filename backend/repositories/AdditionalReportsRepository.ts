@@ -115,7 +115,11 @@ export async function inventoryValue(to: string) {
     .selectDistinctOn([productoEstadoInventario.codigoInterno], {
       code: productoEstadoInventario.codigoInterno,
       name: productoEstadoInventario.nombreProducto,
-      family: sql<string>`coalesce(${productoEstadoInventario.nombreCategoria}, 'Sin familia')`,
+      // a raw SQL column of a subquery needs an alias for the outer query to use it
+      family:
+        sql<string>`coalesce(${productoEstadoInventario.nombreCategoria}, 'Sin familia')`.as(
+          "family",
+        ),
       quantity: productoEstadoInventario.cantidadDisponible,
       minimum: productoEstadoInventario.umbralStock,
       unitCost: productoEstadoInventario.costoUnitario,
@@ -332,7 +336,9 @@ export async function topProducts(
       const familyLookup = tx
         .select({
           code: clasifica.codigoInterno,
-          family: sql<string | null>`min(${clasifica.nombreCategoria})`,
+          family: sql<string | null>`min(${clasifica.nombreCategoria})`.as(
+            "family",
+          ),
         })
         .from(clasifica)
         .groupBy(clasifica.codigoInterno)
@@ -340,7 +346,9 @@ export async function topProducts(
       const lastSales = tx
         .select({
           code: detallePedido.codigoInterno,
-          lastSaleTimestamp: max(pedido.fechaSolicitud),
+          lastSaleTimestamp: max(pedido.fechaSolicitud).as(
+            "last_sale_timestamp",
+          ),
         })
         .from(detallePedido)
         .innerJoin(pedido, eq(pedido.numeroGuia, detallePedido.numeroGuia))
