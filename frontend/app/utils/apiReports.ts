@@ -212,6 +212,35 @@ export function toSalesPeriodRows(
   });
 }
 
+// one row of AdminReportsHorizontalBars
+export interface HorizontalBarRow {
+  key: string;
+  label: string;
+  value: number | null; // null draws no bar, only valueText
+  valueText: string; // printed at the end of the bar
+  target?: number | null; // a marker on the same scale, e.g. a configured value
+  details: string[]; // extra lines of the hover/focus card
+  muted?: boolean; // drawn in gray so another row stands out
+}
+
+const compact = new Intl.NumberFormat("es-CR", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+// ₡2,6 M style, for chart labels and ticks; takes colones
+export function formatColonesCompact(colones: number): string {
+  return `${colones < 0 ? "−" : ""}₡${compact.format(Math.abs(colones))}`;
+}
+
+// a chart tick in %: whole numbers without decimals, negative ones signed
+export function formatPercentTick(value: number): string {
+  const text = Number.isInteger(value)
+    ? String(Math.abs(value))
+    : Math.abs(value).toFixed(1).replace(".", ",");
+  return `${value < 0 ? "−" : ""}${text} %`;
+}
+
 // 54,9 % style, 1 decimal
 export function formatPercent(value: number): string {
   return `${Math.abs(value).toFixed(1).replace(".", ",")} %`;

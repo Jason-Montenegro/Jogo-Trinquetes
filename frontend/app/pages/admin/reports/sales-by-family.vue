@@ -1,5 +1,8 @@
 <script lang="ts" setup>
-import type { ApiSalesByFamilyReport } from "~/utils/apiReports";
+import type {
+  ApiSalesByFamilyReport,
+  HorizontalBarRow,
+} from "~/utils/apiReports";
 
 definePageMeta({
   layout: "admin",
@@ -38,6 +41,42 @@ const {
 
 const colones = (usd: number) => formatPrice(toColones(usd));
 const hasSales = computed(() => (report.value?.totalAmount ?? 0) > 0);
+
+// the same rows, in the table's order, for the amount and the units charts:
+// two scales, so two charts side by side instead of one with two axes
+const familyBars = computed(() => {
+  const families = report.value?.families ?? [];
+  const row = (
+    family: (typeof families)[number],
+    value: number,
+    valueText: string,
+    details: string[],
+  ): HorizontalBarRow => ({
+    key: familyLabel(family.name),
+    label: familyLabel(family.name),
+    value,
+    valueText,
+    details: [...details, `${formatPercent(family.share)} del período`],
+  });
+  const units = (count: number) =>
+    `${count} ${count === 1 ? "unidad" : "unidades"}`;
+  return {
+    amount: families.map((family) =>
+      row(
+        family,
+        toColones(family.amount),
+        formatColonesCompact(toColones(family.amount)),
+        [colones(family.amount), units(family.units)],
+      ),
+    ),
+    units: families.map((family) =>
+      row(family, family.units, String(family.units), [
+        units(family.units),
+        colones(family.amount),
+      ]),
+    ),
+  };
+});
 const exportRows = computed(() =>
   (report.value?.families ?? []).map((family) => [
     familyLabel(family.name),
@@ -196,6 +235,26 @@ function generate() {
               }}</span>
             </li>
           </ul>
+        </section>
+
+        <section class="family-bars" aria-labelledby="family-bars-title">
+          <h3 id="family-bars-title" class="family-share__title">
+            Monto y unidades por familia
+          </h3>
+          <div class="family-bars__charts">
+            <AdminReportsHorizontalBars
+              title="Monto vendido"
+              label="Monto vendido por familia"
+              :rows="familyBars.amount"
+              :format-tick="formatColonesCompact"
+            />
+            <AdminReportsHorizontalBars
+              title="Unidades vendidas"
+              label="Unidades vendidas por familia"
+              :rows="familyBars.units"
+              :format-tick="(value: number) => String(value)"
+            />
+          </div>
         </section>
 
         <div class="report-table-wrapper">
@@ -408,6 +467,21 @@ function generate() {
   white-space: nowrap;
 }
 
+.family-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 24px;
+  border: 1px solid var(--jogo-border);
+  border-radius: var(--radius-lg);
+}
+
+.family-bars__charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6, 32px);
+}
+
 .family-share__empty {
   padding: var(--space-5);
   border: 1px solid var(--jogo-border);
@@ -424,6 +498,14 @@ function generate() {
 
   .family-share__title {
     font-size: 18px;
+  }
+
+  .family-bars {
+    padding: 20px;
+  }
+
+  .family-bars__charts {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .family-share__title-long {
