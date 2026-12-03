@@ -1,0 +1,2 @@
+CREATE INDEX "pedido_fecha_idx" ON "pedido" USING btree ("fecha_solicitud","numero_guia");--> statement-breakpoint
+CREATE INDEX "pedido_cliente_idx" ON "pedido" USING btree ("nombre_usuario","fecha_solicitud","numero_guia");

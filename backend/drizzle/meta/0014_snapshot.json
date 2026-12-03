@@ -1,0 +1,2325 @@
+{
+  "id": "3749e025-d562-4bc9-ac60-0832290c648b",
+  "prevId": "53896203-2565-40ce-b54a-d94272d73647",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.actualizacion_stock": {
+      "name": "actualizacion_stock",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "actualizacion_stock_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_producto_eliminado": {
+          "name": "id_producto_eliminado",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operacion": {
+          "name": "operacion",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_actualizacion": {
+          "name": "fecha_actualizacion",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_registro": {
+          "name": "fecha_registro",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "registrado_por": {
+          "name": "registrado_por",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "actualizacion_stock_producto_idx": {
+          "name": "actualizacion_stock_producto_idx",
+          "columns": [
+            {
+              "expression": "codigo_interno",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha_actualizacion",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "actualizacion_stock_producto_eliminado_idx": {
+          "name": "actualizacion_stock_producto_eliminado_idx",
+          "columns": [
+            {
+              "expression": "id_producto_eliminado",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_actualizacion_stock_producto": {
+          "name": "fk_actualizacion_stock_producto",
+          "tableFrom": "actualizacion_stock",
+          "tableTo": "producto",
+          "columnsFrom": [
+            "codigo_interno"
+          ],
+          "columnsTo": [
+            "codigo_interno"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "fk_actualizacion_stock_producto_eliminado": {
+          "name": "fk_actualizacion_stock_producto_eliminado",
+          "tableFrom": "actualizacion_stock",
+          "tableTo": "producto_eliminado",
+          "columnsFrom": [
+            "id_producto_eliminado"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "fk_actualizacion_stock_administrador": {
+          "name": "fk_actualizacion_stock_administrador",
+          "tableFrom": "actualizacion_stock",
+          "tableTo": "administrador",
+          "columnsFrom": [
+            "registrado_por"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_actualizacion_stock_operacion": {
+          "name": "rvw_actualizacion_stock_operacion",
+          "value": "\"actualizacion_stock\".\"operacion\" IN ('Entrada', 'Salida')"
+        },
+        "rvw_actualizacion_stock_cantidad": {
+          "name": "rvw_actualizacion_stock_cantidad",
+          "value": "\"actualizacion_stock\".\"cantidad\" > 0"
+        },
+        "rvw_actualizacion_stock_producto": {
+          "name": "rvw_actualizacion_stock_producto",
+          "value": "num_nonnulls(\"actualizacion_stock\".\"codigo_interno\", \"actualizacion_stock\".\"id_producto_eliminado\") >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.administrador": {
+      "name": "administrador",
+      "schema": "",
+      "columns": {
+        "nombre_usuario": {
+          "name": "nombre_usuario",
+          "type": "varchar(30)",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_administrador_usuario": {
+          "name": "fk_administrador_usuario",
+          "tableFrom": "administrador",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "nombre_usuario"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.aplica_a": {
+      "name": "aplica_a",
+      "schema": "",
+      "columns": {
+        "id_promocion": {
+          "name": "id_promocion",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_aplica_a_promocion": {
+          "name": "fk_aplica_a_promocion",
+          "tableFrom": "aplica_a",
+          "tableTo": "promocion",
+          "columnsFrom": [
+            "id_promocion"
+          ],
+          "columnsTo": [
+            "id_promocion"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "fk_aplica_a_producto": {
+          "name": "fk_aplica_a_producto",
+          "tableFrom": "aplica_a",
+          "tableTo": "producto",
+          "columnsFrom": [
+            "codigo_interno"
+          ],
+          "columnsTo": [
+            "codigo_interno"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "aplica_a_pkey": {
+          "name": "aplica_a_pkey",
+          "columns": [
+            "id_promocion",
+            "codigo_interno"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.auditoria": {
+      "name": "auditoria",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "auditoria_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "accion": {
+          "name": "accion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "referencia": {
+          "name": "referencia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "datos": {
+          "name": "datos",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "auditoria_referencia_idx": {
+          "name": "auditoria_referencia_idx",
+          "columns": [
+            {
+              "expression": "referencia",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cambio_pedido": {
+      "name": "cambio_pedido",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "cambio_pedido_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "id_modificacion": {
+          "name": "id_modificacion",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre_producto": {
+          "name": "nombre_producto",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "precio_unitario": {
+          "name": "precio_unitario",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cantidad_anterior": {
+          "name": "cantidad_anterior",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cantidad_nueva": {
+          "name": "cantidad_nueva",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estado_anterior": {
+          "name": "estado_anterior",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estado_nuevo": {
+          "name": "estado_nuevo",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha_entrega_anterior": {
+          "name": "fecha_entrega_anterior",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha_entrega_nueva": {
+          "name": "fecha_entrega_nueva",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "cambio_pedido_modificacion_idx": {
+          "name": "cambio_pedido_modificacion_idx",
+          "columns": [
+            {
+              "expression": "id_modificacion",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_cambio_pedido_modificacion": {
+          "name": "fk_cambio_pedido_modificacion",
+          "tableFrom": "cambio_pedido",
+          "tableTo": "modificacion_pedido",
+          "columnsFrom": [
+            "id_modificacion"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_cambio_pedido_producto": {
+          "name": "rvw_cambio_pedido_producto",
+          "value": "(\"cambio_pedido\".\"tipo\" = 'Producto') = (num_nonnulls(\"cambio_pedido\".\"codigo_interno\", \"cambio_pedido\".\"nombre_producto\", \"cambio_pedido\".\"precio_unitario\", \"cambio_pedido\".\"cantidad_anterior\", \"cambio_pedido\".\"cantidad_nueva\") = 5)\n        AND (\"cambio_pedido\".\"tipo\" = 'Producto' OR num_nonnulls(\"cambio_pedido\".\"codigo_interno\", \"cambio_pedido\".\"nombre_producto\", \"cambio_pedido\".\"precio_unitario\", \"cambio_pedido\".\"cantidad_anterior\", \"cambio_pedido\".\"cantidad_nueva\") = 0)\n        AND \"cambio_pedido\".\"precio_unitario\" >= 0\n        AND \"cambio_pedido\".\"cantidad_anterior\" >= 0\n        AND \"cambio_pedido\".\"cantidad_nueva\" >= 0\n        AND \"cambio_pedido\".\"cantidad_anterior\" <> \"cambio_pedido\".\"cantidad_nueva\""
+        },
+        "rvw_cambio_pedido_estado": {
+          "name": "rvw_cambio_pedido_estado",
+          "value": "(\"cambio_pedido\".\"tipo\" = 'Estado') = (num_nonnulls(\"cambio_pedido\".\"estado_anterior\", \"cambio_pedido\".\"estado_nuevo\") = 2)\n        AND (\"cambio_pedido\".\"tipo\" = 'Estado' OR num_nonnulls(\"cambio_pedido\".\"estado_anterior\", \"cambio_pedido\".\"estado_nuevo\") = 0)\n        AND \"cambio_pedido\".\"estado_anterior\" <> \"cambio_pedido\".\"estado_nuevo\""
+        },
+        "rvw_cambio_pedido_entrega": {
+          "name": "rvw_cambio_pedido_entrega",
+          "value": "CASE WHEN \"cambio_pedido\".\"tipo\" = 'Entrega'\n        THEN \"cambio_pedido\".\"fecha_entrega_anterior\" IS DISTINCT FROM \"cambio_pedido\".\"fecha_entrega_nueva\"\n        ELSE num_nonnulls(\"cambio_pedido\".\"fecha_entrega_anterior\", \"cambio_pedido\".\"fecha_entrega_nueva\") = 0 END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.canton": {
+      "name": "canton",
+      "schema": "",
+      "columns": {
+        "nombre_canton": {
+          "name": "nombre_canton",
+          "type": "varchar(30)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nombre_provincia": {
+          "name": "nombre_provincia",
+          "type": "varchar(15)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_canton_provincia": {
+          "name": "fk_canton_provincia",
+          "tableFrom": "canton",
+          "tableTo": "provincia",
+          "columnsFrom": [
+            "nombre_provincia"
+          ],
+          "columnsTo": [
+            "nombre_provincia"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_canton_nombre": {
+          "name": "rvw_canton_nombre",
+          "value": "\"canton\".\"nombre_canton\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.carrito": {
+      "name": "carrito",
+      "schema": "",
+      "columns": {
+        "nombre_usuario": {
+          "name": "nombre_usuario",
+          "type": "varchar(30)",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_carrito_cliente": {
+          "name": "fk_carrito_cliente",
+          "tableFrom": "carrito",
+          "tableTo": "cliente",
+          "columnsFrom": [
+            "nombre_usuario"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.categoria": {
+      "name": "categoria",
+      "schema": "",
+      "columns": {
+        "nombre_categoria": {
+          "name": "nombre_categoria",
+          "type": "varchar(50)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "abreviatura": {
+          "name": "abreviatura",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "costo_importacion": {
+          "name": "costo_importacion",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "margen_ganancia": {
+          "name": "margen_ganancia",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "categoria_abreviatura_key": {
+          "name": "categoria_abreviatura_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "abreviatura"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "rvw_categoria_nombre": {
+          "name": "rvw_categoria_nombre",
+          "value": "\"categoria\".\"nombre_categoria\" <> ''"
+        },
+        "rvw_categoria_abreviatura": {
+          "name": "rvw_categoria_abreviatura",
+          "value": "\"categoria\".\"abreviatura\" <> ''"
+        },
+        "rvw_categoria_costo_importacion": {
+          "name": "rvw_categoria_costo_importacion",
+          "value": "\"categoria\".\"costo_importacion\" >= 0"
+        },
+        "rvw_categoria_margen_ganancia": {
+          "name": "rvw_categoria_margen_ganancia",
+          "value": "\"categoria\".\"margen_ganancia\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.categoria_cliente": {
+      "name": "categoria_cliente",
+      "schema": "",
+      "columns": {
+        "nombre_categoria_cliente": {
+          "name": "nombre_categoria_cliente",
+          "type": "varchar(20)",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_categoria_cliente_nombre": {
+          "name": "rvw_categoria_cliente_nombre",
+          "value": "\"categoria_cliente\".\"nombre_categoria_cliente\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.clasifica": {
+      "name": "clasifica",
+      "schema": "",
+      "columns": {
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_categoria": {
+          "name": "nombre_categoria",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_clasifica_producto": {
+          "name": "fk_clasifica_producto",
+          "tableFrom": "clasifica",
+          "tableTo": "producto",
+          "columnsFrom": [
+            "codigo_interno"
+          ],
+          "columnsTo": [
+            "codigo_interno"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "fk_clasifica_categoria": {
+          "name": "fk_clasifica_categoria",
+          "tableFrom": "clasifica",
+          "tableTo": "categoria",
+          "columnsFrom": [
+            "nombre_categoria"
+          ],
+          "columnsTo": [
+            "nombre_categoria"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "clasifica_pkey": {
+          "name": "clasifica_pkey",
+          "columns": [
+            "codigo_interno",
+            "nombre_categoria"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cliente": {
+      "name": "cliente",
+      "schema": "",
+      "columns": {
+        "nombre_usuario": {
+          "name": "nombre_usuario",
+          "type": "varchar(30)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "identificacion": {
+          "name": "identificacion",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_completo": {
+          "name": "nombre_completo",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "telefono": {
+          "name": "telefono",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre_categoria_cliente": {
+          "name": "nombre_categoria_cliente",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credito": {
+          "name": "credito",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_cliente_usuario": {
+          "name": "fk_cliente_usuario",
+          "tableFrom": "cliente",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "nombre_usuario"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "fk_cliente_categoria": {
+          "name": "fk_cliente_categoria",
+          "tableFrom": "cliente",
+          "tableTo": "categoria_cliente",
+          "columnsFrom": [
+            "nombre_categoria_cliente"
+          ],
+          "columnsTo": [
+            "nombre_categoria_cliente"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cliente_identificacion_key": {
+          "name": "cliente_identificacion_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "identificacion"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "rvw_cliente_identificacion": {
+          "name": "rvw_cliente_identificacion",
+          "value": "\"cliente\".\"identificacion\" <> ''"
+        },
+        "rvw_cliente_nombre": {
+          "name": "rvw_cliente_nombre",
+          "value": "\"cliente\".\"nombre_completo\" <> ''"
+        },
+        "rvw_cliente_telefono": {
+          "name": "rvw_cliente_telefono",
+          "value": "\"cliente\".\"telefono\" IS NULL OR \"cliente\".\"telefono\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.condicion_promocion": {
+      "name": "condicion_promocion",
+      "schema": "",
+      "columns": {
+        "id_promocion": {
+          "name": "id_promocion",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "condicion": {
+          "name": "condicion",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_condicion_promocion": {
+          "name": "fk_condicion_promocion",
+          "tableFrom": "condicion_promocion",
+          "tableTo": "promocion",
+          "columnsFrom": [
+            "id_promocion"
+          ],
+          "columnsTo": [
+            "id_promocion"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "condicion_promocion_pkey": {
+          "name": "condicion_promocion_pkey",
+          "columns": [
+            "id_promocion",
+            "condicion"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_condicion": {
+          "name": "rvw_condicion",
+          "value": "\"condicion_promocion\".\"condicion\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.detalle_carrito": {
+      "name": "detalle_carrito",
+      "schema": "",
+      "columns": {
+        "nombre_usuario": {
+          "name": "nombre_usuario",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_detalle_carrito_carrito": {
+          "name": "fk_detalle_carrito_carrito",
+          "tableFrom": "detalle_carrito",
+          "tableTo": "carrito",
+          "columnsFrom": [
+            "nombre_usuario"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "fk_detalle_carrito_producto": {
+          "name": "fk_detalle_carrito_producto",
+          "tableFrom": "detalle_carrito",
+          "tableTo": "producto",
+          "columnsFrom": [
+            "codigo_interno"
+          ],
+          "columnsTo": [
+            "codigo_interno"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "detalle_carrito_pkey": {
+          "name": "detalle_carrito_pkey",
+          "columns": [
+            "nombre_usuario",
+            "codigo_interno"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "detalle_carrito_cantidad_check": {
+          "name": "detalle_carrito_cantidad_check",
+          "value": "\"detalle_carrito\".\"cantidad\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.detalle_pedido": {
+      "name": "detalle_pedido",
+      "schema": "",
+      "columns": {
+        "numero_guia": {
+          "name": "numero_guia",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "precio_unitario": {
+          "name": "precio_unitario",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unidades_reservadas": {
+          "name": "unidades_reservadas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contra_pedido": {
+          "name": "contra_pedido",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "detalle_pedido_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "id_producto_eliminado": {
+          "name": "id_producto_eliminado",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "costo_unitario": {
+          "name": "costo_unitario",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "margen_ganancia_venta": {
+          "name": "margen_ganancia_venta",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_producto": {
+          "name": "nombre_producto",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_categoria": {
+          "name": "nombre_categoria",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "detalle_pedido_producto_idx": {
+          "name": "detalle_pedido_producto_idx",
+          "columns": [
+            {
+              "expression": "codigo_interno",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "detalle_pedido_producto_eliminado_idx": {
+          "name": "detalle_pedido_producto_eliminado_idx",
+          "columns": [
+            {
+              "expression": "id_producto_eliminado",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_detalle_pedido_pedido": {
+          "name": "fk_detalle_pedido_pedido",
+          "tableFrom": "detalle_pedido",
+          "tableTo": "pedido",
+          "columnsFrom": [
+            "numero_guia"
+          ],
+          "columnsTo": [
+            "numero_guia"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "fk_detalle_pedido_producto": {
+          "name": "fk_detalle_pedido_producto",
+          "tableFrom": "detalle_pedido",
+          "tableTo": "producto",
+          "columnsFrom": [
+            "codigo_interno"
+          ],
+          "columnsTo": [
+            "codigo_interno"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "fk_detalle_pedido_producto_eliminado": {
+          "name": "fk_detalle_pedido_producto_eliminado",
+          "tableFrom": "detalle_pedido",
+          "tableTo": "producto_eliminado",
+          "columnsFrom": [
+            "id_producto_eliminado"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "detalle_pedido_producto_unq": {
+          "name": "detalle_pedido_producto_unq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "numero_guia",
+            "codigo_interno"
+          ]
+        },
+        "detalle_pedido_producto_eliminado_unq": {
+          "name": "detalle_pedido_producto_eliminado_unq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "numero_guia",
+            "id_producto_eliminado"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "detalle_pedido_cantidad_check": {
+          "name": "detalle_pedido_cantidad_check",
+          "value": "\"detalle_pedido\".\"cantidad\" > 0"
+        },
+        "rvw_precio_unitario": {
+          "name": "rvw_precio_unitario",
+          "value": "\"detalle_pedido\".\"precio_unitario\" >= 0"
+        },
+        "rvw_costo_unitario": {
+          "name": "rvw_costo_unitario",
+          "value": "\"detalle_pedido\".\"costo_unitario\" >= 0"
+        },
+        "rvw_margen_ganancia_venta": {
+          "name": "rvw_margen_ganancia_venta",
+          "value": "\"detalle_pedido\".\"margen_ganancia_venta\" >= 0"
+        },
+        "rvw_detalle_pedido_nombre_producto": {
+          "name": "rvw_detalle_pedido_nombre_producto",
+          "value": "\"detalle_pedido\".\"nombre_producto\" <> ''"
+        },
+        "rvw_detalle_pedido_producto": {
+          "name": "rvw_detalle_pedido_producto",
+          "value": "num_nonnulls(\"detalle_pedido\".\"codigo_interno\", \"detalle_pedido\".\"id_producto_eliminado\") >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.distrito": {
+      "name": "distrito",
+      "schema": "",
+      "columns": {
+        "nombre_canton": {
+          "name": "nombre_canton",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_distrito": {
+          "name": "nombre_distrito",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_distrito_canton": {
+          "name": "fk_distrito_canton",
+          "tableFrom": "distrito",
+          "tableTo": "canton",
+          "columnsFrom": [
+            "nombre_canton"
+          ],
+          "columnsTo": [
+            "nombre_canton"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "distrito_pkey": {
+          "name": "distrito_pkey",
+          "columns": [
+            "nombre_canton",
+            "nombre_distrito"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_distrito_nombre": {
+          "name": "rvw_distrito_nombre",
+          "value": "\"distrito\".\"nombre_distrito\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.imagen_producto": {
+      "name": "imagen_producto",
+      "schema": "",
+      "columns": {
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alt_text": {
+          "name": "alt_text",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "es_principal": {
+          "name": "es_principal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "imagen_producto_principal_key": {
+          "name": "imagen_producto_principal_key",
+          "columns": [
+            {
+              "expression": "codigo_interno",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"imagen_producto\".\"es_principal\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_imagen_producto": {
+          "name": "fk_imagen_producto",
+          "tableFrom": "imagen_producto",
+          "tableTo": "producto",
+          "columnsFrom": [
+            "codigo_interno"
+          ],
+          "columnsTo": [
+            "codigo_interno"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "imagen_producto_pkey": {
+          "name": "imagen_producto_pkey",
+          "columns": [
+            "codigo_interno",
+            "url"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_imagen_url": {
+          "name": "rvw_imagen_url",
+          "value": "\"imagen_producto\".\"url\" <> ''"
+        },
+        "rvw_imagen_alt_text": {
+          "name": "rvw_imagen_alt_text",
+          "value": "\"imagen_producto\".\"alt_text\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.modificacion_pedido": {
+      "name": "modificacion_pedido",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "modificacion_pedido_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "numero_guia": {
+          "name": "numero_guia",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "registrado_por": {
+          "name": "registrado_por",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "modificacion_pedido_pedido_idx": {
+          "name": "modificacion_pedido_pedido_idx",
+          "columns": [
+            {
+              "expression": "numero_guia",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "modificacion_pedido_fecha_idx": {
+          "name": "modificacion_pedido_fecha_idx",
+          "columns": [
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_modificacion_pedido_pedido": {
+          "name": "fk_modificacion_pedido_pedido",
+          "tableFrom": "modificacion_pedido",
+          "tableTo": "pedido",
+          "columnsFrom": [
+            "numero_guia"
+          ],
+          "columnsTo": [
+            "numero_guia"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "fk_modificacion_pedido_administrador": {
+          "name": "fk_modificacion_pedido_administrador",
+          "tableFrom": "modificacion_pedido",
+          "tableTo": "administrador",
+          "columnsFrom": [
+            "registrado_por"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.movimiento_credito": {
+      "name": "movimiento_credito",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "movimiento_credito_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "nombre_usuario": {
+          "name": "nombre_usuario",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monto": {
+          "name": "monto",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saldo": {
+          "name": "saldo",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "numero_guia": {
+          "name": "numero_guia",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_cambio": {
+          "name": "id_cambio",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "registrado_por": {
+          "name": "registrado_por",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "movimiento_credito_cliente_idx": {
+          "name": "movimiento_credito_cliente_idx",
+          "columns": [
+            {
+              "expression": "nombre_usuario",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "movimiento_credito_pedido_idx": {
+          "name": "movimiento_credito_pedido_idx",
+          "columns": [
+            {
+              "expression": "numero_guia",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_movimiento_credito_cliente": {
+          "name": "fk_movimiento_credito_cliente",
+          "tableFrom": "movimiento_credito",
+          "tableTo": "cliente",
+          "columnsFrom": [
+            "nombre_usuario"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "fk_movimiento_credito_pedido": {
+          "name": "fk_movimiento_credito_pedido",
+          "tableFrom": "movimiento_credito",
+          "tableTo": "pedido",
+          "columnsFrom": [
+            "numero_guia"
+          ],
+          "columnsTo": [
+            "numero_guia"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "fk_movimiento_credito_cambio": {
+          "name": "fk_movimiento_credito_cambio",
+          "tableFrom": "movimiento_credito",
+          "tableTo": "cambio_pedido",
+          "columnsFrom": [
+            "id_cambio"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "fk_movimiento_credito_administrador": {
+          "name": "fk_movimiento_credito_administrador",
+          "tableFrom": "movimiento_credito",
+          "tableTo": "administrador",
+          "columnsFrom": [
+            "registrado_por"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "movimiento_credito_cambio_unq": {
+          "name": "movimiento_credito_cambio_unq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id_cambio"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "rvw_movimiento_credito_monto": {
+          "name": "rvw_movimiento_credito_monto",
+          "value": "\"movimiento_credito\".\"monto\" <> 0"
+        },
+        "rvw_movimiento_credito_motivo": {
+          "name": "rvw_movimiento_credito_motivo",
+          "value": "\"movimiento_credito\".\"motivo\" <> ''"
+        },
+        "rvw_movimiento_credito_cambio": {
+          "name": "rvw_movimiento_credito_cambio",
+          "value": "\"movimiento_credito\".\"id_cambio\" IS NULL OR num_nonnulls(\"movimiento_credito\".\"numero_guia\", \"movimiento_credito\".\"registrado_por\") = 2"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pedido": {
+      "name": "pedido",
+      "schema": "",
+      "columns": {
+        "numero_guia": {
+          "name": "numero_guia",
+          "type": "varchar(50)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nombre_usuario": {
+          "name": "nombre_usuario",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_solicitud": {
+          "name": "fecha_solicitud",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_DATE"
+        },
+        "fecha_entrega": {
+          "name": "fecha_entrega",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "varchar(15)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Pendiente'"
+        },
+        "metodo_pago": {
+          "name": "metodo_pago",
+          "type": "varchar(15)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_canton": {
+          "name": "nombre_canton",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_distrito": {
+          "name": "nombre_distrito",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "senias": {
+          "name": "senias",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "pedido_fecha_idx": {
+          "name": "pedido_fecha_idx",
+          "columns": [
+            {
+              "expression": "fecha_solicitud",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero_guia",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pedido_cliente_idx": {
+          "name": "pedido_cliente_idx",
+          "columns": [
+            {
+              "expression": "nombre_usuario",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha_solicitud",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "numero_guia",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fk_pedido_cliente": {
+          "name": "fk_pedido_cliente",
+          "tableFrom": "pedido",
+          "tableTo": "cliente",
+          "columnsFrom": [
+            "nombre_usuario"
+          ],
+          "columnsTo": [
+            "nombre_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "fk_pedido_distrito": {
+          "name": "fk_pedido_distrito",
+          "tableFrom": "pedido",
+          "tableTo": "distrito",
+          "columnsFrom": [
+            "nombre_canton",
+            "nombre_distrito"
+          ],
+          "columnsTo": [
+            "nombre_canton",
+            "nombre_distrito"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_pedido_guia": {
+          "name": "rvw_pedido_guia",
+          "value": "\"pedido\".\"numero_guia\" <> ''"
+        },
+        "rvw_pedido_senas": {
+          "name": "rvw_pedido_senas",
+          "value": "\"pedido\".\"senias\" <> ''"
+        },
+        "rvw_estado": {
+          "name": "rvw_estado",
+          "value": "\"pedido\".\"estado\" IN ('Pendiente', 'En proceso', 'Enviado', 'Entregado', 'Cancelado')"
+        },
+        "rvw_metodo_pago": {
+          "name": "rvw_metodo_pago",
+          "value": "\"pedido\".\"metodo_pago\" IN ('Tarjeta', 'Transferencia', 'SINPE', 'Efectivo')"
+        },
+        "rvw_fecha_entrega": {
+          "name": "rvw_fecha_entrega",
+          "value": "\"pedido\".\"fecha_entrega\" >= \"pedido\".\"fecha_solicitud\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.producto": {
+      "name": "producto",
+      "schema": "",
+      "columns": {
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "codigo_externo": {
+          "name": "codigo_externo",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "costo_importacion": {
+          "name": "costo_importacion",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "costo_item": {
+          "name": "costo_item",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "margen_ganancia": {
+          "name": "margen_ganancia",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad_disponible": {
+          "name": "cantidad_disponible",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "umbral_stock": {
+          "name": "umbral_stock",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "permite_contra_pedido": {
+          "name": "permite_contra_pedido",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "fecha_creacion": {
+          "name": "fecha_creacion",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_producto_codigo_interno": {
+          "name": "rvw_producto_codigo_interno",
+          "value": "\"producto\".\"codigo_interno\" <> ''"
+        },
+        "rvw_producto_codigo_externo": {
+          "name": "rvw_producto_codigo_externo",
+          "value": "\"producto\".\"codigo_externo\" IS NULL OR \"producto\".\"codigo_externo\" <> ''"
+        },
+        "rvw_producto_nombre": {
+          "name": "rvw_producto_nombre",
+          "value": "\"producto\".\"nombre\" <> ''"
+        },
+        "rvw_producto_descripcion": {
+          "name": "rvw_producto_descripcion",
+          "value": "\"producto\".\"descripcion\" <> ''"
+        },
+        "rvw_costo_importacion": {
+          "name": "rvw_costo_importacion",
+          "value": "\"producto\".\"costo_importacion\" >= 0"
+        },
+        "rvw_costo_item": {
+          "name": "rvw_costo_item",
+          "value": "\"producto\".\"costo_item\" >= 0"
+        },
+        "rvw_margen_ganancia": {
+          "name": "rvw_margen_ganancia",
+          "value": "\"producto\".\"margen_ganancia\" >= 0"
+        },
+        "rvw_cantidad_disponible": {
+          "name": "rvw_cantidad_disponible",
+          "value": "\"producto\".\"cantidad_disponible\" >= 0"
+        },
+        "rvw_umbral_stock": {
+          "name": "rvw_umbral_stock",
+          "value": "\"producto\".\"umbral_stock\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.producto_eliminado": {
+      "name": "producto_eliminado",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "producto_eliminado_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_externo": {
+          "name": "codigo_externo",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "costo_importacion": {
+          "name": "costo_importacion",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "costo_item": {
+          "name": "costo_item",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "margen_ganancia": {
+          "name": "margen_ganancia",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad_disponible": {
+          "name": "cantidad_disponible",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "umbral_stock": {
+          "name": "umbral_stock",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permite_contra_pedido": {
+          "name": "permite_contra_pedido",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_creacion": {
+          "name": "fecha_creacion",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categorias": {
+          "name": "categorias",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "imagenes": {
+          "name": "imagenes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_eliminacion": {
+          "name": "fecha_eliminacion",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "eliminado_por": {
+          "name": "eliminado_por",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.producto_estado_inventario": {
+      "name": "producto_estado_inventario",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "producto_estado_inventario_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "codigo_interno": {
+          "name": "codigo_interno",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "nombre_producto": {
+          "name": "nombre_producto",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_categoria": {
+          "name": "nombre_categoria",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cantidad_disponible": {
+          "name": "cantidad_disponible",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "umbral_stock": {
+          "name": "umbral_stock",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "costo_unitario": {
+          "name": "costo_unitario",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminado": {
+          "name": "eliminado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "producto_estado_inventario_codigo_fecha_idx": {
+          "name": "producto_estado_inventario_codigo_fecha_idx",
+          "columns": [
+            {
+              "expression": "codigo_interno",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fecha",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_producto_estado_inventario_cantidad": {
+          "name": "rvw_producto_estado_inventario_cantidad",
+          "value": "\"producto_estado_inventario\".\"cantidad_disponible\" >= 0"
+        },
+        "rvw_producto_estado_inventario_umbral": {
+          "name": "rvw_producto_estado_inventario_umbral",
+          "value": "\"producto_estado_inventario\".\"umbral_stock\" >= 0"
+        },
+        "rvw_producto_estado_inventario_costo": {
+          "name": "rvw_producto_estado_inventario_costo",
+          "value": "\"producto_estado_inventario\".\"costo_unitario\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.promocion": {
+      "name": "promocion",
+      "schema": "",
+      "columns": {
+        "id_promocion": {
+          "name": "id_promocion",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "promocion_id_promocion_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "codigo_promocional": {
+          "name": "codigo_promocional",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "porcentaje_descuento": {
+          "name": "porcentaje_descuento",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "limite_descuento": {
+          "name": "limite_descuento",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre_categoria_cliente_elegible": {
+          "name": "nombre_categoria_cliente_elegible",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha_inicio": {
+          "name": "fecha_inicio",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fecha_fin": {
+          "name": "fecha_fin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_promocion_categoria_cliente": {
+          "name": "fk_promocion_categoria_cliente",
+          "tableFrom": "promocion",
+          "tableTo": "categoria_cliente",
+          "columnsFrom": [
+            "nombre_categoria_cliente_elegible"
+          ],
+          "columnsTo": [
+            "nombre_categoria_cliente"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "promocion_codigo_promocional_key": {
+          "name": "promocion_codigo_promocional_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "codigo_promocional"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "rvw_promocion_codigo": {
+          "name": "rvw_promocion_codigo",
+          "value": "\"promocion\".\"codigo_promocional\" <> ''"
+        },
+        "rvw_porcentaje_descuento": {
+          "name": "rvw_porcentaje_descuento",
+          "value": "\"promocion\".\"porcentaje_descuento\" BETWEEN 0 AND 100"
+        },
+        "rvw_limite_descuento": {
+          "name": "rvw_limite_descuento",
+          "value": "\"promocion\".\"limite_descuento\" >= 0"
+        },
+        "rvw_vigencia_promocion": {
+          "name": "rvw_vigencia_promocion",
+          "value": "\"promocion\".\"fecha_fin\" >= \"promocion\".\"fecha_inicio\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.provincia": {
+      "name": "provincia",
+      "schema": "",
+      "columns": {
+        "nombre_provincia": {
+          "name": "nombre_provincia",
+          "type": "varchar(15)",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rvw_provincia_nombre": {
+          "name": "rvw_provincia_nombre",
+          "value": "\"provincia\".\"nombre_provincia\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usuario": {
+      "name": "usuario",
+      "schema": "",
+      "columns": {
+        "nombre_usuario": {
+          "name": "nombre_usuario",
+          "type": "varchar(30)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "correo": {
+          "name": "correo",
+          "type": "varchar(254)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contrasena": {
+          "name": "contrasena",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usuario_correo_key": {
+          "name": "usuario_correo_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "correo"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "rvw_usuario_nombre": {
+          "name": "rvw_usuario_nombre",
+          "value": "\"usuario\".\"nombre_usuario\" <> ''"
+        },
+        "rvw_usuario_correo": {
+          "name": "rvw_usuario_correo",
+          "value": "\"usuario\".\"correo\" <> ''"
+        },
+        "rvw_usuario_contrasenia": {
+          "name": "rvw_usuario_contrasenia",
+          "value": "\"usuario\".\"contrasena\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

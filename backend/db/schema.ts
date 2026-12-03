@@ -468,6 +468,15 @@ export const pedido = pgTable(
       "rvw_fecha_entrega",
       sql`${table.fechaEntrega} >= ${table.fechaSolicitud}`,
     ),
+    // newest-first order lists (read backwards) and date ranges in the reports
+    index("pedido_fecha_idx").on(table.fechaSolicitud, table.numeroGuia),
+    // a client's orders already in date order; also backs fk_pedido_cliente, so
+    // renaming or deleting a client finds its orders without reading every order
+    index("pedido_cliente_idx").on(
+      table.nombreUsuario,
+      table.fechaSolicitud,
+      table.numeroGuia,
+    ),
   ],
 );
 
