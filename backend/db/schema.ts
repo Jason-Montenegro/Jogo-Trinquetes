@@ -253,6 +253,46 @@ export const productoEliminado = pgTable("producto_eliminado", {
     .defaultNow(),
   eliminadoPor: varchar("eliminado_por", { length: 30 }).notNull(),
 });
+
+export const productoEstadoInventario = pgTable(
+  "producto_estado_inventario",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
+    fecha: timestamp("fecha", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+    nombreProducto: varchar("nombre_producto", { length: 150 }).notNull(),
+    nombreCategoria: varchar("nombre_categoria", { length: 50 }),
+    cantidadDisponible: integer("cantidad_disponible").notNull(),
+    umbralStock: integer("umbral_stock").notNull(),
+    costoUnitario: numeric("costo_unitario", {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
+    eliminado: boolean("eliminado").notNull().default(false),
+  },
+  (table) => [
+    check(
+      "rvw_producto_estado_inventario_cantidad",
+      sql`${table.cantidadDisponible} >= 0`,
+    ),
+    check(
+      "rvw_producto_estado_inventario_umbral",
+      sql`${table.umbralStock} >= 0`,
+    ),
+    check(
+      "rvw_producto_estado_inventario_costo",
+      sql`${table.costoUnitario} >= 0`,
+    ),
+    index("producto_estado_inventario_codigo_fecha_idx").on(
+      table.codigoInterno,
+      table.fecha,
+      table.id,
+    ),
+  ],
+);
+
 export const actualizacionStock = pgTable(
   "actualizacion_stock",
   {
@@ -501,6 +541,10 @@ export const detallePedido = pgTable(
       precision: 12,
       scale: 2,
     }).notNull(), // item cost plus importation, without margin or tax
+    margenGananciaVenta: numeric("margen_ganancia_venta", {
+      precision: 5,
+      scale: 2,
+    }).notNull(),
     nombreProducto: varchar("nombre_producto", { length: 150 }).notNull(),
     // null only for lines older than this column whose family could not be recovered
     nombreCategoria: varchar("nombre_categoria", { length: 50 }),
@@ -539,6 +583,10 @@ export const detallePedido = pgTable(
       .onDelete("restrict"),
     check("rvw_precio_unitario", sql`${table.precioUnitario} >= 0`),
     check("rvw_costo_unitario", sql`${table.costoUnitario} >= 0`),
+    check(
+      "rvw_margen_ganancia_venta",
+      sql`${table.margenGananciaVenta} >= 0`,
+    ),
     check(
       "rvw_detalle_pedido_nombre_producto",
       sql`${table.nombreProducto} <> ''`,

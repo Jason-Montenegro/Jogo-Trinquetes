@@ -183,6 +183,7 @@ export async function changeOrderItems(
       unidadesReservadas: reserved,
       contraPedido: reserved < quantity,
       costoUnitario: pricing.totalCost.toFixed(2),
+      margenGananciaVenta: product.margenGanancia,
       nombreProducto: product.nombre,
       nombreCategoria: activeCategory.name,
     });

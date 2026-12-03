@@ -143,6 +143,7 @@ const CheckoutRepository = {
           contraPedido: line.quantity > fromStock,
           unidadesReservadas: fromStock,
           costoUnitario: pricing.totalCost.toFixed(2),
+          margenGananciaVenta: product.margenGanancia,
           nombreProducto: product.nombre,
           nombreCategoria: category.name,
         });
