@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { HorizontalBarRow } from "~/utils/apiReports";
+
 type Margin = {
   sale: number;
   cost: number;
@@ -123,6 +125,30 @@ function comparison(row: Margin) {
     : { text: `▲ ${text} pts sobre lo configurado`, tone: "above" };
 }
 
+// every family, highest margin first, against the margin configured for it;
+// choosing one family keeps the others in gray for comparison
+const marginBars = computed<HorizontalBarRow[]>(() =>
+  [...(data.value?.families ?? [])]
+    .sort(
+      (left, right) =>
+        (right.margin ?? -Infinity) - (left.margin ?? -Infinity) ||
+        left.family.localeCompare(right.family),
+    )
+    .map((row) => ({
+      key: row.family,
+      label: row.family,
+      value: row.margin,
+      valueText: row.margin === null ? "Sin costo" : percent(row.margin),
+      target: row.configured,
+      details: [
+        `Configurado: ${percent(row.configured)}`,
+        comparison(row).text,
+        `Utilidad: ${format(row.profit)}`,
+      ],
+      muted: !isAll.value && row.family !== applied.value.family,
+    })),
+);
+
 async function applyFilters() {
   formError.value = "";
   if (!filters.from || !filters.to || filters.from > filters.to) {
@@ -242,6 +268,15 @@ async function applyFilters() {
         <p v-if="!families.length" class="report-view__empty">
           No hay ventas en este período.
         </p>
+        <AdminReportsHorizontalBars
+          v-if="families.length"
+          class="margin-chart"
+          label="Margen obtenido y configurado por familia"
+          value-name="Margen obtenido"
+          target-name="Margen configurado"
+          :rows="marginBars"
+          :format-tick="formatPercentTick"
+        />
         <div
           v-else
           class="report-view__table-scroll"
