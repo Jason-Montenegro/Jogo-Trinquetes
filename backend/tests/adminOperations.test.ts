@@ -1638,10 +1638,12 @@ test("an administrator cancelling a pending or in-process order restocks it, but
   assert.equal(logged!.estado_nuevo, "Cancelado");
 
   // a shipped order keeps its stock: the units already left the warehouse
+  // lines are only added while the order is open, so it is shipped afterwards
   await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
-    VALUES ('ORDER-D', 'testclient', '2026-11-04', 'Enviado', 'SINPE', 'Central', 'Carmen', 'Test address')`;
-  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, unidades_reservadas)
-    VALUES ('ORDER-D', 'ORDERED-001', 3, 31.25, false, 3)`;
+    VALUES ('ORDER-D', 'testclient', '2026-11-04', 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, unidades_reservadas, costo_unitario, nombre_producto, nombre_categoria)
+    VALUES ('ORDER-D', 'ORDERED-001', 3, 31.25, false, 3, 22.60, 'ORDERED-001', 'Games')`;
+  await sql`UPDATE pedido SET estado = 'Enviado' WHERE numero_guia = 'ORDER-D'`;
   assert.equal((await cancel("ORDER-D")).status, 200);
   assert.equal(await stock(), 6);
 });
@@ -1649,8 +1651,8 @@ test("an administrator cancelling a pending or in-process order restocks it, but
 test("top products rank by units and by amount, and list active products without recent sales", async () => {
   await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
     VALUES ('ORDER-E', 'testclient', '2026-11-05', 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
-  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido)
-    VALUES ('ORDER-E', 'GAM-001', 5, 10.00, false)`;
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, costo_unitario, nombre_producto, nombre_categoria)
+    VALUES ('ORDER-E', 'GAM-001', 5, 10.00, false, 22.60, 'GAM-001', 'Games')`;
   // a product of an inactive family is not for sale, so it is not listed
   await sql`UPDATE categoria SET activo = false WHERE nombre_categoria = 'Other'`;
   type Report = {
