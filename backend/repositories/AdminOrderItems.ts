@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, min, sql } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import {
   categoria,
@@ -26,11 +26,91 @@ export type ItemChangeDetail = {
   after: number;
 };
 
+type Product = typeof producto.$inferSelect;
+type Line = typeof detallePedido.$inferSelect;
+type Sale = Pick<
+  typeof detallePedido.$inferInsert,
+  | "precioUnitario"
+  | "descuentoUnitario"
+  | "costoUnitario"
+  | "margenGananciaVenta"
+  | "nombreProducto"
+  | "nombreCategoria"
+>;
+
+// what a unit of the product sells for today in an order with this discount; the
+// database prices pending orders with the same arithmetic (rvw_precio_venta)
+export const currentSale = (
+  product: Product,
+  family: string | null,
+  discountPercentage: number,
+): Sale => {
+  const pricing = calculateProductPrice(
+    Number(product.costoItem),
+    Number(product.costoImportacion ?? 0),
+    Number(product.margenGanancia),
+  );
+  const sale = applyDiscount(pricing.price, discountPercentage);
+  return {
+    precioUnitario: sale.price.toFixed(2),
+    descuentoUnitario: sale.discount.toFixed(2),
+    costoUnitario: pricing.totalCost.toFixed(2),
+    margenGananciaVenta: product.margenGanancia,
+    nombreProducto: product.nombre,
+    nombreCategoria: family,
+  };
+};
+
+// whether the line was sold with these values
+export const soldAs = (line: Line, sale: Sale): boolean =>
+  Number(line.precioUnitario) === Number(sale.precioUnitario) &&
+  Number(line.descuentoUnitario) === Number(sale.descuentoUnitario) &&
+  Number(line.costoUnitario) === Number(sale.costoUnitario) &&
+  Number(line.margenGananciaVenta) === Number(sale.margenGananciaVenta) &&
+  line.nombreProducto === sale.nombreProducto &&
+  line.nombreCategoria === sale.nombreCategoria;
+
+// the family each product is sold under, as the database reprices pending orders
+export const familiesOf = async (
+  executor: Transaction | typeof db,
+  codes: string[],
+): Promise<Map<string, string>> => {
+  if (codes.length === 0) return new Map();
+  const rows = await executor
+    .select({
+      code: clasifica.codigoInterno,
+      family: min(clasifica.nombreCategoria),
+    })
+    .from(clasifica)
+    .where(inArray(clasifica.codigoInterno, codes))
+    .groupBy(clasifica.codigoInterno);
+  return new Map(rows.map((row) => [row.code, row.family!]));
+};
+
+// Pendiente: the lines follow their products, so they are brought up to date
+// first and every change is at today's values. En proceso: a line keeps what it
+// was sold with, so units added to a line whose product changed since go to a
+// line with today's values; removed units come off the line they were sold on.
 export async function changeOrderItems(
   tx: Transaction,
   number: string,
   changes: ItemChange[],
+  actor: string,
 ) {
+  const [order] = await tx
+    .select({
+      status: pedido.estado,
+      discountPercentage: pedido.porcentajeDescuento,
+    })
+    .from(pedido)
+    .where(eq(pedido.numeroGuia, number));
+  // added products get the discount the client had when the order was placed
+  const discountPercentage = Number(order?.discountPercentage ?? 0);
+  if (order?.status === "Pendiente")
+    await tx.execute(
+      sql`select rvw_detalle_pedido_pendiente(null, ${number}, ${actor})`,
+    );
+
   const rows = await tx
     .select({
       line: detallePedido,
@@ -41,7 +121,8 @@ export async function changeOrderItems(
       productoEliminado,
       eq(productoEliminado.id, detallePedido.idProductoEliminado),
     )
-    .where(eq(detallePedido.numeroGuia, number));
+    .where(eq(detallePedido.numeroGuia, number))
+    .orderBy(asc(detallePedido.id));
   const lines = rows.map((row) => row.line);
   const archivedCode = new Map(
     rows.map((row) => [row.line.id, row.archivedCode]),
@@ -72,14 +153,13 @@ export async function changeOrderItems(
   )
     throw new OrderItemsError("The order must have at least one product");
 
-  const changed = lines.filter(
-    (line) => edits.has(line.id) && edits.get(line.id) !== line.cantidad,
-  );
+  const isChanged = (line: Line) =>
+    edits.has(line.id) && edits.get(line.id) !== line.cantidad;
   const codes = [
     ...new Set([
-      ...changed.flatMap((line) =>
-        line.codigoInterno ? [line.codigoInterno] : [],
-      ),
+      ...lines
+        .filter(isChanged)
+        .flatMap((line) => (line.codigoInterno ? [line.codigoInterno] : [])),
       ...requested.keys(),
     ]),
   ];
@@ -94,10 +174,43 @@ export async function changeOrderItems(
   const productByCode = new Map(
     products.map((item) => [item.codigoInterno, item]),
   );
+  const families = await familiesOf(tx, codes);
+
+  // units that go to a new line at today's values, per product
+  const moved = new Map<string, number>();
+  if (order?.status === "En proceso")
+    for (const line of lines) {
+      const increase = (edits.get(line.id) ?? line.cantidad) - line.cantidad;
+      const product = productByCode.get(line.codigoInterno ?? "");
+      if (increase <= 0 || !product?.activo) continue;
+      const today = currentSale(
+        product,
+        families.get(product.codigoInterno) ?? line.nombreCategoria,
+        discountPercentage,
+      );
+      if (soldAs(line, today)) continue;
+      edits.set(line.id, line.cantidad);
+      // a line of the order already sold at today's values takes them
+      const current = lines.find(
+        (other) =>
+          other.codigoInterno === line.codigoInterno && soldAs(other, today),
+      );
+      if (current)
+        edits.set(
+          current.id,
+          (edits.get(current.id) ?? current.cantidad) + increase,
+        );
+      else
+        moved.set(
+          product.codigoInterno,
+          (moved.get(product.codigoInterno) ?? 0) + increase,
+        );
+    }
+
   const details: ItemChangeDetail[] = [];
   let deltaCents = 0;
 
-  for (const line of changed) {
+  for (const line of lines.filter(isChanged)) {
     const quantity = edits.get(line.id)!;
     const product = productByCode.get(line.codigoInterno ?? "");
     const originalReserved =
@@ -119,6 +232,8 @@ export async function changeOrderItems(
         product.cantidadDisponible + (originalReserved ?? 0) - reserved;
       if (stock > 2147483647)
         throw new OrderItemsError("Stock exceeds its limit");
+      // kept in step: several lines can share the product
+      product.cantidadDisponible = stock;
       await tx
         .update(producto)
         .set({ cantidadDisponible: stock })
@@ -150,12 +265,45 @@ export async function changeOrderItems(
     });
   }
 
-  // added products get the discount the client had when the order was placed
-  const [order] = await tx
-    .select({ discountPercentage: pedido.porcentajeDescuento })
-    .from(pedido)
-    .where(eq(pedido.numeroGuia, number));
-  const discountPercentage = Number(order?.discountPercentage ?? 0);
+  // a new line takes what it can from stock and the rest is a backorder
+  const addLine = async (product: Product, quantity: number, sale: Sale) => {
+    const reserved = Math.min(quantity, product.cantidadDisponible);
+    if (reserved < quantity && !product.permiteContraPedido)
+      throw new OrderItemsError(
+        `Existencias insuficientes: ${product.codigoInterno}`,
+      );
+    product.cantidadDisponible -= reserved;
+    await tx
+      .update(producto)
+      .set({ cantidadDisponible: product.cantidadDisponible })
+      .where(eq(producto.codigoInterno, product.codigoInterno));
+    await tx.insert(detallePedido).values({
+      numeroGuia: number,
+      codigoInterno: product.codigoInterno,
+      cantidad: quantity,
+      unidadesReservadas: reserved,
+      contraPedido: reserved < quantity,
+      ...sale,
+    });
+    const price = Number(sale.precioUnitario);
+    deltaCents += quantity * Math.round(price * 100);
+    details.push({
+      code: product.codigoInterno,
+      name: product.nombre,
+      unitPrice: price,
+      before: 0,
+      after: quantity,
+    });
+  };
+
+  for (const [code, quantity] of moved) {
+    const product = productByCode.get(code)!;
+    await addLine(
+      product,
+      quantity,
+      currentSale(product, families.get(code) ?? null, discountPercentage),
+    );
+  }
 
   for (const [code, quantity] of requested) {
     const product = productByCode.get(code);
@@ -171,41 +319,11 @@ export async function changeOrderItems(
       );
     if (!product?.activo || !activeCategory)
       throw new OrderItemsError(`Producto no disponible: ${code}`);
-    const reserved = Math.min(quantity, product.cantidadDisponible);
-    if (reserved < quantity && !product.permiteContraPedido)
-      throw new OrderItemsError(`Existencias insuficientes: ${code}`);
-    const pricing = calculateProductPrice(
-      Number(product.costoItem),
-      Number(product.costoImportacion ?? 0),
-      Number(product.margenGanancia),
+    await addLine(
+      product,
+      quantity,
+      currentSale(product, activeCategory.name, discountPercentage),
     );
-    const sale = applyDiscount(pricing.price, discountPercentage);
-    const price = sale.price;
-    await tx
-      .update(producto)
-      .set({ cantidadDisponible: product.cantidadDisponible - reserved })
-      .where(eq(producto.codigoInterno, code));
-    await tx.insert(detallePedido).values({
-      numeroGuia: number,
-      codigoInterno: code,
-      cantidad: quantity,
-      precioUnitario: price.toFixed(2),
-      descuentoUnitario: sale.discount.toFixed(2),
-      unidadesReservadas: reserved,
-      contraPedido: reserved < quantity,
-      costoUnitario: pricing.totalCost.toFixed(2),
-      margenGananciaVenta: product.margenGanancia,
-      nombreProducto: product.nombre,
-      nombreCategoria: activeCategory.name,
-    });
-    deltaCents += quantity * Math.round(price * 100);
-    details.push({
-      code,
-      name: product.nombre,
-      unitPrice: price,
-      before: 0,
-      after: quantity,
-    });
   }
 
   if (!Number.isSafeInteger(deltaCents))

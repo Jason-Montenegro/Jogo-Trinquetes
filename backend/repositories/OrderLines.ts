@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { detallePedido, productoEliminado } from "../db/schema.ts";
 
@@ -30,7 +30,9 @@ export const findOrderLines = async (
       productoEliminado,
       eq(productoEliminado.id, detallePedido.idProductoEliminado),
     )
-    .where(inArray(detallePedido.numeroGuia, trackingNumbers));
+    .where(inArray(detallePedido.numeroGuia, trackingNumbers))
+    // a product can have several lines, the newer price after the older
+    .orderBy(asc(detallePedido.id));
   return rows.map(({ line, archive }) => ({
     ...line,
     codigoInterno: line.codigoInterno ?? archive?.codigoInterno ?? "",

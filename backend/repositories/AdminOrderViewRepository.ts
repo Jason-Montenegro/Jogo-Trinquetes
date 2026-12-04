@@ -6,7 +6,13 @@ import {
 import { UnknownOrderError } from "../errors/OrderErrors.ts";
 import { type OrderStatusName } from "../dtos/AdminOrderUpdateData.ts";
 
-import { changeOrderItems, type ItemChange } from "./AdminOrderItems.ts";
+import {
+  changeOrderItems,
+  currentSale,
+  familiesOf,
+  soldAs,
+  type ItemChange,
+} from "./AdminOrderItems.ts";
 import {
   RESTOCK_ON_CANCEL_STATUSES,
   releaseReservedStock,
@@ -16,7 +22,13 @@ import OrderLogRepository, {
 } from "./OrderLogRepository.ts";
 import { db } from "../db/index.ts";
 import { findOrderLines } from "./OrderLines.ts";
-import { cliente, imagenProducto, pedido, usuario } from "../db/schema.ts";
+import {
+  cliente,
+  imagenProducto,
+  pedido,
+  producto,
+  usuario,
+} from "../db/schema.ts";
 
 // what the admin orders screens show: customer, delivery, lines with product names
 export type AdminOrderView = {
@@ -42,6 +54,9 @@ export type AdminOrderView = {
     productDeleted: boolean; // permanently deleted after the order; the image comes from its archive
     quantity: number;
     unitPrice: number; // USD, IVA included
+    // what units added to this line cost: today's price while the order is in
+    // process and the product changed since the sale, otherwise unitPrice
+    addedUnitPrice: number;
     subtotal: number; // USD
     backorder: boolean;
   }[];
@@ -81,6 +96,32 @@ const buildViews = async (
         .from(imagenProducto)
         .where(inArray(imagenProducto.codigoInterno, codes))
     : [];
+  // orders in process keep their lines' prices, so units added to a line can
+  // cost more or less than the line; those need the products as they are today
+  const inProcess = new Set(
+    orders
+      .filter((order) => order.estado === "En proceso")
+      .map((order) => order.numeroGuia),
+  );
+  const pricedCodes = [
+    ...new Set(
+      details
+        .filter((line) => !line.archived && inProcess.has(line.numeroGuia))
+        .map((line) => line.codigoInterno),
+    ),
+  ];
+  const [products, families] = pricedCodes.length
+    ? await Promise.all([
+        db
+          .select()
+          .from(producto)
+          .where(inArray(producto.codigoInterno, pricedCodes)),
+        familiesOf(db, pricedCodes),
+      ])
+    : [[], new Map<string, string>()];
+  const productByCode = new Map(
+    products.map((row) => [row.codigoInterno, row]),
+  );
 
   const clientByUser = new Map(clients.map((row) => [row.nombreUsuario, row]));
   const userByName = new Map(users.map((row) => [row.nombreUsuario, row]));
@@ -99,6 +140,16 @@ const buildViews = async (
               row.codigoInterno === line.codigoInterno && row.esPrincipal,
           )?.url ?? null);
       const unitPrice = Number(line.precioUnitario);
+      const product = inProcess.has(order.numeroGuia)
+        ? productByCode.get(line.codigoInterno)
+        : undefined;
+      const today =
+        product &&
+        currentSale(
+          product,
+          families.get(product.codigoInterno) ?? line.nombreCategoria,
+          Number(order.porcentajeDescuento),
+        );
       return {
         id: line.id,
         internalCode: line.codigoInterno,
@@ -107,6 +158,10 @@ const buildViews = async (
         productDeleted: line.archived !== null,
         quantity: line.cantidad,
         unitPrice,
+        addedUnitPrice:
+          today && !soldAs(line, today)
+            ? Number(today.precioUnitario)
+            : unitPrice,
         subtotal: roundCents(unitPrice * line.cantidad),
         backorder: line.contraPedido,
       };
@@ -186,7 +241,8 @@ const AdminOrderViewRepository = {
         throw new OrderLockedError(trackingNumber);
 
       const items = changes.items.length
-        ? (await changeOrderItems(tx, trackingNumber, changes.items)).details
+        ? (await changeOrderItems(tx, trackingNumber, changes.items, actor))
+            .details
         : [];
       const modification: OrderModification = {
         trackingNumber,

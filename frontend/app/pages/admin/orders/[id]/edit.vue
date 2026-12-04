@@ -93,11 +93,16 @@ const validItems = computed(
     ),
 );
 const draftTotal = computed(() => {
-  const savedLines = items.value.reduce(
-    (sum, item) =>
-      sum + Math.round(item.unitPrice * 100) * Number(quantityOf(item)),
-    0,
-  );
+  // units added to a line can cost more or less than the units it already has
+  const savedLines = items.value.reduce((sum, item) => {
+    const quantity = Number(quantityOf(item));
+    return (
+      sum +
+      Math.round(item.unitPrice * 100) * Math.min(quantity, item.quantity) +
+      Math.round(item.addedUnitPrice * 100) *
+        Math.max(0, quantity - item.quantity)
+    );
+  }, 0);
   const newLines = additions.value.reduce(
     (sum, item) =>
       sum +

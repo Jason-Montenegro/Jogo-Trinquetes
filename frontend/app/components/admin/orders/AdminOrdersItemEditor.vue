@@ -88,6 +88,13 @@ function removeAddition(code: string) {
               }}
               · {{ formatPrice(toColones(item.unitPrice)) }} por unidad
             </p>
+            <p
+              v-if="item.addedUnitPrice !== item.unitPrice"
+              class="item-line__note"
+            >
+              Unidades nuevas a
+              {{ formatPrice(toColones(item.addedUnitPrice)) }} (precio actual)
+            </p>
           </div>
           <div class="item-line__controls">
             <template v-if="quantities[item.id] === 0">
