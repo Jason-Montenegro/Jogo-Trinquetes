@@ -143,7 +143,11 @@ const STATUS_LABELS: Record<string, string> = {
           </p>
 
           <ul class="lines">
-            <li v-for="item in items" :key="item.internalCode" class="line">
+            <li
+              v-for="(item, index) in items"
+              :key="`${item.internalCode}-${index}`"
+              class="line"
+            >
               <img
                 v-if="item.image"
                 :src="item.image"

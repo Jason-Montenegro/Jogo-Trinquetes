@@ -16,6 +16,9 @@ export interface ApiAdminOrderItem {
   productDeleted: boolean;
   quantity: number;
   unitPrice: number;
+  // what units added to this line cost: today's price when the order is in
+  // process and the product changed since it was sold, otherwise unitPrice
+  addedUnitPrice: number;
   subtotal: number;
   backorder: boolean;
 }
