@@ -1,27 +1,36 @@
 <script setup lang="ts">
 type Inventory = {
+  from: string;
   to: string;
   historyAvailable: boolean;
   rows: {
     code: string;
     name: string;
     family: string;
+    startQuantity: number;
+    startValue: number;
     quantity: number;
     minimum: number;
     unitCost: number;
     value: number;
     lowStock: boolean;
+    deleted: boolean;
   }[];
-  families: { family: string; value: number }[];
+  families: { family: string; startValue: number; value: number }[];
+  startTotal: number;
   total: number;
 };
 
 const api = useApi();
 const route = useRoute();
 const router = useRouter();
-const today = defaultReportRange().to;
+const defaults = defaultReportRange();
+const today = defaults.to;
+const query = (name: string) =>
+  typeof route.query[name] === "string" ? route.query[name] : undefined;
 const applied = computed(() => ({
-  to: typeof route.query.to === "string" ? route.query.to : today,
+  from: query("from") ?? defaults.from,
+  to: query("to") ?? defaults.to,
 }));
 const filters = reactive({ ...applied.value });
 const search = ref("");
@@ -70,27 +79,37 @@ const visible = computed(() =>
   rows.value.slice((page.value - 1) * pageSize, page.value * pageSize),
 );
 const format = (value: number) => formatPrice(toColones(value));
+const change = computed(() =>
+  data.value ? data.value.total - data.value.startTotal : 0,
+);
+const formatChange = (value: number) =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${format(Math.abs(value))}`;
+const replenishment = (row: Inventory["rows"][number]) =>
+  row.deleted ? "Eliminado" : row.lowStock ? "Reponer" : "Al día";
 const exportRows = computed(() =>
   (data.value?.rows ?? []).map((row) => [
     row.code,
     row.name,
     row.family,
+    row.startQuantity,
+    toColones(row.startValue),
     row.quantity,
     row.minimum,
     toColones(row.unitCost),
     toColones(row.value),
-    row.lowStock ? "Reponer" : "Al día",
+    replenishment(row),
   ]),
 );
 async function applyDate() {
   formError.value = "";
-  if (!filters.to) {
-    formError.value = "Elegí una fecha válida.";
+  if (!filters.from || !filters.to || filters.from > filters.to) {
+    formError.value = "Elegí un rango de fechas válido.";
     return;
   }
   page.value = 1;
-  if (filters.to === applied.value.to) await refresh();
-  else await router.replace({ query: { to: filters.to } });
+  if (filters.from === applied.value.from && filters.to === applied.value.to)
+    await refresh();
+  else await router.replace({ query: { from: filters.from, to: filters.to } });
 }
 watch([search, family, onlyLow], () => {
   page.value = 1;
@@ -102,16 +121,23 @@ watch([search, family, onlyLow], () => {
     <header class="report-view__header">
       <h2>Inventario valorizado</h2>
       <p>
-        Revisá el valor del inventario y los productos que necesitaban
-        reposición a la fecha elegida.
+        Compará el valor del inventario al inicio y al cierre del período y
+        revisá los productos que necesitaban reposición al cierre.
       </p>
     </header>
     <AdminReportsTabs />
     <form class="report-view__filters" novalidate @submit.prevent="applyDate">
       <AdminFormTextField
+        v-model="filters.from"
+        label="Desde"
+        type="date"
+        :max="filters.to || today"
+      />
+      <AdminFormTextField
         v-model="filters.to"
         label="Hasta"
         type="date"
+        :min="filters.from || undefined"
         :max="today"
       />
       <AdminButton type="submit" :disabled="status === 'pending'"
@@ -139,24 +165,36 @@ watch([search, family, onlyLow], () => {
             'Código',
             'Producto',
             'Familia',
-            'Existencias',
+            'Existencias iniciales',
+            'Valor inicial (CRC)',
+            'Existencias finales',
             'Mínimo',
             'Costo unitario (CRC)',
-            'Valor (CRC)',
+            'Valor final (CRC)',
             'Reposición',
           ]"
           :rows="exportRows"
         />
         <div class="report-view__metrics">
           <article class="report-view__metric report-view__metric--primary">
-            <h3>Valor total de inventario</h3>
+            <h3>Valor al cierre</h3>
             <strong>{{ format(data.total) }}</strong>
             <p>El costo incluye la importación.</p>
             <p>Estado al {{ formatReportDate(applied.to) }}</p>
           </article>
           <article class="report-view__metric">
-            <h3>Productos en inventario</h3>
-            <strong>{{ data.rows.length }}</strong>
+            <h3>Valor al inicio</h3>
+            <strong>{{ format(data.startTotal) }}</strong>
+            <p>Estado al comenzar el {{ formatReportDate(applied.from) }}</p>
+          </article>
+          <article class="report-view__metric">
+            <h3>Variación del período</h3>
+            <strong>{{ formatChange(change) }}</strong>
+            <p>
+              {{ data.rows.length }}
+              {{ data.rows.length === 1 ? "producto" : "productos" }} con
+              inventario
+            </p>
           </article>
           <article class="report-view__metric">
             <h3>Por reponer</h3>
@@ -179,6 +217,7 @@ watch([search, family, onlyLow], () => {
             <li v-for="entry in families" :key="entry.family">
               <span>{{ entry.family }}</span>
               <strong>{{ format(entry.value) }}</strong>
+              <small>Al inicio: {{ format(entry.startValue) }}</small>
               <progress
                 :value="entry.value"
                 :max="data.total || 1"
@@ -237,12 +276,20 @@ watch([search, family, onlyLow], () => {
                 <tr>
                   <th scope="col">Producto</th>
                   <th scope="col">Familia</th>
-                  <th scope="col" class="report-view__numeric">Existencias</th>
+                  <th scope="col" class="report-view__numeric">
+                    Existencias iniciales
+                  </th>
+                  <th scope="col" class="report-view__numeric">
+                    Valor inicial
+                  </th>
+                  <th scope="col" class="report-view__numeric">
+                    Existencias finales
+                  </th>
                   <th scope="col" class="report-view__numeric">Mínimo</th>
                   <th scope="col" class="report-view__numeric">
                     Costo unitario
                   </th>
-                  <th scope="col" class="report-view__numeric">Valor</th>
+                  <th scope="col" class="report-view__numeric">Valor final</th>
                   <th scope="col">Reposición</th>
                 </tr>
               </thead>
@@ -253,6 +300,10 @@ watch([search, family, onlyLow], () => {
                     ><small>{{ row.code }}</small>
                   </th>
                   <td>{{ row.family }}</td>
+                  <td class="report-view__numeric">{{ row.startQuantity }}</td>
+                  <td class="report-view__numeric">
+                    {{ format(row.startValue) }}
+                  </td>
                   <td class="report-view__numeric">{{ row.quantity }}</td>
                   <td class="report-view__numeric">{{ row.minimum }}</td>
                   <td class="report-view__numeric">
@@ -266,7 +317,7 @@ watch([search, family, onlyLow], () => {
                       class="report-view__tag"
                       :class="{ 'report-view__tag--warning': row.lowStock }"
                     >
-                      {{ row.lowStock ? "Reponer" : "Al día" }}
+                      {{ replenishment(row) }}
                     </span>
                   </td>
                 </tr>
@@ -310,6 +361,11 @@ watch([search, family, onlyLow], () => {
 .family-values strong {
   color: var(--jogo-purple);
   font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.family-values small {
+  grid-column: 1 / -1;
+  color: var(--jogo-muted);
   font-variant-numeric: tabular-nums;
 }
 .family-values progress {

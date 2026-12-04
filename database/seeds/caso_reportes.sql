@@ -52,6 +52,9 @@ SET umbral_stock = 5,
       SELECT min(codigo_interno) FROM clasifica GROUP BY nombre_categoria
     ) THEN 3 ELSE 20 END;
 
+UPDATE producto_estado_inventario
+SET fecha = (CURRENT_DATE - 120)::timestamp AT TIME ZONE 'America/Costa_Rica';
+
 WITH producto_vendido AS (
   SELECT d.codigo_interno
   FROM detalle_pedido d
@@ -83,3 +86,53 @@ SET costo_item = p.costo_item + 1,
     margen_ganancia = p.margen_ganancia + 5
 FROM producto_vendido pv
 WHERE p.codigo_interno = pv.codigo_interno;
+
+CREATE TEMP TABLE producto_ranking AS
+SELECT d.codigo_interno,
+       row_number() OVER (ORDER BY count(*) DESC, d.codigo_interno) AS posicion
+FROM detalle_pedido d
+WHERE d.codigo_interno IS NOT NULL
+GROUP BY d.codigo_interno;
+
+UPDATE producto p
+SET activo = false
+FROM producto_ranking r
+WHERE p.codigo_interno = r.codigo_interno
+  AND r.posicion = 2;
+
+INSERT INTO producto_eliminado (codigo_interno, codigo_externo, nombre, descripcion,
+                                costo_importacion, costo_item, margen_ganancia,
+                                cantidad_disponible, umbral_stock, permite_contra_pedido,
+                                activo, fecha_creacion, categorias, imagenes, eliminado_por)
+SELECT p.codigo_interno, p.codigo_externo, p.nombre, p.descripcion,
+       p.costo_importacion, p.costo_item, p.margen_ganancia,
+       p.cantidad_disponible, p.umbral_stock, p.permite_contra_pedido,
+       p.activo, p.fecha_creacion,
+       coalesce((SELECT jsonb_agg(c.nombre_categoria ORDER BY c.nombre_categoria)
+                 FROM clasifica c
+                 WHERE c.codigo_interno = p.codigo_interno), '[]'::jsonb),
+       coalesce((SELECT jsonb_agg(jsonb_build_object('url', i.url, 'altText', i.alt_text,
+                                                     'isPrimary', i.es_principal)
+                                  ORDER BY i.es_principal DESC, i.url)
+                 FROM imagen_producto i
+                 WHERE i.codigo_interno = p.codigo_interno), '[]'::jsonb),
+       'admin_reportes'
+FROM producto p
+JOIN producto_ranking r USING (codigo_interno)
+WHERE r.posicion = 3;
+
+UPDATE actualizacion_stock a
+SET id_producto_eliminado = pe.id
+FROM producto_eliminado pe
+WHERE a.codigo_interno = pe.codigo_interno;
+
+UPDATE detalle_pedido d
+SET id_producto_eliminado = pe.id
+FROM producto_eliminado pe
+WHERE d.codigo_interno = pe.codigo_interno;
+
+DELETE FROM producto p
+USING producto_eliminado pe
+WHERE p.codigo_interno = pe.codigo_interno;
+
+DROP TABLE producto_ranking;
