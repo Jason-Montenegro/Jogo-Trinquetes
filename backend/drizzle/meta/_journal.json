@@ -106,6 +106,13 @@
       "when": 1796309851108,
       "tag": "0015_pedido_indices",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796406649248,
+      "tag": "0016_detalle_pedido_pendiente",
+      "breakpoints": true
     }
   ]
 }

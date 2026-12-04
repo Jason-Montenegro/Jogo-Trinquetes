@@ -429,7 +429,8 @@ test("checkout stores the price, cost, name and family the product had", async (
     ]);
   assert.deepEqual(await stored(), [sold]);
 
-  // later changes to the product leave the sale as it was
+  // once the order is in process, later changes to the product leave the sale as it was
+  await sql`UPDATE pedido SET estado = 'En proceso' WHERE numero_guia = ${guide}`;
   await sql`UPDATE producto SET nombre = 'Renamed', costo_item = 99, margen_ganancia = 50 WHERE codigo_interno = 'DELETE-001'`;
   await sql`UPDATE clasifica SET nombre_categoria = 'Other' WHERE codigo_interno = 'DELETE-001'`;
   assert.deepEqual(await stored(), [sold]);
@@ -542,6 +543,245 @@ type AdminOrderView = {
   items: { id: number; internalCode: string; quantity: number }[];
 };
 
+type OrderLineValues = [string, number, number, number, string, string | null];
+const linesOf = async (guide: string): Promise<OrderLineValues[]> =>
+  (
+    await sql`SELECT codigo_interno, cantidad, precio_unitario, costo_unitario, nombre_producto, nombre_categoria
+      FROM detalle_pedido WHERE numero_guia = ${guide} ORDER BY id`
+  ).map((line) => [
+    line.codigo_interno,
+    line.cantidad,
+    Number(line.precio_unitario),
+    Number(line.costo_unitario),
+    line.nombre_producto,
+    line.nombre_categoria,
+  ]);
+const movementsOf = async () =>
+  (
+    await sql`SELECT numero_guia, motivo, monto, saldo, registrado_por FROM movimiento_credito ORDER BY id`
+  ).map((movement) => [
+    movement.numero_guia,
+    movement.motivo,
+    Number(movement.monto),
+    Number(movement.saldo),
+    movement.registrado_por,
+  ]);
+
+test("the database prices a line exactly as checkout does", async () => {
+  const { calculateProductPrice } = await import("../models/Product.ts");
+  const { applyDiscount } = await import("../models/ClientDiscount.ts");
+  // a fixed pseudo-random sample, with the halves of a cent where rounding differs
+  let seed = 11;
+  const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const amount = (max: number) =>
+    (Math.floor(next() * max * 100) / 100).toFixed(2);
+  const cases = Array.from({ length: 3000 }, (_, index) => ({
+    index,
+    item:
+      index % 3
+        ? amount(index % 2 ? 60 : 5000)
+        : (Math.floor(next() * 400) / 4).toFixed(2),
+    importation: index % 5 ? amount(100) : null,
+    margin: index % 2 ? String(Math.floor(next() * 90)) : amount(999),
+    discount: ["0", "5", amount(100)][index % 3]!,
+  }));
+  const priced = await sql`
+    SELECT venta.* FROM jsonb_to_recordset(${JSON.stringify(cases)}::text::jsonb)
+      AS t(index int, item numeric, importation numeric, margin numeric, discount numeric)
+    CROSS JOIN LATERAL rvw_precio_venta(t.item, t.importation, t.margin, t.discount) AS venta
+    ORDER BY t.index`;
+  const differences = cases.filter((sample, index) => {
+    const pricing = calculateProductPrice(
+      Number(sample.item),
+      Number(sample.importation ?? 0),
+      Number(sample.margin),
+    );
+    const sale = applyDiscount(pricing.price, Number(sample.discount));
+    const row = priced[index]!;
+    return (
+      Number(row.precio_unitario) !== sale.price ||
+      Number(row.descuento_unitario) !== sale.discount ||
+      Number(row.costo_unitario) !== pricing.totalCost
+    );
+  });
+  assert.deepEqual(differences, []);
+});
+
+test("a pending order follows its products and the difference moves the client's credit", async () => {
+  // ORDER-D is in process and keeps what it was sold with, like the delivered ORDER-B
+  await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
+    VALUES ('ORDER-D', 'testclient', '2026-11-04', 'En proceso', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+  await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, costo_unitario, nombre_producto, nombre_categoria)
+    VALUES ('ORDER-D', 'ORDERED-001', 2, 31.25, false, 22.60, 'ORDERED-001', 'Games')`;
+  const sold: OrderLineValues = [
+    "ORDERED-001",
+    2,
+    31.25,
+    22.6,
+    "ORDERED-001",
+    "Games",
+  ];
+
+  // edited in two statements, repriced once with the final values when it commits:
+  // 30 + 10.25 % importation = 33.08 cost; + 50 % margin + 13 % IVA = 56.07
+  await sql.begin(async (tx) => {
+    await tx`UPDATE producto SET costo_item = 30 WHERE codigo_interno = 'ORDERED-001'`;
+    await tx`UPDATE producto SET margen_ganancia = 50 WHERE codigo_interno = 'ORDERED-001'`;
+  });
+  assert.deepEqual(await linesOf("ORDER-A"), [
+    ["ORDERED-001", 2, 56.07, 33.08, "ORDERED-001", "Games"],
+  ]);
+  assert.deepEqual(await linesOf("ORDER-B"), [sold]);
+  assert.deepEqual(await linesOf("ORDER-D"), [sold]);
+  // 2 × (31.25 − 56.07): the client owes the difference
+  assert.deepEqual(await movementsOf(), [
+    ["ORDER-A", "ORDERED-001: precio actualizado (×2)", -49.64, -49.64, null],
+  ]);
+  const view = await request<AdminOrderView>("/orders/view/ORDER-A");
+  assert.equal(view.body.balanceAdjustment, 49.64);
+
+  // the name and the family follow too, without moving credit
+  await sql.begin(async (tx) => {
+    await tx`UPDATE producto SET nombre = 'Renamed' WHERE codigo_interno = 'ORDERED-001'`;
+    await tx`DELETE FROM clasifica WHERE codigo_interno = 'ORDERED-001'`;
+    await tx`INSERT INTO clasifica VALUES ('ORDERED-001', 'Other')`;
+  });
+  assert.deepEqual(await linesOf("ORDER-A"), [
+    ["ORDERED-001", 2, 56.07, 33.08, "Renamed", "Other"],
+  ]);
+  assert.deepEqual(await linesOf("ORDER-D"), [sold]);
+  assert.equal((await movementsOf()).length, 1);
+
+  // the client's discount stays on the new price: 56.07 − 5 % = 53.27
+  await sql`UPDATE pedido SET porcentaje_descuento = 5 WHERE numero_guia = 'ORDER-A'`;
+  await sql`UPDATE producto SET margen_ganancia = 50.00, costo_item = 30.00, descripcion = 'unchanged price' WHERE codigo_interno = 'ORDERED-001'`;
+  assert.equal((await movementsOf()).length, 1); // nothing priced changed
+  await sql`UPDATE producto SET costo_item = 30.01 WHERE codigo_interno = 'ORDERED-001'`;
+  const [line] =
+    await sql`SELECT precio_unitario, descuento_unitario FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  const { calculateProductPrice } = await import("../models/Product.ts");
+  const { applyDiscount } = await import("../models/ClientDiscount.ts");
+  const expected = applyDiscount(
+    calculateProductPrice(30.01, 10.25, 50).price,
+    5,
+  );
+  assert.deepEqual(
+    [Number(line!.precio_unitario), Number(line!.descuento_unitario)],
+    [expected.price, expected.discount],
+  );
+});
+
+test("an administrator editing a pending order works at today's prices", async () => {
+  // ORDER-A sold ORDERED-001 at 31.25 and it sells at 33.39 today
+  const [line] =
+    await sql`SELECT id FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  const saved = await request<AdminOrderView>(
+    "/orders/view/ORDER-A",
+    "PATCH",
+    adminCookie,
+    {
+      status: "Pendiente",
+      deliveryDate: null,
+      items: [{ id: line!.id, quantity: 3 }],
+    },
+  );
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await linesOf("ORDER-A"), [
+    ["ORDERED-001", 3, 33.39, 22.6, "ORDERED-001", "Games"],
+  ]);
+  assert.deepEqual(await movementsOf(), [
+    [
+      "ORDER-A",
+      "ORDERED-001: precio actualizado (×2)",
+      -4.28,
+      -4.28,
+      "testadmin",
+    ],
+    ["ORDER-A", "ORDERED-001: cantidad 2 → 3", -33.39, -37.67, "testadmin"],
+  ]);
+  assert.equal(saved.body.balanceAdjustment, 37.67);
+});
+
+test("units added to an order in process go on a new line at today's price", async () => {
+  type View = Omit<AdminOrderView, "items"> & {
+    items: { id: number; unitPrice: number; addedUnitPrice: number }[];
+  };
+  const save = (items: unknown[], status = "En proceso") =>
+    request<View>("/orders/view/ORDER-A", "PATCH", adminCookie, {
+      status,
+      deliveryDate: null,
+      items,
+    });
+  const stock = async () =>
+    (
+      await sql`SELECT cantidad_disponible FROM producto WHERE codigo_interno = 'ORDERED-001'`
+    )[0]!.cantidad_disponible;
+  // ORDER-A sold ORDERED-001 at 31.25 and it sells at 33.39 today; 4 in stock
+  await sql`UPDATE pedido SET estado = 'En proceso' WHERE numero_guia = 'ORDER-A'`;
+  const [sold] =
+    await sql`SELECT id FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  const before = await request<View>("/orders/view/ORDER-A");
+  assert.deepEqual(
+    before.body.items.map((item) => [item.unitPrice, item.addedUnitPrice]),
+    [[31.25, 33.39]],
+  );
+
+  const raised = await save([{ id: sold!.id, quantity: 5 }]);
+  assert.equal(raised.status, 200);
+  assert.deepEqual(await linesOf("ORDER-A"), [
+    ["ORDERED-001", 2, 31.25, 22.6, "ORDERED-001", "Games"],
+    ["ORDERED-001", 3, 33.39, 22.6, "ORDERED-001", "Games"],
+  ]);
+  assert.equal(raised.body.balanceAdjustment, 100.17); // 3 × 33.39
+  assert.deepEqual(
+    raised.body.items.map((item) => [item.unitPrice, item.addedUnitPrice]),
+    [
+      [31.25, 33.39],
+      [33.39, 33.39],
+    ],
+  );
+  assert.equal(await stock(), 1);
+
+  // more units of the old line join the line at today's price; fewer come off at
+  // the price they were sold for
+  await save([{ id: sold!.id, quantity: 3 }]);
+  await save([{ id: sold!.id, quantity: 1 }]);
+  assert.deepEqual(await linesOf("ORDER-A"), [
+    ["ORDERED-001", 1, 31.25, 22.6, "ORDERED-001", "Games"],
+    ["ORDERED-001", 4, 33.39, 22.6, "ORDERED-001", "Games"],
+  ]);
+  assert.deepEqual(
+    (await movementsOf()).map((movement) => [movement[1], movement[2]]),
+    [
+      ["ORDERED-001 agregado (×3)", -100.17],
+      ["ORDERED-001: cantidad 3 → 4", -33.39],
+      ["ORDERED-001: cantidad 2 → 1", 31.25],
+    ],
+  );
+  assert.equal(await stock(), 1); // 4 − 3 − 1 + 1
+
+  // back in Pendiente the order catches up: one line at today's price
+  const pending = await save([], "Pendiente");
+  assert.equal(pending.status, 200);
+  assert.deepEqual(await linesOf("ORDER-A"), [
+    ["ORDERED-001", 5, 33.39, 22.6, "ORDERED-001", "Games"],
+  ]);
+  const [merged] =
+    await sql`SELECT unidades_reservadas, contra_pedido FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
+  assert.deepEqual(
+    [merged!.unidades_reservadas, merged!.contra_pedido],
+    [5, false],
+  );
+  // 1 × 31.25 + 4 × 33.39 − 5 × 33.39
+  assert.deepEqual((await movementsOf()).at(-1), [
+    "ORDER-A",
+    "ORDERED-001: precio actualizado (×5)",
+    -2.14,
+    -104.45,
+    null,
+  ]);
+});
+
 test("a client becomes frequent with its fourth purchase and gets 5 % off from then on", async () => {
   const discount = async () =>
     (
@@ -640,9 +880,12 @@ test("a client becomes frequent with its fourth purchase and gets 5 % off from t
 });
 
 test("admin changes to an order are logged and move the client's credit", async () => {
+  // a pending order is at today's prices before it is edited (that catching up
+  // moves credit too, tested apart): ORDERED-001 sells at 33.39 today
+  await sql`UPDATE detalle_pedido SET precio_unitario = 33.39 WHERE numero_guia = 'ORDER-A'`;
   const [line] =
     await sql`SELECT id FROM detalle_pedido WHERE numero_guia = 'ORDER-A'`;
-  // one unit of ORDERED-001 (31.25) is returned and two of GAM-001 (33.39) are added
+  // one unit of ORDERED-001 (33.39) is returned and two of GAM-001 (33.39) are added
   const first = await request<AdminOrderView>(
     "/orders/view/ORDER-A",
     "PATCH",
@@ -657,8 +900,8 @@ test("admin changes to an order are logged and move the client's credit", async 
     },
   );
   assert.equal(first.status, 200);
-  assert.equal(first.body.balanceAdjustment, 35.53); // 2 × 33.39 − 31.25
-  assert.equal(first.body.customerCredit, -35.53);
+  assert.equal(first.body.balanceAdjustment, 33.39); // 2 × 33.39 − 33.39
+  assert.equal(first.body.customerCredit, -33.39);
   const added =
     await sql`SELECT id, precio_unitario, costo_unitario, nombre_producto, nombre_categoria FROM detalle_pedido WHERE numero_guia = 'ORDER-A' AND codigo_interno = 'GAM-001'`;
   assert.deepEqual(
@@ -683,8 +926,8 @@ test("admin changes to an order are logged and move the client's credit", async 
     },
   );
   assert.equal(second.status, 200);
-  assert.equal(second.body.balanceAdjustment, -31.25);
-  assert.equal(second.body.customerCredit, 31.25);
+  assert.equal(second.body.balanceAdjustment, -33.39);
+  assert.equal(second.body.customerCredit, 33.39);
 
   const history = await request<
     {
@@ -731,7 +974,7 @@ test("admin changes to an order are logged and move the client's credit", async 
             {
               code: "ORDERED-001",
               name: "ORDERED-001",
-              unitPrice: 31.25,
+              unitPrice: 33.39,
               before: 2,
               after: 1,
             },
@@ -743,7 +986,7 @@ test("admin changes to an order are logged and move the client's credit", async 
               after: 2,
             },
           ],
-          adjustment: 35.53,
+          adjustment: 33.39,
         },
       ],
     ],
@@ -760,7 +1003,7 @@ test("admin changes to an order are logged and move the client's credit", async 
     }[];
   }>("/admin/clients/testclient/credit");
   assert.equal(credit.status, 200);
-  assert.equal(credit.body.credit, 31.25);
+  assert.equal(credit.body.credit, 33.39);
   assert.deepEqual(
     credit.body.movements.map((movement) => [
       movement.trackingNumber,
@@ -770,9 +1013,9 @@ test("admin changes to an order are logged and move the client's credit", async 
       movement.registeredBy,
     ]),
     [
-      ["ORDER-A", "GAM-001 retirado del pedido", 66.78, 31.25, "testadmin"],
-      ["ORDER-A", "GAM-001 agregado (×2)", -66.78, -35.53, "testadmin"],
-      ["ORDER-A", "ORDERED-001: cantidad 2 → 1", 31.25, 31.25, "testadmin"],
+      ["ORDER-A", "GAM-001 retirado del pedido", 66.78, 33.39, "testadmin"],
+      ["ORDER-A", "GAM-001 agregado (×2)", -66.78, -33.39, "testadmin"],
+      ["ORDER-A", "ORDERED-001: cantidad 2 → 1", 33.39, 33.39, "testadmin"],
     ],
   );
 
@@ -800,12 +1043,12 @@ test("admin changes to an order are logged and move the client's credit", async 
     ]),
     [
       ["product", "removed", "GAM-001", 2, 0],
-      ["credit", "credit", null, -35.53, 31.25],
+      ["credit", "credit", null, -33.39, 33.39],
       ["status", null, null, "Pendiente", "En proceso"],
       ["deliveryDate", null, null, null, "2026-11-20"],
       ["product", "quantity", "ORDERED-001", 2, 1],
       ["product", "added", "GAM-001", 0, 2],
-      ["credit", "debt", null, 0, -35.53],
+      ["credit", "debt", null, 0, -33.39],
     ],
   );
   assert.deepEqual(log.body.items[0]!.admin, {
@@ -859,6 +1102,7 @@ test("shipped orders reject product changes", async () => {
 });
 
 test("the order log and the credit account are read only", async () => {
+  await sql`UPDATE detalle_pedido SET precio_unitario = 33.39 WHERE numero_guia = 'ORDER-A'`;
   await request("/orders/view/ORDER-A", "PATCH", adminCookie, {
     status: "Pendiente",
     deliveryDate: null,
@@ -1512,6 +1756,8 @@ test("sales by family sum each family's lines with their share of the period", a
 });
 
 test("margin report compares sales without IVA against the family margin", async () => {
+  // an order in process keeps what its lines were sold with
+  await sql`UPDATE pedido SET estado = 'En proceso' WHERE numero_guia = 'ORDER-A'`;
   await sql`UPDATE categoria SET margen_ganancia = 45.00 WHERE nombre_categoria = 'Games'`;
   await sql`UPDATE producto SET margen_ganancia = 45.00 WHERE codigo_interno = 'ORDERED-001'`;
   const report = await request<{
@@ -1565,6 +1811,7 @@ test("margin report compares sales without IVA against the family margin", async
 });
 
 test("client-family matrix uses the family snapshot from each order line", async () => {
+  await sql`UPDATE pedido SET estado = 'En proceso' WHERE numero_guia = 'ORDER-A'`;
   await sql`UPDATE clasifica SET nombre_categoria = 'Other' WHERE codigo_interno = 'ORDERED-001'`;
   const report = await request<{
     families: string[];
@@ -1844,7 +2091,7 @@ test("an administrator cancelling a pending or in-process order restocks it, but
 
 test("top products rank by units and by amount, and list active products without recent sales", async () => {
   await sql`INSERT INTO pedido (numero_guia, nombre_usuario, fecha_solicitud, estado, metodo_pago, nombre_canton, nombre_distrito, senias)
-    VALUES ('ORDER-E', 'testclient', '2026-11-05', 'Pendiente', 'SINPE', 'Central', 'Carmen', 'Test address')`;
+    VALUES ('ORDER-E', 'testclient', '2026-11-05', 'En proceso', 'SINPE', 'Central', 'Carmen', 'Test address')`;
   await sql`INSERT INTO detalle_pedido (numero_guia, codigo_interno, cantidad, precio_unitario, contra_pedido, costo_unitario, nombre_producto, nombre_categoria)
     VALUES ('ORDER-E', 'GAM-001', 5, 10.00, false, 22.60, 'GAM-001', 'Games')`;
   await sql`UPDATE producto SET nombre = 'Renamed GAM-001' WHERE codigo_interno = 'GAM-001'`;

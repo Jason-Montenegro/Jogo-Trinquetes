@@ -581,14 +581,28 @@ export const detallePedido = pgTable(
   },
   (table) => [
     check("detalle_pedido_cantidad_check", sql`${table.cantidad} > 0`),
-    // one line per product in an order, before and after the product is deleted
+    // one line per product and sale values in an order, before and after the
+    // product is deleted: units added to an order in process at a newer price
+    // get their own line (migration 0016)
     unique("detalle_pedido_producto_unq").on(
       table.numeroGuia,
       table.codigoInterno,
+      table.precioUnitario,
+      table.descuentoUnitario,
+      table.costoUnitario,
+      table.margenGananciaVenta,
+      table.nombreProducto,
+      table.nombreCategoria,
     ),
     unique("detalle_pedido_producto_eliminado_unq").on(
       table.numeroGuia,
       table.idProductoEliminado,
+      table.precioUnitario,
+      table.descuentoUnitario,
+      table.costoUnitario,
+      table.margenGananciaVenta,
+      table.nombreProducto,
+      table.nombreCategoria,
     ),
     foreignKey({
       name: "fk_detalle_pedido_pedido",
