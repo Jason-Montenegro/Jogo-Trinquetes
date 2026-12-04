@@ -11,6 +11,7 @@ import {
   ne,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import {
@@ -99,19 +100,22 @@ export async function clientFamilyMatrix(from: string, to: string) {
   );
 }
 
-export async function inventoryValue(to: string) {
-  const cutoff = sql`((${to}::date + INTERVAL '1 day') AT TIME ZONE 'America/Costa_Rica')`;
-  const history = await db
-    .select({ id: productoEstadoInventario.id })
-    .from(productoEstadoInventario)
-    .where(
-      and(
-        eq(productoEstadoInventario.eliminado, false),
-        lt(productoEstadoInventario.fecha, cutoff),
-      ),
-    )
-    .limit(1);
-  const latest = db
+type InventoryState = {
+  code: string;
+  name: string;
+  family: string;
+  quantity: number;
+  minimum: number;
+  unitCost: string;
+};
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function inventoryStates(
+  tx: Transaction,
+  cutoff: SQL,
+): Promise<InventoryState[]> {
+  const latest = tx
     .selectDistinctOn([productoEstadoInventario.codigoInterno], {
       code: productoEstadoInventario.codigoInterno,
       name: productoEstadoInventario.nombreProducto,
@@ -133,7 +137,7 @@ export async function inventoryValue(to: string) {
       desc(productoEstadoInventario.id),
     )
     .as("latest_inventory_state");
-  const states = await db
+  return tx
     .select({
       code: latest.code,
       name: latest.name,
@@ -143,38 +147,90 @@ export async function inventoryValue(to: string) {
       unitCost: latest.unitCost,
     })
     .from(latest)
-    .where(eq(latest.deleted, false))
-    .orderBy(asc(latest.family), asc(latest.name), asc(latest.code));
-  const familyCents = new Map<string, number>();
-  const rows = states.map((row) => {
-    const cents = Math.round(Number(row.unitCost) * 100);
-    const valueCents = row.quantity * cents;
-    familyCents.set(
-      row.family,
-      (familyCents.get(row.family) ?? 0) + valueCents,
-    );
-    return {
-      ...row,
-      unitCost: cents / 100,
-      value: valueCents / 100,
-      lowStock: row.quantity < row.minimum,
-    };
-  });
-  const families = Array.from(familyCents, ([family, valueCents]) => ({
-    family,
-    value: valueCents / 100,
-  }));
-  const totalCents = [...familyCents.values()].reduce(
-    (sum, cents) => sum + cents,
-    0,
+    .where(eq(latest.deleted, false));
+}
+
+const toCents = (amount: string) => Math.round(Number(amount) * 100);
+
+export async function inventoryValue(from: string, to: string) {
+  const start = sql`(${from}::date::timestamp AT TIME ZONE 'America/Costa_Rica')`;
+  const end = sql`((${to}::date + INTERVAL '1 day') AT TIME ZONE 'America/Costa_Rica')`;
+  return db.transaction(
+    async (tx) => {
+      const history = await tx
+        .select({ id: productoEstadoInventario.id })
+        .from(productoEstadoInventario)
+        .where(
+          and(
+            eq(productoEstadoInventario.eliminado, false),
+            lt(productoEstadoInventario.fecha, end),
+          ),
+        )
+        .limit(1);
+      const startStates = new Map(
+        (await inventoryStates(tx, start)).map((state) => [state.code, state]),
+      );
+      const endStates = new Map(
+        (await inventoryStates(tx, end)).map((state) => [state.code, state]),
+      );
+      const codes = new Set([...startStates.keys(), ...endStates.keys()]);
+      const familyCents = new Map<string, { start: number; end: number }>();
+      const rows = [...codes].map((code) => {
+        const initial = startStates.get(code);
+        const final = endStates.get(code);
+        const current = (final ?? initial)!;
+        const startValueCents = initial
+          ? initial.quantity * toCents(initial.unitCost)
+          : 0;
+        const unitCostCents = toCents(current.unitCost);
+        const valueCents = final ? final.quantity * unitCostCents : 0;
+        const totals = familyCents.get(current.family) ?? { start: 0, end: 0 };
+        familyCents.set(current.family, {
+          start: totals.start + startValueCents,
+          end: totals.end + valueCents,
+        });
+        return {
+          code,
+          name: current.name,
+          family: current.family,
+          startQuantity: initial?.quantity ?? 0,
+          startValue: startValueCents / 100,
+          quantity: final?.quantity ?? 0,
+          minimum: current.minimum,
+          unitCost: unitCostCents / 100,
+          value: valueCents / 100,
+          lowStock: final ? final.quantity < final.minimum : false,
+          deleted: !final,
+        };
+      });
+      rows.sort(
+        (left, right) =>
+          left.family.localeCompare(right.family) ||
+          left.name.localeCompare(right.name) ||
+          left.code.localeCompare(right.code),
+      );
+      const families = Array.from(familyCents, ([family, cents]) => ({
+        family,
+        startValue: cents.start / 100,
+        value: cents.end / 100,
+      }));
+      const sum = (key: "start" | "end") =>
+        [...familyCents.values()].reduce(
+          (total, cents) => total + cents[key],
+          0,
+        );
+      return {
+        from,
+        to,
+        historyAvailable: history.length > 0,
+        rows,
+        families,
+        startTotal: sum("start") / 100,
+        total: sum("end") / 100,
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
   );
-  return {
-    to,
-    historyAvailable: history.length > 0,
-    rows,
-    families,
-    total: totalCents / 100,
-  };
 }
 
 type MarginTotals = { sale: number; cost: number };

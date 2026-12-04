@@ -1583,22 +1583,28 @@ test("client-family matrix uses the family snapshot from each order line", async
 
 test("inventory value shows the latest recorded state on or before its cutoff", async () => {
   await sql`UPDATE producto SET cantidad_disponible = 7 WHERE codigo_interno = 'GAM-001'`;
+  const today = todayInCostaRica();
   const report = await request<{
+    from: string;
     to: string;
     historyAvailable: boolean;
     rows: {
       code: string;
       name: string;
       family: string;
+      startQuantity: number;
+      startValue: number;
       quantity: number;
       minimum: number;
       unitCost: number;
       value: number;
       lowStock: boolean;
+      deleted: boolean;
     }[];
-    families: { family: string; value: number }[];
+    families: { family: string; startValue: number; value: number }[];
+    startTotal: number;
     total: number;
-  }>(`/admin/reports/inventory-value?to=${todayInCostaRica()}`);
+  }>(`/admin/reports/inventory-value?from=${today}&to=${today}`);
   assert.equal(report.status, 200);
   assert.equal(report.body.historyAvailable, true);
   const product = report.body.rows.find((row) => row.code === "GAM-001");
@@ -1606,11 +1612,14 @@ test("inventory value shows the latest recorded state on or before its cutoff", 
     code: "GAM-001",
     name: "GAM-001",
     family: "Games",
+    startQuantity: 0,
+    startValue: 0,
     quantity: 7,
     minimum: 1,
     unitCost: 22.6,
     value: 158.2,
     lowStock: false,
+    deleted: false,
   });
   const rowsCents = report.body.rows.reduce(
     (sum, row) => sum + Math.round(row.value * 100),
@@ -1627,13 +1636,26 @@ test("inventory value shows the latest recorded state on or before its cutoff", 
     historyAvailable: boolean;
     rows: unknown[];
     total: number;
-  }>("/admin/reports/inventory-value?to=2000-01-01");
+  }>("/admin/reports/inventory-value?from=2000-01-01&to=2000-01-01");
   assert.equal(beforeHistory.status, 200);
   assert.equal(beforeHistory.body.historyAvailable, false);
   assert.deepEqual(beforeHistory.body.rows, []);
   assert.equal(beforeHistory.body.total, 0);
   assert.equal(
-    (await request("/admin/reports/inventory-value?to=bad")).status,
+    (await request(`/admin/reports/inventory-value?from=bad&to=${today}`))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await request(`/admin/reports/inventory-value?to=${today}`)).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        `/admin/reports/inventory-value?from=${today}&to=2000-01-01`,
+      )
+    ).status,
     400,
   );
 });
