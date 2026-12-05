@@ -64,6 +64,11 @@ export const cliente = pgTable(
     nombreCategoriaCliente: varchar("nombre_categoria_cliente", {
       length: 20,
     }).notNull(),
+    // USD; positive when the store owes the client, negative when the client owes
+    // the store. It only changes through movimiento_credito (migration 0012)
+    credito: numeric("credito", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
   },
   (table) => [
     foreignKey({
@@ -248,6 +253,46 @@ export const productoEliminado = pgTable("producto_eliminado", {
     .defaultNow(),
   eliminadoPor: varchar("eliminado_por", { length: 30 }).notNull(),
 });
+
+export const productoEstadoInventario = pgTable(
+  "producto_estado_inventario",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    codigoInterno: varchar("codigo_interno", { length: 50 }).notNull(),
+    fecha: timestamp("fecha", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+    nombreProducto: varchar("nombre_producto", { length: 150 }).notNull(),
+    nombreCategoria: varchar("nombre_categoria", { length: 50 }),
+    cantidadDisponible: integer("cantidad_disponible").notNull(),
+    umbralStock: integer("umbral_stock").notNull(),
+    costoUnitario: numeric("costo_unitario", {
+      precision: 12,
+      scale: 2,
+    }).notNull(),
+    eliminado: boolean("eliminado").notNull().default(false),
+  },
+  (table) => [
+    check(
+      "rvw_producto_estado_inventario_cantidad",
+      sql`${table.cantidadDisponible} >= 0`,
+    ),
+    check(
+      "rvw_producto_estado_inventario_umbral",
+      sql`${table.umbralStock} >= 0`,
+    ),
+    check(
+      "rvw_producto_estado_inventario_costo",
+      sql`${table.costoUnitario} >= 0`,
+    ),
+    index("producto_estado_inventario_codigo_fecha_idx").on(
+      table.codigoInterno,
+      table.fecha,
+      table.id,
+    ),
+  ],
+);
+
 export const actualizacionStock = pgTable(
   "actualizacion_stock",
   {
@@ -393,6 +438,14 @@ export const pedido = pgTable(
     nombreCanton: varchar("nombre_canton", { length: 30 }).notNull(),
     nombreDistrito: varchar("nombre_distrito", { length: 40 }).notNull(),
     senias: varchar("senias", { length: 255 }).notNull(),
+    // the client's discount when the order was placed (frequent clients get one);
+    // the line prices already have it applied
+    porcentajeDescuento: numeric("porcentaje_descuento", {
+      precision: 5,
+      scale: 2,
+    })
+      .notNull()
+      .default("0"),
   },
   (table) => [
     foreignKey({
@@ -422,6 +475,19 @@ export const pedido = pgTable(
     check(
       "rvw_fecha_entrega",
       sql`${table.fechaEntrega} >= ${table.fechaSolicitud}`,
+    ),
+    check(
+      "rvw_pedido_porcentaje_descuento",
+      sql`${table.porcentajeDescuento} BETWEEN 0 AND 100`,
+    ),
+    // newest-first order lists (read backwards) and date ranges in the reports
+    index("pedido_fecha_idx").on(table.fechaSolicitud, table.numeroGuia),
+    // a client's orders already in date order; also backs fk_pedido_cliente, so
+    // renaming or deleting a client finds its orders without reading every order
+    index("pedido_cliente_idx").on(
+      table.nombreUsuario,
+      table.fechaSolicitud,
+      table.numeroGuia,
     ),
   ],
 );
@@ -458,6 +524,21 @@ export const detalleCarrito = pgTable(
 
 // Order lines outlive their product, like actualizacion_stock: deleting a product
 // moves its lines to the archive (id_producto_eliminado) and empties codigo_interno.
+export const auditoria = pgTable(
+  "auditoria",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    actor: text("actor"),
+    accion: text("accion").notNull(),
+    referencia: text("referencia"),
+    datos: jsonb("datos").$type<Record<string, unknown>>(),
+    fecha: timestamp("fecha", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("auditoria_referencia_idx").on(table.referencia, table.id)],
+);
+
 export const detallePedido = pgTable(
   "detalle_pedido",
   {
@@ -465,26 +546,63 @@ export const detallePedido = pgTable(
     // null once the product is permanently deleted
     codigoInterno: varchar("codigo_interno", { length: 50 }),
     cantidad: integer("cantidad").notNull(),
+    // what the client paid per unit, after the order's discount
     precioUnitario: numeric("precio_unitario", {
       precision: 12,
       scale: 2,
     }).notNull(),
+    // taken off each unit by the order's discount: the list price was
+    // precio_unitario + descuento_unitario
+    descuentoUnitario: numeric("descuento_unitario", {
+      precision: 12,
+      scale: 2,
+    })
+      .notNull()
+      .default("0"),
+    unidadesReservadas: integer("unidades_reservadas"),
     contraPedido: boolean("contra_pedido").notNull().default(false),
     // codigo_interno can be null, so it cannot be part of the primary key
     id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
     // the archive of the deleted product, linked by id because codes can be reused
     idProductoEliminado: integer("id_producto_eliminado"),
+    // what the product was when it was sold, copied at checkout so later edits to
+    // the product do not rewrite past orders or the reports built on them
+    costoUnitario: numeric("costo_unitario", {
+      precision: 12,
+      scale: 2,
+    }).notNull(), // item cost plus importation, without margin or tax
+    margenGananciaVenta: numeric("margen_ganancia_venta", {
+      precision: 5,
+      scale: 2,
+    }).notNull(),
+    nombreProducto: varchar("nombre_producto", { length: 150 }).notNull(),
+    // null only for lines older than this column whose family could not be recovered
+    nombreCategoria: varchar("nombre_categoria", { length: 50 }),
   },
   (table) => [
     check("detalle_pedido_cantidad_check", sql`${table.cantidad} > 0`),
-    // one line per product in an order, before and after the product is deleted
+    // one line per product and sale values in an order, before and after the
+    // product is deleted: units added to an order in process at a newer price
+    // get their own line (migration 0016)
     unique("detalle_pedido_producto_unq").on(
       table.numeroGuia,
       table.codigoInterno,
+      table.precioUnitario,
+      table.descuentoUnitario,
+      table.costoUnitario,
+      table.margenGananciaVenta,
+      table.nombreProducto,
+      table.nombreCategoria,
     ),
     unique("detalle_pedido_producto_eliminado_unq").on(
       table.numeroGuia,
       table.idProductoEliminado,
+      table.precioUnitario,
+      table.descuentoUnitario,
+      table.costoUnitario,
+      table.margenGananciaVenta,
+      table.nombreProducto,
+      table.nombreCategoria,
     ),
     foreignKey({
       name: "fk_detalle_pedido_pedido",
@@ -508,6 +626,13 @@ export const detallePedido = pgTable(
       .onUpdate("restrict")
       .onDelete("restrict"),
     check("rvw_precio_unitario", sql`${table.precioUnitario} >= 0`),
+    check("rvw_descuento_unitario", sql`${table.descuentoUnitario} >= 0`),
+    check("rvw_costo_unitario", sql`${table.costoUnitario} >= 0`),
+    check("rvw_margen_ganancia_venta", sql`${table.margenGananciaVenta} >= 0`),
+    check(
+      "rvw_detalle_pedido_nombre_producto",
+      sql`${table.nombreProducto} <> ''`,
+    ),
     check(
       "rvw_detalle_pedido_producto",
       sql`num_nonnulls(${table.codigoInterno}, ${table.idProductoEliminado}) >= 1`,
@@ -516,6 +641,165 @@ export const detallePedido = pgTable(
     index("detalle_pedido_producto_eliminado_idx").on(
       table.idProductoEliminado,
     ),
+  ],
+);
+
+// One save of an order by an administrator; what changed is in cambio_pedido.
+// Read only, like cambio_pedido and movimiento_credito (migration 0012).
+export const modificacionPedido = pgTable(
+  "modificacion_pedido",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    numeroGuia: varchar("numero_guia", { length: 50 }).notNull(),
+    registradoPor: varchar("registrado_por", { length: 30 }).notNull(),
+    fecha: timestamp("fecha", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "fk_modificacion_pedido_pedido",
+      columns: [table.numeroGuia],
+      foreignColumns: [pedido.numeroGuia],
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    foreignKey({
+      name: "fk_modificacion_pedido_administrador",
+      columns: [table.registradoPor],
+      foreignColumns: [administrador.nombreUsuario],
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    index("modificacion_pedido_pedido_idx").on(table.numeroGuia, table.id),
+    index("modificacion_pedido_fecha_idx").on(table.fecha),
+  ],
+);
+
+const ORDER_STATUSES = [
+  "Pendiente",
+  "En proceso",
+  "Enviado",
+  "Entregado",
+  "Cancelado",
+] as const;
+
+// What changed in a modificacion_pedido: a product line (added when the previous
+// quantity is 0, removed when the new one is 0), the status or the delivery date.
+// Products are copied as text: the line and the product can both disappear later.
+export const cambioPedido = pgTable(
+  "cambio_pedido",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    idModificacion: integer("id_modificacion").notNull(),
+    tipo: varchar("tipo", {
+      length: 10,
+      enum: ["Producto", "Estado", "Entrega"],
+    }).notNull(),
+    codigoInterno: varchar("codigo_interno", { length: 50 }),
+    nombreProducto: varchar("nombre_producto", { length: 150 }),
+    precioUnitario: numeric("precio_unitario", { precision: 12, scale: 2 }),
+    cantidadAnterior: integer("cantidad_anterior"),
+    cantidadNueva: integer("cantidad_nueva"),
+    estadoAnterior: varchar("estado_anterior", {
+      length: 20,
+      enum: ORDER_STATUSES,
+    }),
+    estadoNuevo: varchar("estado_nuevo", { length: 20, enum: ORDER_STATUSES }),
+    fechaEntregaAnterior: date("fecha_entrega_anterior", { mode: "string" }),
+    fechaEntregaNueva: date("fecha_entrega_nueva", { mode: "string" }),
+  },
+  (table) => [
+    foreignKey({
+      name: "fk_cambio_pedido_modificacion",
+      columns: [table.idModificacion],
+      foreignColumns: [modificacionPedido.id],
+    })
+      .onUpdate("restrict")
+      .onDelete("restrict"),
+    check(
+      "rvw_cambio_pedido_producto",
+      sql`(${table.tipo} = 'Producto') = (num_nonnulls(${table.codigoInterno}, ${table.nombreProducto}, ${table.precioUnitario}, ${table.cantidadAnterior}, ${table.cantidadNueva}) = 5)
+        AND (${table.tipo} = 'Producto' OR num_nonnulls(${table.codigoInterno}, ${table.nombreProducto}, ${table.precioUnitario}, ${table.cantidadAnterior}, ${table.cantidadNueva}) = 0)
+        AND ${table.precioUnitario} >= 0
+        AND ${table.cantidadAnterior} >= 0
+        AND ${table.cantidadNueva} >= 0
+        AND ${table.cantidadAnterior} <> ${table.cantidadNueva}`,
+    ),
+    check(
+      "rvw_cambio_pedido_estado",
+      sql`(${table.tipo} = 'Estado') = (num_nonnulls(${table.estadoAnterior}, ${table.estadoNuevo}) = 2)
+        AND (${table.tipo} = 'Estado' OR num_nonnulls(${table.estadoAnterior}, ${table.estadoNuevo}) = 0)
+        AND ${table.estadoAnterior} <> ${table.estadoNuevo}`,
+    ),
+    check(
+      "rvw_cambio_pedido_entrega",
+      sql`CASE WHEN ${table.tipo} = 'Entrega'
+        THEN ${table.fechaEntregaAnterior} IS DISTINCT FROM ${table.fechaEntregaNueva}
+        ELSE num_nonnulls(${table.fechaEntregaAnterior}, ${table.fechaEntregaNueva}) = 0 END`,
+    ),
+    index("cambio_pedido_modificacion_idx").on(table.idModificacion),
+  ],
+);
+
+// The credit account of each client. The database sets saldo, the balance after the
+// movement, and adds monto to cliente.credito (migration 0012). Movements caused by a
+// change to an order point to that change.
+export const movimientoCredito = pgTable(
+  "movimiento_credito",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    nombreUsuario: varchar("nombre_usuario", { length: 30 }).notNull(),
+    // USD; positive in the client's favour, negative when the client owes it
+    monto: numeric("monto", { precision: 12, scale: 2 }).notNull(),
+    saldo: numeric("saldo", { precision: 12, scale: 2 }).notNull(),
+    motivo: varchar("motivo", { length: 255 }).notNull(),
+    fecha: timestamp("fecha", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+    numeroGuia: varchar("numero_guia", { length: 50 }),
+    idCambio: integer("id_cambio"),
+    registradoPor: varchar("registrado_por", { length: 30 }),
+  },
+  (table) => [
+    foreignKey({
+      name: "fk_movimiento_credito_cliente",
+      columns: [table.nombreUsuario],
+      foreignColumns: [cliente.nombreUsuario],
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    foreignKey({
+      name: "fk_movimiento_credito_pedido",
+      columns: [table.numeroGuia],
+      foreignColumns: [pedido.numeroGuia],
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    foreignKey({
+      name: "fk_movimiento_credito_cambio",
+      columns: [table.idCambio],
+      foreignColumns: [cambioPedido.id],
+    })
+      .onUpdate("restrict")
+      .onDelete("restrict"),
+    foreignKey({
+      name: "fk_movimiento_credito_administrador",
+      columns: [table.registradoPor],
+      foreignColumns: [administrador.nombreUsuario],
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    // a change causes at most one movement
+    unique("movimiento_credito_cambio_unq").on(table.idCambio),
+    check("rvw_movimiento_credito_monto", sql`${table.monto} <> 0`),
+    check("rvw_movimiento_credito_motivo", sql`${table.motivo} <> ''`),
+    check(
+      "rvw_movimiento_credito_cambio",
+      sql`${table.idCambio} IS NULL OR num_nonnulls(${table.numeroGuia}, ${table.registradoPor}) = 2`,
+    ),
+    index("movimiento_credito_cliente_idx").on(table.nombreUsuario, table.id),
+    index("movimiento_credito_pedido_idx").on(table.numeroGuia),
   ],
 );
 

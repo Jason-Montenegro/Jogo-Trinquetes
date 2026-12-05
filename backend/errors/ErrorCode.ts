@@ -1,7 +1,10 @@
 type UserErrorCode = "INVALID_USERNAME" | "INVALID_EMAIL" | "INVALID_PASSWORD";
 
 type ClientErrorCode =
-  "INVALID_FULL_NAME" | "INVALID_LEGAL_ID" | "INVALID_PHONE_NUMBER";
+  | "INVALID_FULL_NAME"
+  | "INVALID_LEGAL_ID"
+  | "INVALID_PHONE_NUMBER"
+  | "UNKNOWN_CLIENT";
 
 type ImageErrorCode =
   | "INVALID_IMAGE_ALT_TEXT"
@@ -29,7 +32,11 @@ type AuthErrorCode =
   | "USER_ALREADY_EXISTS"
   | "NOT_ADMIN"
   | "NOT_CLIENT"
-  | "INVALID_CREDENTIALS";
+  | "INVALID_CREDENTIALS"
+  | "INVALID_CURRENT_PASSWORD"
+  | "WRONG_CURRENT_PASSWORD"
+  | "EMAIL_ALREADY_IN_USE"
+  | "ORDER_NOT_CANCELLABLE";
 
 type ProductQueryErrorCode =
   | "INVALID_QUERY_PAGE"
@@ -66,7 +73,10 @@ type StockErrorCode =
   | "AVAILABLE_QUANTITY_READ_ONLY";
 
 type OrderUpdateErrorCode =
-  "ORDER_LOCKED" | "INVALID_ORDER_STATUS" | "INVALID_DELIVERY_DATE";
+  | "ORDER_LOCKED"
+  | "INVALID_ORDER_ITEMS"
+  | "INVALID_ORDER_STATUS"
+  | "INVALID_DELIVERY_DATE";
 
 type CheckoutErrorCode =
   | "EMPTY_CART"
@@ -80,6 +90,16 @@ type CartErrorCode =
   | "CART_ITEM_NOT_FOUND"
   | "PRODUCT_UNAVAILABLE"
   | "INSUFFICIENT_STOCK";
+
+type ReportErrorCode =
+  | "INVALID_REPORT_FROM"
+  | "INVALID_REPORT_TO"
+  | "INVALID_REPORT_RANGE"
+  | "INVALID_REPORT_DAYS"
+  | "INVALID_REPORT_GROUP_BY"
+  | "INVALID_REPORT_FILTER"
+  | "INVALID_REPORT_TOP"
+  | "INVALID_REPORT_ORDER";
 
 type GeneralErrorCode =
   | "VALIDATION_FAILED"
@@ -103,6 +123,7 @@ type ErrorCode =
   | StockErrorCode
   | CartErrorCode
   | CheckoutErrorCode
-  | OrderUpdateErrorCode;
+  | OrderUpdateErrorCode
+  | ReportErrorCode;
 
 export type { ErrorCode as default };

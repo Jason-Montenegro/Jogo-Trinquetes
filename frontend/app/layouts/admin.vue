@@ -39,6 +39,7 @@ const isMenuOpen = ref(false);
 
 .admin-content {
   flex: 1;
+  min-width: 0;
   height: 100%;
   overflow-y: auto;
   background-color: var(--jogo-white);
@@ -54,7 +55,6 @@ const isMenuOpen = ref(false);
     flex-direction: column;
   }
 
-  /* The sidebar is a fixed slide-in menu on mobile. */
   .admin-header {
     display: contents;
   }

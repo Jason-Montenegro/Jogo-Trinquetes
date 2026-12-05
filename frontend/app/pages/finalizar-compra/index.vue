@@ -1,7 +1,10 @@
 <script lang="ts" setup>
-import type { ApiLocation } from "~/utils/apiCheckout";
-import { checkoutErrorMessage } from "~/utils/apiCheckout";
-import { formatCartPrice, toColones, cartTotalColones } from "~/utils/apiCart";
+import type { ApiDiscount, ApiLocation } from "~/utils/apiCheckout";
+import {
+  cartTotalsWithDiscount,
+  checkoutErrorMessage,
+} from "~/utils/apiCheckout";
+import { formatCartPrice, toColones } from "~/utils/apiCart";
 
 definePageMeta({
   name: "Finalizar compra",
@@ -21,6 +24,9 @@ const { data: account } = await useAsyncData("checkout-account", () =>
 );
 const { data: locations } = await useAsyncData("checkout-locations", () =>
   api<ApiLocation[]>("/checkout/locations"),
+);
+const { data: discountInfo } = await useAsyncData("checkout-discount", () =>
+  api<ApiDiscount>("/checkout/discount"),
 );
 await useAsyncData("checkout-cart", fetchCart);
 
@@ -66,7 +72,13 @@ const items = computed(() =>
       Math.round(toColones(item.unitPrice) * item.quantity * 100) / 100,
   })),
 );
-const totalColones = computed(() => cartTotalColones(cart.value.items));
+// frequent clients get their discount on every order
+const discountPercentage = computed(
+  () => discountInfo.value?.discountPercentage ?? 0,
+);
+const totals = computed(() =>
+  cartTotalsWithDiscount(cart.value.items, discountPercentage.value),
+);
 const isEmpty = computed(() => items.value.length === 0);
 const hasUnavailable = computed(() => cart.value.hasUnavailableItems);
 const canSubmit = computed(
@@ -218,7 +230,11 @@ async function confirmPurchase() {
 
         <div class="row">
           <span class="muted">Productos</span>
-          <span>{{ formatCartPrice(totalColones) }}</span>
+          <span>{{ formatCartPrice(totals.subtotal) }}</span>
+        </div>
+        <div v-if="discountPercentage > 0" class="row row--discount">
+          <span>Descuento cliente frecuente ({{ discountPercentage }} %)</span>
+          <span>−{{ formatCartPrice(totals.discount) }}</span>
         </div>
         <div class="row">
           <span class="muted">IVA del 13 %</span>
@@ -226,8 +242,12 @@ async function confirmPurchase() {
         </div>
         <div class="row row--total">
           <span>Total</span>
-          <span class="total">{{ formatCartPrice(totalColones) }}</span>
+          <span class="total">{{ formatCartPrice(totals.total) }}</span>
         </div>
+        <p v-if="discountPercentage > 0" class="discount-note">
+          Como cliente frecuente, tienes un {{ discountPercentage }} % de
+          descuento en todos tus pedidos.
+        </p>
 
         <div class="simulated">
           <p class="simulated__title">Pago simulado</p>
@@ -388,6 +408,19 @@ async function confirmPurchase() {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
+}
+
+.row--discount {
+  color: var(--color-success);
+  font-weight: var(--font-weight-semibold);
+}
+
+.discount-note {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background-color: var(--jogo-surface);
+  color: var(--jogo-purple);
+  font-size: 13px;
 }
 
 .row--total {

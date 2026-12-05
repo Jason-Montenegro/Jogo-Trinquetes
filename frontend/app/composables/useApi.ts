@@ -6,5 +6,5 @@ export function useApi() {
   const request = useRequestFetch();
 
   return <T>(path: string, options: Parameters<typeof $fetch>[1] = {}) =>
-    request<T>(`/api/v1${path}`, options) as Promise<T>;
+    request(`/api/v1${path}`, options) as Promise<T>;
 }

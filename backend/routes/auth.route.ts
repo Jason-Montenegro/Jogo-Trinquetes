@@ -7,10 +7,11 @@ import {
   login,
   logout,
   signup,
+  updateAccount,
 } from "../controllers/AuthController.ts";
 
 /*
-Auth routes. All public except GET /account, which needs a client session.
+Auth routes. All public except GET and PATCH /account, which need a client session.
 Sessions live in an httpOnly cookie named "session".
 
 Every error response has the shape:
@@ -70,6 +71,30 @@ Errors: 401 NOT_AUTHENTICATED if there is no valid session.
 Side effects: none (read only).
 */
 AuthRouter.get("/account", getAccount);
+
+/*
+PATCH /api/v1/auth/account
+
+The logged-in client changes its own email and phone number from "Mi cuenta".
+
+Receives (JSON body):
+{
+  email: string, // required, same rules as signup
+  phoneNumber: string, // required, same rules as signup
+  currentPassword?: string, // required only when the email changes
+}
+
+Returns 200: { account } with the same shape as GET /account.
+Errors: 400 VALIDATION_FAILED, errors has INVALID_EMAIL, INVALID_PHONE_NUMBER and/or
+            INVALID_CURRENT_PASSWORD (email changed without currentPassword).
+        401 NOT_AUTHENTICATED if there is no valid session.
+        403 NOT_CLIENT if the session belongs to an admin.
+        403 WRONG_CURRENT_PASSWORD when the email changes and the password does not match.
+        409 EMAIL_ALREADY_IN_USE when another user has that email.
+Side effects: updates usuario.correo and cliente.telefono and records "account.updated"
+              in the audit log with the names of the changed fields. The session stays valid.
+*/
+AuthRouter.patch("/account", updateAccount);
 
 /*
 POST /api/v1/auth/logout

@@ -5,6 +5,7 @@ import {
   InvalidPhoneNumberError,
 } from "../errors/ClientErrors.ts";
 import Dto from "./Dto.ts";
+import type AppError from "../errors/AppError.ts";
 
 export type ClientDataInput = {
   username?: unknown;
@@ -97,23 +98,28 @@ export default class ClientData extends Dto {
     return true;
   }
 
-  // 8 digits, no country code, costa rican pattern
-  static #PHONE_NUMBER_PATTERN = /^[245678]\d{7}$/;
   private validatePhoneNumber(phoneNumber: unknown): boolean {
-    const fail = (message: string) => {
-      this.validationErrors.push(new InvalidPhoneNumberError(message));
-      return false;
-    };
-    if (typeof phoneNumber !== "string")
-      return fail("Phone number must be a string");
-    const normalized = phoneNumber
-      .normalize("NFKC")
-      .trim()
-      .replace(/[\s-]/g, "");
-    if (normalized === "") return fail("Phone number is required");
-    if (!ClientData.#PHONE_NUMBER_PATTERN.test(normalized)) {
-      return fail("Phone number must be a valid Costa Rican phone number");
-    }
-    return true;
+    return parsePhoneNumber(phoneNumber, this.validationErrors) !== null;
   }
+}
+
+// 8 digits, no country code, costa rican pattern
+const PHONE_NUMBER_PATTERN = /^[245678]\d{7}$/;
+
+// the phone without spaces or dashes, or null after pushing the error, shared with AccountUpdateData
+export function parsePhoneNumber(
+  phoneNumber: unknown,
+  errors: AppError[],
+): string | null {
+  const fail = (message: string) => {
+    errors.push(new InvalidPhoneNumberError(message));
+    return null;
+  };
+  if (typeof phoneNumber !== "string")
+    return fail("Phone number must be a string");
+  const normalized = phoneNumber.normalize("NFKC").trim().replace(/[\s-]/g, "");
+  if (normalized === "") return fail("Phone number is required");
+  if (!PHONE_NUMBER_PATTERN.test(normalized))
+    return fail("Phone number must be a valid Costa Rican phone number");
+  return normalized;
 }

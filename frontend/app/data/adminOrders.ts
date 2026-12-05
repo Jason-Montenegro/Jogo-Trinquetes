@@ -8,6 +8,7 @@ export const ADMIN_ORDER_STATUS_LABELS = {
 export type AdminOrderStatus = keyof typeof ADMIN_ORDER_STATUS_LABELS;
 
 export interface AdminOrderItem {
+  id?: number;
   name: string;
   image: string;
   // permanently deleted after the order; shown from its archive
@@ -27,6 +28,7 @@ export interface AdminOrder {
   address: string[];
   status: AdminOrderStatus;
   items: AdminOrderItem[];
+  balanceAdjustment?: number;
   total: number;
   paymentMethod: string;
 }

@@ -9,6 +9,11 @@ import { toPublicProductView } from "../models/Product.ts";
 import { EmptyCartError } from "../errors/CheckoutErrors.ts";
 import { ProductUnavailableError } from "../errors/CartErrors.ts";
 import { UnknownOrderError } from "../errors/OrderErrors.ts";
+import UserRepository from "../repositories/UserRepository.ts";
+import {
+  FREQUENT_CLIENT_ORDERS,
+  discountPercentageFor,
+} from "../models/ClientDiscount.ts";
 
 const roundCents = (value: number) =>
   Math.round((value + Number.EPSILON) * 100) / 100;
@@ -16,7 +21,20 @@ const roundCents = (value: number) =>
 const CheckoutService = {
   getLocations: async () => LocationRepository.findAll(),
 
-  // the order uses exactly what the cart shows: its items, prices and availability
+  // the discount the next order gets, shown before the client pays; the order
+  // itself reads the category again when it is placed
+  getDiscount: async (username: string) => {
+    const client = await UserRepository.findClientByUsername(username);
+    const categoryName = client?.categoryName ?? "regular";
+    return {
+      categoryName,
+      discountPercentage: discountPercentageFor(categoryName),
+      frequentClientOrders: FREQUENT_CLIENT_ORDERS,
+    };
+  },
+
+  // the order uses the items the cart shows; prices, costs and stock are read
+  // again under lock when the order is written
   placeOrder: async (
     username: string,
     data: CheckoutData,
@@ -40,7 +58,6 @@ const CheckoutService = {
       cart.items.map((item) => ({
         internalCode: item.internalCode,
         quantity: item.quantity,
-        unitPrice: item.unitPrice,
       })),
     );
     return { trackingNumber };
@@ -48,6 +65,11 @@ const CheckoutService = {
 
   listOrders: async (username: string) =>
     CheckoutRepository.findClientOrders(username),
+
+  cancelOrder: async (username: string, trackingNumber: string) => {
+    await CheckoutRepository.cancelClientOrder(username, trackingNumber);
+    return CheckoutService.getOrder(username, trackingNumber);
+  },
 
   getOrder: async (username: string, trackingNumber: string) => {
     const stored = await CheckoutRepository.findClientOrder(
@@ -58,20 +80,22 @@ const CheckoutService = {
 
     const items = await Promise.all(
       stored.lines.map(async (line) => {
-        // a deleted product's code may belong to a newer product, so archived
-        // lines never look the product up
+        // the line keeps the name it was sold as; only the image of a live product
+        // is looked up, since a deleted product's code may belong to a newer one
         const product = line.archived
           ? null
           : await ProductRepository.findById(line.internalCode);
         const view = product ? toPublicProductView(product) : null;
         return {
           internalCode: line.internalCode,
-          name: line.archived?.name ?? product?.name ?? line.internalCode,
+          name: line.name,
           image: line.archived?.image ?? view?.primaryImage?.url ?? null,
           productDeleted: line.archived !== null,
           quantity: line.quantity,
-          unitPrice: line.unitPrice,
+          unitPrice: line.unitPrice, // after the discount
+          listUnitPrice: roundCents(line.unitPrice + line.unitDiscount),
           subtotal: roundCents(line.unitPrice * line.quantity),
+          discount: roundCents(line.unitDiscount * line.quantity),
           backorder: line.backorder,
         };
       }),
@@ -80,6 +104,9 @@ const CheckoutService = {
     const total = roundCents(
       items.reduce((sum, item) => sum + item.subtotal, 0),
     );
+    const discount = roundCents(
+      items.reduce((sum, item) => sum + item.discount, 0),
+    );
     return {
       trackingNumber: stored.trackingNumber,
       status: stored.status,
@@ -87,6 +114,9 @@ const CheckoutService = {
       paymentMethod: stored.paymentMethod,
       delivery: stored.delivery,
       items,
+      subtotal: roundCents(total + discount), // before the discount
+      discountPercentage: stored.discountPercentage,
+      discount,
       total,
       taxIncluded: roundCents((total * 13) / 113), // IVA 13 % is included in the price
     };

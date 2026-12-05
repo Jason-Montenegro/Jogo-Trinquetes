@@ -7,6 +7,12 @@ export const adminSections = [
     iconClass: "fa-solid fa-tags",
   },
   { href: "/admin/orders", label: "Pedidos", iconClass: "fa-solid fa-receipt" },
+  { href: "/admin/clients", label: "Clientes", iconClass: "fa-solid fa-users" },
+  {
+    href: "/admin/reports",
+    label: "Reportes",
+    iconClass: "fa-solid fa-chart-column",
+  },
 ];
 
 // Category names go in the URL encoded ("Trading Cards" -> "Trading%20Cards").
@@ -16,4 +22,9 @@ export function adminCategoryPath(
 ) {
   const path = `/admin/categories/${encodeURIComponent(name)}`;
   return page ? `${path}/${page}` : path;
+}
+
+// Usernames go in the URL encoded, like category names.
+export function adminClientPath(username: string) {
+  return `/admin/clients/${encodeURIComponent(username)}`;
 }
